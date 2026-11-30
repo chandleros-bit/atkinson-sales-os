@@ -7,7 +7,7 @@ import { useBusiness } from '../context/BusinessContext'
 import NewTaskDialog from './NewTaskDialog'
 import NewLeadDialog from './NewLeadDialog'
 import PersonSheet from './PersonSheet'
-import LogVisitDialog from './LogVisitDialog'
+import { openLogVisit } from './LogVisitHost'
 import QuickAddMenu from './QuickAddMenu'
 import { openSearch } from './SearchPalette'
 import { useWritebackFlags, useSettingFlags } from '../lib/writeback'
@@ -20,7 +20,6 @@ export default function NewMenu({ onBeforePick }) {
   const assistant = role === 'assistant'
   const [newTaskOpen, setNewTaskOpen] = useState(false)
   const [newLeadOpen, setNewLeadOpen] = useState(false)
-  const [visitOpen, setVisitOpen] = useState(false)
   // The lead just created (or an existing match) opens in a person sheet.
   const [personId, setPersonId] = useState(null)
   // New lead needs both switches on for a book.
@@ -37,9 +36,13 @@ export default function NewMenu({ onBeforePick }) {
         onPick={(kind) => {
           if (kind === 'task') return setNewTaskOpen(true)
           if (kind === 'lead') return setNewLeadOpen(true)
-          // Like task and lead: no onBeforePick, or the phone drawer closes and
-          // unmounts this menu along with the dialog.
-          if (kind === 'visit') return setVisitOpen(true)
+          // Log visit opens through LogVisitHost (in Layout), so the phone
+          // menu can close first. Task and lead still render here: no
+          // onBeforePick for them, or the drawer would unmount their dialog.
+          if (kind === 'visit') {
+            onBeforePick?.()
+            return openLogVisit()
+          }
           onBeforePick?.()
           openSearch({ pick: kind })
         }}
@@ -49,7 +52,6 @@ export default function NewMenu({ onBeforePick }) {
           "fixed to the bar", which pushed a centered dialog off the top. */}
       {createPortal(
         <>
-      {visitOpen && <LogVisitDialog onClose={() => setVisitOpen(false)} />}
       {newTaskOpen && <NewTaskDialog onClose={() => setNewTaskOpen(false)} />}
       {newLeadOpen && (
         <NewLeadDialog

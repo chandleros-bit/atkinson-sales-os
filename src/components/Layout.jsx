@@ -6,6 +6,7 @@ import ReminderHost from './ReminderHost'
 import PostCallHost from './PostCallHost'
 import SearchPalette, { openSearch } from './SearchPalette'
 import { PersonSheetHost } from './PersonSheet'
+import LogVisitHost from './LogVisitHost'
 import BusinessFilter from './BusinessFilter'
 import NewMenu from './NewMenu'
 import Icon from './Icon'
@@ -181,6 +182,7 @@ export default function Layout() {
       <Toaster />
       <SearchPalette />
       <PersonSheetHost />
+      <LogVisitHost />
       <ReminderHost />
       <PostCallHost />
     </div>

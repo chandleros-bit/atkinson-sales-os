@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // The + New menu's "Log visit…": offered on the MPG and All views, never on
-// Bayway, never for the assistant login.
+// Bayway, never for the assistant login. It opens through LogVisitHost, so the
+// phone menu closes behind it.
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { createRoot } from 'react-dom/client'
 import { act } from 'react'
@@ -34,12 +35,13 @@ vi.mock('./NewLeadDialog', () => ({ default: () => null }))
 vi.mock('./LogVisitDialog', () => ({ default: () => React.createElement('div', { 'data-visit-dialog': true }) }))
 
 const { default: NewMenu } = await import('./NewMenu')
+const { default: LogVisitHost } = await import('./LogVisitHost')
 
 async function open(props = {}) {
   const host = document.createElement('div')
   document.body.appendChild(host)
   await act(async () => {
-    createRoot(host).render(React.createElement(NewMenu, props))
+    createRoot(host).render(React.createElement(React.Fragment, null, React.createElement(NewMenu, props), React.createElement(LogVisitHost)))
   })
   await act(async () => {})
   await act(async () => document.querySelector('button[aria-haspopup="menu"]').click())
@@ -79,11 +81,11 @@ describe('NewMenu: Log visit…', () => {
     expect(labels()).not.toContain('Log call…')
   })
 
-  it('does not call onBeforePick (the phone drawer would unmount the dialog)', async () => {
+  it('closes the phone menu (onBeforePick) and still opens the dialog, which lives in its host', async () => {
     const onBeforePick = vi.fn()
     await open({ onBeforePick })
     await act(async () => [...document.querySelectorAll('[role="menuitem"]')].find((b) => b.textContent === 'Log visit…').click())
-    expect(onBeforePick).not.toHaveBeenCalled()
+    expect(onBeforePick).toHaveBeenCalledTimes(1)
     expect(document.querySelector('[data-visit-dialog]')).not.toBe(null)
   })
 })
