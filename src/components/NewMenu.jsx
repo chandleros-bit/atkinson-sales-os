@@ -2,6 +2,7 @@
 // person pick for Log call / Note / Follow-up, and the new lead's card.
 // Lives in the desktop top bar and the phone menu.
 import { useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useBusiness } from '../context/BusinessContext'
 import NewTaskDialog from './NewTaskDialog'
 import NewLeadDialog from './NewLeadDialog'
@@ -43,6 +44,11 @@ export default function NewMenu({ onBeforePick }) {
           openSearch({ pick: kind })
         }}
       />
+      {/* The dialogs render into <body>: the top bar this menu sits in is
+          sticky and blurred, and a blurred ancestor turns position:fixed into
+          "fixed to the bar", which pushed a centered dialog off the top. */}
+      {createPortal(
+        <>
       {visitOpen && <LogVisitDialog onClose={() => setVisitOpen(false)} />}
       {newTaskOpen && <NewTaskDialog onClose={() => setNewTaskOpen(false)} />}
       {newLeadOpen && (
@@ -61,6 +67,9 @@ export default function NewMenu({ onBeforePick }) {
         />
       )}
       {personId && <PersonSheet id={personId} onClose={() => setPersonId(null)} />}
+        </>,
+        document.body,
+      )}
     </>
   )
 }
