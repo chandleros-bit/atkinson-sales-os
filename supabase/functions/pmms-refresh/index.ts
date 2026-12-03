@@ -2,12 +2,16 @@
 // Pulls the 30- and 15-year weekly series from FRED and upserts every week
 // since 2018 into pmms_weekly, so the first run is also the history seed.
 // Scheduled by 0066 (Thursdays 8 PM Central). Logs sync_log
-// source 'pmms-refresh'. Deployed --no-verify-jwt like the other cron functions.
+// source 'pmms-refresh'. Deployed --no-verify-jwt like the other cron functions;
+// only pg_cron (x-cron-secret, _shared/cron-auth.ts) gets in.
 
 import { serviceClient, logSync } from '../_shared/db.ts'
+import { denyUnlessCron } from '../_shared/cron-auth.ts'
 import { FRED_PMMS_URL, parseFredPmms } from '../_shared/pmms.ts'
 
-Deno.serve(async () => {
+Deno.serve(async (req) => {
+  const denied = await denyUnlessCron(req)
+  if (denied) return denied
   const db = serviceClient()
   try {
     const res = await fetch(FRED_PMMS_URL)

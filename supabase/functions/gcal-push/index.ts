@@ -7,6 +7,7 @@
 // Outlook then shows these by subscribing to the Google calendar's iCal link,
 // since there is no write access to the work Outlook calendars.
 import { serviceClient, logSync, fetchAll } from '../_shared/db.ts'
+import { denyUnlessCron } from '../_shared/cron-auth.ts'
 import { getAccessToken, CALENDAR_EVENTS_SCOPE } from '../_shared/google-auth.ts'
 import { planSync, SOURCE_TAG, dialerCallbackEventRow } from '../_shared/gcal-map.ts'
 
@@ -45,7 +46,10 @@ async function call(token: string, method: string, url: string, body?: unknown) 
   })
 }
 
-Deno.serve(async () => {
+Deno.serve(async (req) => {
+  // Writes to Google Calendar: only pg_cron (x-cron-secret) gets in.
+  const denied = await denyUnlessCron(req)
+  if (denied) return denied
   const db = serviceClient()
   const errors: string[] = []
   const done = { created: 0, updated: 0, deleted: 0 }

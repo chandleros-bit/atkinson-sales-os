@@ -3,6 +3,7 @@
 // Read-only: fetches ICS, writes to calendar_events (upserts the window, prunes
 // what the feed dropped). Never writes to Outlook.
 import { serviceClient, logSync } from '../_shared/db.ts'
+import { denyUnlessCron } from '../_shared/cron-auth.ts'
 import { fetchAndExpand } from '../_shared/ics.ts'
 import { isCanceled } from '../_shared/ics-map.ts'
 
@@ -37,7 +38,9 @@ async function prune(db, source, rows, windowStart, windowEnd) {
   }
 }
 
-Deno.serve(async () => {
+Deno.serve(async (req) => {
+  const denied = await denyUnlessCron(req)
+  if (denied) return denied
   const db = serviceClient()
   const now = Date.now()
   const windowStart = now

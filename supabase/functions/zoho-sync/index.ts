@@ -3,6 +3,7 @@
 // Read-only against Zoho: only GETs from Zoho, writes to our own Supabase tables.
 
 import { serviceClient, logSync, fetchAll } from '../_shared/db.ts'
+import { denyUnlessCron } from '../_shared/cron-auth.ts'
 import {
   getAccessToken,
   fetchDealStages,
@@ -15,7 +16,9 @@ import {
   mapDeal,
 } from '../_shared/zoho.ts'
 
-Deno.serve(async () => {
+Deno.serve(async (req) => {
+  const denied = await denyUnlessCron(req)
+  if (denied) return denied
   const db = serviceClient()
   let upserted = 0
 

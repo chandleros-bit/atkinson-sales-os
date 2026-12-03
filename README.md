@@ -50,6 +50,7 @@ supabase/
     fub-webhook/               Near-real-time webhook receiver
 docs/
   phase2-fub-setup.md        Secrets, deploy, cron, webhook registration
+  cron-secret-setup.md       CRON_SECRET gate on the pg_cron functions
 src/
   index.css              Design tokens (both brand palettes) + Tailwind
   main.jsx               Entry
