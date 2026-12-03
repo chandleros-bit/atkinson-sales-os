@@ -1,8 +1,10 @@
 // CRM write-back (Quick Actions). Called from the browser with the signed-in
 // user's JWT via supabase.functions.invoke('crm-action', { body }).
 //
-// Unlike the sync functions (deployed --no-verify-jwt for pg_cron), this one is
-// deployed WITH JWT verification. run.ts lets ALLOWED_USER_ID (Chandler) do
+// Deployed --no-verify-jwt (as live on 2026-12-03), so the gateway does not
+// check the caller: the getUser() check below is the gate, and it must stay
+// the first thing the handler does. The anon key is a valid JWT, so gateway
+// verification alone would not stop strangers anyway. run.ts lets ALLOWED_USER_ID (Chandler) do
 // everything and a user_roles 'assistant' add notes, create follow-ups and
 // complete tasks on Bayway only; anyone else gets 403.
 // Setup: docs/phase-writeback-setup.md.

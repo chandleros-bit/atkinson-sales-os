@@ -77,6 +77,28 @@ describe('LendersTab', () => {
     expect(ins[1]).toMatchObject({ lender: 'Gamma Bank', programs: ['DSCR', 'ITIN'] })
   })
 
+  it('never renders a portal link that is not http(s)', async () => {
+    ROWS[0] = { ...ROWS[0], portal_url: 'javascript:alert(1)' }
+    const host = await mount()
+    const acme = host.querySelector('[data-lender="Acme Non-QM"]')
+    expect(acme.querySelector('a[href^="javascript"]')).toBe(null)
+    expect(acme.textContent).not.toContain('Portal')
+  })
+
+  it('refuses to save a script portal URL and adds https:// to a bare domain', async () => {
+    await mount()
+    await act(async () => btn('Add lender').click())
+    await type(document.querySelector('input[aria-label="Lender"]'), 'Gamma Bank')
+    await type(document.querySelector('input[aria-label="Portal URL"]'), 'javascript:alert(1)')
+    await act(async () => btn('Save lender').click())
+    expect(calls.find((c) => c[0] === 'insert')).toBe(undefined)
+    expect(document.body.textContent).toContain('Portal URL: Enter a web link that starts with https://')
+
+    await type(document.querySelector('input[aria-label="Portal URL"]'), 'portal.gamma.test')
+    await act(async () => btn('Save lender').click())
+    expect(calls.find((c) => c[0] === 'insert')[1]).toMatchObject({ portal_url: 'https://portal.gamma.test' })
+  })
+
   it('deletes after confirm', async () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     await mount()
