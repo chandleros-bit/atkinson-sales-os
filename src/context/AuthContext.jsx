@@ -14,10 +14,16 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     if (isDemoMode) return
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session)
-      setLoading(false)
-    })
+    supabase.auth
+      .getSession()
+      .then(({ data }) => setSession(data?.session ?? null))
+      // Storage blocked or the network down: treat it as signed out, so the
+      // login page shows instead of "Loading…" forever.
+      .catch((e) => {
+        console.warn('[auth] could not read the session', e)
+        setSession(null)
+      })
+      .finally(() => setLoading(false))
     const { data: sub } = supabase.auth.onAuthStateChange((_event, s) => {
       setSession(s)
     })
