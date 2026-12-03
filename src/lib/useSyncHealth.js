@@ -33,6 +33,11 @@ export function refreshSyncHealth() {
         listeners.forEach((fn) => fn(store))
       }
       return store
+    } catch {
+      // A query that throws (network, a missing client) is a failed read too:
+      // keep the last answer. Callers fire and forget, so a rejection here
+      // would surface as an unhandled promise rejection.
+      return store
     } finally {
       inflight = null
     }
