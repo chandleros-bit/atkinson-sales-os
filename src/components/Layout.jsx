@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import Sidebar from './Sidebar'
 import Toaster from './Toaster'
@@ -180,7 +180,10 @@ export default function Layout() {
         {isDemoMode && <DemoPill className="mb-3 sm:hidden" />}
         {/* A page that crashes shows a card; the shell around it keeps working. */}
         <ErrorBoundary resetKey={pathname}>
-          <Outlet />
+          {/* Pages load on demand (lib/lazyPage): the shell stays while one does. */}
+          <Suspense fallback={<div className="py-16 text-center text-body text-muted">Loading…</div>}>
+            <Outlet />
+          </Suspense>
         </ErrorBoundary>
       </main>
       <BottomNav />

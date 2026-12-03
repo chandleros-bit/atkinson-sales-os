@@ -12,6 +12,17 @@ export default defineConfig(({ command, mode }) => {
   }
   return {
     plugins: [react()],
+    build: {
+      rollupOptions: {
+        output: {
+          // Libraries change rarely: their own files stay cached across deploys.
+          manualChunks: {
+            react: ['react', 'react-dom', 'react-router-dom'],
+            supabase: ['@supabase/supabase-js'],
+          },
+        },
+      },
+    },
     test: {
       // Claude Code session worktrees live under .claude/worktrees with their own
       // node_modules; their copies of the tests must not run (or load a 2nd React).
