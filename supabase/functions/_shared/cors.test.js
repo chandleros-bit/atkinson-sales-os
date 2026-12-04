@@ -58,12 +58,17 @@ describe('withCors', () => {
     expectCors(res)
   })
 
-  it('turns a thrown handler error into a 500 with CORS', async () => {
+  it('turns a thrown handler error into a generic 500 with CORS, logging the detail', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
     const res = await withCors(async () => {
       throw new Error('SUPABASE_URL missing')
     })(new Request(url, { method: 'POST' }))
     expect(res.status).toBe(500)
-    expect(await res.json()).toEqual({ ok: false, error: 'SUPABASE_URL missing' })
+    // A throw can happen before the caller check, so its text never goes back
+    // to the caller (origin is *); it goes to the function log instead.
+    expect(await res.json()).toEqual({ ok: false, error: 'internal error' })
+    expect(String(log.mock.calls[0])).toContain('SUPABASE_URL missing')
+    log.mockRestore()
     expectCors(res)
   })
 })

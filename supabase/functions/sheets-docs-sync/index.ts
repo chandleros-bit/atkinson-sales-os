@@ -7,6 +7,7 @@
 // looking like success — which assertNotMassRemoval handles before any write.
 
 import { serviceClient, logSync, fetchAll } from '../_shared/db.ts'
+import { denyUnlessCron } from '../_shared/cron-auth.ts'
 import { getAccessToken } from '../_shared/google-auth.ts'
 import { parseSheet } from '../_shared/sheet-docs.ts'
 import { diffTracking, diffDocs, assertNotMassRemoval } from '../_shared/sheet-docs-diff.ts'
@@ -14,7 +15,9 @@ import { diffTracking, diffDocs, assertNotMassRemoval } from '../_shared/sheet-d
 const TAB = 'Doc Status'
 const BATCH = 500
 
-Deno.serve(async () => {
+Deno.serve(async (req) => {
+  const denied = await denyUnlessCron(req)
+  if (denied) return denied
   const db = serviceClient()
   let upserted = 0
 
