@@ -3,9 +3,11 @@
 // Read-only against FUB: this function only GETs from FollowUpBoss and
 // writes to our own Supabase tables. It never writes back to FUB.
 // Also called from the browser (Sync Status "Run FollowUpBoss sync now"), so
-// it answers CORS preflight. Stays deployed --no-verify-jwt for pg_cron.
+// it answers CORS preflight. Stays deployed --no-verify-jwt for pg_cron, so
+// denyUnlessCron is the gate: pg_cron's x-cron-secret or the owner's login.
 
 import { serviceClient, logSync, fetchAll, linkFubOrphans } from '../_shared/db.ts'
+import { denyUnlessCron } from '../_shared/cron-auth.ts'
 import { withCors } from '../_shared/cors.ts'
 import { myFubUserId, partitionByOwner, deletedInFub } from '../_shared/fub-owner.ts'
 import { backfillFirstNotes } from '../_shared/fub-first-note.ts'
@@ -22,6 +24,9 @@ import {
 
 Deno.serve(withCors(async (req) => {
   const db = serviceClient()
+  // pg_cron (x-cron-secret) or Chandler's "Run sync now" button.
+  const denied = await denyUnlessCron(req, { db, allowOwner: true })
+  if (denied) return denied
   let upserted = 0
 
   try {

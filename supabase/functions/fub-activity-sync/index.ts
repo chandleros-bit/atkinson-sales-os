@@ -4,6 +4,7 @@
 // never writes back. See docs/phase-activity-fub-setup.md.
 
 import { serviceClient, logSync, fetchAll, linkFubOrphans } from '../_shared/db.ts'
+import { denyUnlessCron } from '../_shared/cron-auth.ts'
 import { fetchPersonById } from '../_shared/fub.ts'
 import { myFubUserId, unresolvedPersonIds, keepActivityRecord } from '../_shared/fub-owner.ts'
 import {
@@ -21,6 +22,8 @@ const NINETY_DAYS_MS = 90 * 86_400_000
 const MAX_OWNER_LOOKUPS = 200
 
 Deno.serve(async (req) => {
+  const denied = await denyUnlessCron(req)
+  if (denied) return denied
   const db = serviceClient()
   let upserted = 0
 

@@ -12,9 +12,11 @@
 // the window, the switch and the claim, sends to owner_email with a [TEST]
 // subject and logs to '<source>-test'. Header x-briefing-who: assistant picks
 // Shelby's briefing; otherwise Chandler's. Callers get only { ok }.
-// Deployed --no-verify-jwt like the syncs. The service role bypasses RLS, so
+// Deployed --no-verify-jwt like the syncs; only pg_cron (x-cron-secret, see
+// _shared/cron-auth.ts) or the test key gets in. The service role bypasses RLS, so
 // per-user tables are filtered by user id here.
 import { serviceClient, logSync, fetchAll } from '../_shared/db.ts'
+import { denyUnlessCron, safeEqual } from '../_shared/cron-auth.ts'
 import { sendGmail } from '../_shared/gmail-smtp.ts'
 import {
   buildOwnerBriefing, renderOwnerBriefing, buildAssistantBriefing, renderAssistantBriefing,
@@ -180,8 +182,13 @@ async function sendOne(db, { who, to, isTest, now, build }) {
 Deno.serve(async (req) => {
   const now = Date.now()
   const testKey = Deno.env.get('BRIEFING_TEST_KEY')
-  const isTest = !!testKey && req.headers.get('x-briefing-test') === testKey
+  const isTest = safeEqual(req.headers.get('x-briefing-test'), testKey)
   const testWho = req.headers.get('x-briefing-who') === 'assistant' ? 'assistant' : 'owner'
+  // The test key is its own pass; everything else must be pg_cron.
+  if (!isTest) {
+    const denied = await denyUnlessCron(req)
+    if (denied) return denied
+  }
   let db
   try {
     db = serviceClient()

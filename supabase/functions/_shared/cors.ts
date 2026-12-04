@@ -12,8 +12,10 @@ export const CORS = {
 
 // Wraps a Deno.serve handler: answers the preflight without running the
 // handler, and adds the CORS headers to whatever the handler returns
-// (including its error responses). A handler that throws becomes a 500 JSON
-// body with CORS, so the browser sees the message instead of a CORS failure.
+// (including its error responses). A handler that throws becomes a generic 500
+// JSON body with CORS, so the browser sees a failure instead of a CORS error.
+// The thrown text goes to the function log, not the caller: origin is *, and a
+// throw can come before the handler's caller check (cron-auth).
 // Server-to-server callers like pg_cron ignore the extra headers, so wrapping
 // a cron-driven function is harmless.
 export function withCors(handler: (req: Request) => Response | Promise<Response>) {
@@ -23,7 +25,8 @@ export function withCors(handler: (req: Request) => Response | Promise<Response>
     try {
       res = await handler(req)
     } catch (err) {
-      return new Response(JSON.stringify({ ok: false, error: String(err?.message || err) }), {
+      console.error('edge function failed', err)
+      return new Response(JSON.stringify({ ok: false, error: 'internal error' }), {
         status: 500,
         headers: { ...CORS, 'content-type': 'application/json' },
       })

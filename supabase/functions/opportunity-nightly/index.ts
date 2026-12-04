@@ -10,6 +10,7 @@
 // Deployed --no-verify-jwt like the other cron functions. Logs 'opportunity-nightly'.
 
 import { serviceClient, logSync, fetchAll } from '../_shared/db.ts'
+import { denyUnlessCron } from '../_shared/cron-auth.ts'
 import { estimate, type PmmsWeek } from '../_shared/opportunity-estimates.ts'
 import { selectPicks, picksForDate, type Candidate } from '../_shared/opportunity-scoring.ts'
 import { makeNote, type NoteFacts } from '../_shared/opportunity-note.ts'
@@ -44,6 +45,9 @@ function anthropicAsk(apiKey: string, model: string) {
 }
 
 Deno.serve(async (req) => {
+  // It calls the paid Anthropic API: only pg_cron (x-cron-secret) gets in.
+  const denied = await denyUnlessCron(req)
+  if (denied) return denied
   const db = serviceClient()
   // ?redo_notes=1 rewrites today's notes for picks still pending (after a fix).
   const redoNotes = new URL(req.url).searchParams.get('redo_notes') === '1'

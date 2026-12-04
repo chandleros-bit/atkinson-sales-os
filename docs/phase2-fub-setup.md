@@ -47,7 +47,8 @@ supabase functions deploy fub-webhook --no-verify-jwt
 ```
 
 `--no-verify-jwt` is needed because these are called by pg_cron and by
-FollowUpBoss, not by a logged-in browser session. Note the URLs printed after
+FollowUpBoss, not by a logged-in browser session. `fub-sync` still checks its
+caller: pg_cron must send `x-cron-secret` (see `docs/cron-secret-setup.md`). Note the URLs printed after
 deploy — you'll need the `fub-webhook` one in step 5.
 
 ## 4. Schedule the 15-minute sync

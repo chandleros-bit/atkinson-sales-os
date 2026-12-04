@@ -7,12 +7,15 @@
 // See docs/phase-activity-zoho-setup.md.
 
 import { serviceClient, logSync, fetchAll } from '../_shared/db.ts'
+import { denyUnlessCron } from '../_shared/cron-auth.ts'
 import { getAccessToken } from '../_shared/zoho.ts'
 import { fetchCalls, mapActivity } from '../_shared/zoho-activity.ts'
 
 const NINETY_DAYS_MS = 90 * 86_400_000
 
-Deno.serve(async () => {
+Deno.serve(async (req) => {
+  const denied = await denyUnlessCron(req)
+  if (denied) return denied
   const db = serviceClient()
   let upserted = 0
 
