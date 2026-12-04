@@ -144,6 +144,13 @@ body {
   from { background-position: 100% 0; }
   to { background-position: -100% 0; }
 }
+/* Skeleton shapes (components/ui/Skeleton.jsx): a soft light sweeping across
+   every 1.2 s. Reduced motion stops it on a plain grey. */
+.os-bone {
+  background: linear-gradient(90deg, var(--line) 30%, var(--hover) 50%, var(--line) 70%);
+  background-size: 300% 100%;
+  animation: os-shimmer 1.2s ease-in-out infinite;
+}
 .os-backdrop {
   background: var(--backdrop);
   animation: os-fade-in var(--dur-base) var(--ease-out);

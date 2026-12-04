@@ -16,6 +16,7 @@ import { useBusiness } from '../context/BusinessContext'
 import { demoBayPipeline, demoMpgLeads } from '../lib/demoData'
 import WeeklyFocusCard from '../components/WeeklyFocusCard'
 import PageHeader from '../components/PageHeader'
+import { Loading, SkeletonCard } from '../components/ui/Skeleton'
 import { YourDay, MonthGoals, ForecastBoth, kMoney } from '../components/OverviewTop'
 import { LoansInFlight, MerchantsInFlight, BookHealth, RateWatch, PullThrough, Trends } from '../components/OverviewBook'
 import { loansInFlight, merchantsInFlight, bookHealth } from '../lib/bookFlags'
@@ -372,7 +373,24 @@ export default function Overview() {
         }
       />
       <ErrorNote error={error} />
-      {loading && <div className="mt-6 text-sm text-muted">Loading overview…</div>}
+      {loading && (
+        // Same grid as the loaded page: Your day beside the focus and goal
+        // cards, then the forecast, then the in-flight cards.
+        <Loading label="Loading overview" className="mt-5">
+          <div className="grid grid-cols-1 items-start gap-[18px] xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+            <SkeletonCard lines={4} tall />
+            <div className="flex min-w-0 flex-col gap-[18px]">
+              <SkeletonCard lines={2} />
+              <SkeletonCard lines={3} />
+            </div>
+          </div>
+          <SkeletonCard lines={3} className="mt-[18px]" />
+          <div className="mt-[18px] grid grid-cols-1 gap-[18px] xl:grid-cols-2">
+            <SkeletonCard lines={4} />
+            <SkeletonCard lines={4} />
+          </div>
+        </Loading>
+      )}
 
       {!loading && !error && view && (
         <>

@@ -15,6 +15,7 @@ import {
 } from '../lib/tasks'
 import PersonLink from '../components/PersonLink'
 import PageHeader from '../components/PageHeader'
+import { Bone, Loading, SkeletonRows } from '../components/ui/Skeleton'
 import QuickActions from '../components/QuickActions'
 import { friendlyError } from '../lib/friendlyError'
 
@@ -157,7 +158,12 @@ export default function Tasks() {
         </div>
       )}
 
-      {loading && <div className="mt-6 text-sm text-muted">Loading tasks…</div>}
+      {loading && (
+        <Loading label="Loading tasks" className="mt-5">
+          <Bone className="mb-2 h-3 w-20" />
+          <SkeletonRows rows={7} />
+        </Loading>
+      )}
 
       {!loading && !error && sourceRows.length === 0 && (
         <div className="mt-6 rounded-card border border-line bg-panel px-6 py-10 text-center text-sm text-muted">

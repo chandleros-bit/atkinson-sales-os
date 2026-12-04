@@ -19,6 +19,7 @@ import { useNow } from '../lib/useNow'
 import { lateLeadCount, titleFor } from '../lib/cardHealth'
 import { canVisit } from '../lib/roles'
 import { filterScope } from '../lib/filterScope'
+import { PageSkeleton } from './ui/Skeleton'
 
 // Under 640px (phones) the sidebar becomes a slide-in menu behind a top bar,
 // and the pages used most get a bottom tab bar, so pages get the full width.
@@ -190,7 +191,7 @@ export default function Layout() {
         {/* A page that crashes shows a card; the shell around it keeps working. */}
         <ErrorBoundary resetKey={pathname}>
           {/* Pages load on demand (lib/lazyPage): the shell stays while one does. */}
-          <Suspense fallback={<div className="py-16 text-center text-body text-muted">Loading…</div>}>
+          <Suspense fallback={<PageSkeleton />}>
             <Outlet />
           </Suspense>
         </ErrorBoundary>
