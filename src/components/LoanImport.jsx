@@ -39,6 +39,12 @@ export default function LoanImport({ existing, rates, onClose, onImported }) {
     if (!file) return
     setError(null)
     setPreview(null)
+    // Without it every loan would import as assisted (the lower split).
+    if (!String(rates.lo_name || '').trim()) {
+      input.value = ''
+      setError('Add your name as loan officer first (the Rates button at the top), then import.')
+      return
+    }
     setBusy(true)
     try {
       const text = await file.text()

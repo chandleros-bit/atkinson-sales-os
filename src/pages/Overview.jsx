@@ -13,6 +13,8 @@ import { Link } from 'react-router-dom'
 import { supabase, isDemoMode } from '../lib/supabase'
 import { fetchAllSettled } from '../lib/fetchAll'
 import { useBusiness } from '../context/BusinessContext'
+import { useAuth } from '../context/AuthContext'
+import { firstWord } from '../lib/names'
 import { demoBayPipeline, demoMpgLeads } from '../lib/demoData'
 import WeeklyFocusCard from '../components/WeeklyFocusCard'
 import PageHeader from '../components/PageHeader'
@@ -322,6 +324,7 @@ function useTodayLists(biz, rules, queue) {
 }
 
 export default function Overview() {
+  const me = firstWord(useAuth()?.userName)
   const { biz } = useBusiness()
   const { data, loading, error } = useOverviewData(biz)
   const pq = usePriorityQueue(biz)
@@ -361,7 +364,7 @@ export default function Overview() {
     <div>
       <PageHeader
         eyebrow={dateLine()}
-        title={`${greeting()}, Chandler`}
+        title={me ? `${greeting()}, ${me}` : greeting()}
         subtitle={summary}
         actions={
           // PageHeader already shows the sync status; don't repeat it here.

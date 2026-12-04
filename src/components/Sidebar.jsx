@@ -95,7 +95,7 @@ export default function Sidebar({ onNavigate }) {
   const urgent = urgentCount(queue)
   // The assistant sees Workbench, Tasks and Pipeline only.
   const groups = LINKS.map((g) => ({ ...g, items: g.items.filter((it) => canVisit(role, it.to)) })).filter((g) => g.items.length)
-  const shownName = userName || (role === 'owner' || isDemoMode ? 'Chandler Atkinson' : session?.user?.email || 'Signed in')
+  const shownName = userName || session?.user?.email || 'Signed in'
   const initials = shownName.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase()
 
   return (

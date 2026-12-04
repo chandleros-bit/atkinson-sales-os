@@ -130,6 +130,7 @@ describe('hardDateTask', () => {
     expect(hardDateTask({ kind: 'cd', on: '2026-11-24', days: 1 }, NOW)).toBe('prepare the closing disclosure packet')
     expect(hardDateTask({ kind: 'cd', on: '2026-11-20', days: -3 }, NOW)).toBe('the closing disclosure is overdue (was due Nov 20): get the packet out')
     expect(hardDateTask({ kind: 'lock', on: '2026-12-02', days: 9 }, NOW)).toBe('rate lock ends: confirm the closing date with title')
-    expect(hardDateTask({ kind: 'lock', on: '2026-11-21', days: -2 }, NOW)).toBe('the rate lock expired Nov 21: tell Chandler')
+    expect(hardDateTask({ kind: 'lock', on: '2026-11-21', days: -2 }, NOW, 'Chandler')).toBe('the rate lock expired Nov 21: tell Chandler')
+    expect(hardDateTask({ kind: 'lock', on: '2026-11-21', days: -2 }, NOW)).toBe('the rate lock expired Nov 21: tell the owner')
   })
 })

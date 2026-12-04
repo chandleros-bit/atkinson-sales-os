@@ -79,7 +79,7 @@ export function rowToLoan(row, { loName }) {
   return {
     arive_loan_id: text(get('ARIVE Loan Id')),
     loan_officer: officer,
-    role: norm(officer) === norm(loName) ? 'primary' : 'assisted',
+    role: loName && norm(officer) === norm(loName) ? 'primary' : 'assisted',
     borrower_name: name,
     borrower_first: first,
     borrower_last: last,

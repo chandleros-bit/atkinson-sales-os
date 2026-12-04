@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { postCheck, makeNote, buildModelInput, templateNote, rangeText, parseNote } from './opportunity-note.ts'
+import { postCheck, makeNote, buildModelInput, templateNote, rangeText, parseNote, systemPrompt } from './opportunity-note.ts'
 import type { Pick } from './opportunity-scoring.ts'
 
 const pick: Pick = { contactId: 'c1', householdKey: 'h1', rank: 1, kind: 'review', score: 60, reasons: ['RATE_GAP_HIGH', 'EQUITY_100K'] }
@@ -86,5 +86,15 @@ describe('templates and parsing', () => {
   it('parses JSON wrapped in prose', () => {
     expect(parseNote(`Here you go:\n${JSON.stringify(good)}`)?.headline).toBe(good.headline)
     expect(parseNote('nope')).toBeNull()
+  })
+
+  it("writes the opener in the owner's voice", async () => {
+    expect(templateNote(pick, { ...facts, owner: 'Dana' }).opener).toMatch(/^Hey Maria, it's Dana\. /)
+    expect(templateNote(pick, facts).opener).toMatch(/^Hey Maria, it's me\. /)
+    expect(systemPrompt('Dana')).toContain("in Dana's voice")
+    expect(systemPrompt()).toContain("in the loan officer's voice")
+    let seen = ''
+    await makeNote(pick, { ...facts, owner: 'Dana' }, async (system) => { seen = system; return JSON.stringify(good) })
+    expect(seen).toContain("it's Dana.")
   })
 })

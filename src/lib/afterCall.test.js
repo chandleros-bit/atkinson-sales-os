@@ -34,9 +34,10 @@ describe('noteDate', () => {
 
 describe('agentUpdateText', () => {
   it('drafts a short update from the note', () => {
-    expect(agentUpdateText({ agentName: 'Jenna Kim', borrowerName: 'Priya Shah', note: 'UW cleared 2 of 3 conditions, waiting on the gift letter.' })).toBe(
+    expect(agentUpdateText({ agentName: 'Jenna Kim', borrowerName: 'Priya Shah', note: 'UW cleared 2 of 3 conditions, waiting on the gift letter.', from: 'Chandler' })).toBe(
       'Hi Jenna, quick update on Priya Shah: UW cleared 2 of 3 conditions, waiting on the gift letter. - Chandler',
     )
+    expect(agentUpdateText({ agentName: 'Jenna', borrowerName: 'Priya', note: 'Cleared' })).toBe('Hi Jenna, quick update on Priya: Cleared.')
     expect(agentUpdateText({ agentName: 'Jenna', borrowerName: 'Priya', note: '  ' })).toBe(null)
   })
 })

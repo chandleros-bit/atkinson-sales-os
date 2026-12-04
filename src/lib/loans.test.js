@@ -9,7 +9,7 @@ const rates = resolveRates(null)
 
 describe('rates and per-loan values', () => {
   it('fills defaults and ignores junk', () => {
-    expect(DEFAULT_RATES).toEqual({ lo_name: 'Chandler Dean Atkinson', primary_pct: 1.25, assisted_pct: 0.75 })
+    expect(DEFAULT_RATES).toEqual({ lo_name: '', primary_pct: 1.25, assisted_pct: 0.75 })
     expect(resolveRates({ primary_pct: 1.5, calls: 100 })).toEqual({ ...DEFAULT_RATES, primary_pct: 1.5 })
   })
   it('estimates commission by role, with an override winning', () => {

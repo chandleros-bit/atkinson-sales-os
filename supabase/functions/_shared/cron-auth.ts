@@ -10,6 +10,10 @@
 //   owner    only where the function passes allowOwner (fub-sync's "Run sync
 //            now" button): a signed-in user whose user_roles role is 'owner'.
 //
+// Rotating (README runbook): CRON_SECRET_PREVIOUS also passes while it is set,
+// so the jobs keep working between the function-secret change and the Vault
+// change. Unset it when the rotation is done.
+//
 // Fails closed: with CRON_SECRET unset, only the owner path can pass.
 // Returns null to go ahead, or the Response to send back.
 
@@ -37,7 +41,8 @@ type Opts = {
 }
 
 export async function denyUnlessCron(req: Request, { env = (k) => Deno.env.get(k), db = null, allowOwner = false }: Opts = {}) {
-  if (safeEqual(req.headers.get('x-cron-secret'), env('CRON_SECRET'))) return null
+  const sent = req.headers.get('x-cron-secret')
+  if (safeEqual(sent, env('CRON_SECRET')) || safeEqual(sent, env('CRON_SECRET_PREVIOUS'))) return null
   if (!allowOwner || !db) return deny(401)
 
   const token = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '')

@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import { supabase, isDemoMode } from '../lib/supabase'
 import { friendlyError } from '../lib/friendlyError'
+import { firstWord, DEMO_OWNER_NAME } from '../lib/names'
 
 const AuthContext = createContext(null)
 const NO_ROLE = { role: null, books: [], name: null, error: null }
@@ -11,6 +12,9 @@ export function AuthProvider({ children }) {
   // The signed-in user's user_roles row (owner or assistant). Demo mode is the owner.
   const [access, setAccess] = useState(isDemoMode ? { role: 'owner', books: ['bay', 'mpg'], name: null, error: null } : NO_ROLE)
   const [roleLoading, setRoleLoading] = useState(!isDemoMode)
+  // The owner's name, for text an assistant reads ("Ask Dana"). owner_name()
+  // returns it to anyone with a role; the owner already has it in access.name.
+  const [ownerName, setOwnerName] = useState(isDemoMode ? DEMO_OWNER_NAME : null)
 
   useEffect(() => {
     if (isDemoMode) return
@@ -57,6 +61,26 @@ export function AuthProvider({ children }) {
     }
   }, [uid])
 
+  useEffect(() => {
+    if (isDemoMode) return undefined
+    if (access.role === 'owner') {
+      setOwnerName(access.name)
+      return undefined
+    }
+    if (!access.role) {
+      setOwnerName(null)
+      return undefined
+    }
+    let live = true
+    Promise.resolve(supabase.rpc('owner_name')).then(
+      ({ data }) => live && setOwnerName(typeof data === 'string' && data.trim() ? data.trim() : null),
+      () => live && setOwnerName(null),
+    )
+    return () => {
+      live = false
+    }
+  }, [access.role, access.name])
+
   const signIn = async (email, password) => {
     const { error } = await supabase.auth.signInWithPassword({ email, password })
     return error
@@ -73,7 +97,9 @@ export function AuthProvider({ children }) {
     isAuthed: isDemoMode || Boolean(session),
     role: access.role,
     books: access.books,
-    userName: access.name,
+    userName: isDemoMode ? DEMO_OWNER_NAME : access.name,
+    ownerName,
+    ownerFirst: firstWord(ownerName),
     roleError: access.error,
     signIn,
     signOut,

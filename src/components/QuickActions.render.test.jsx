@@ -49,6 +49,7 @@ function query(table) {
   return q
 }
 
+vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ userName: 'Chandler Atkinson' }) }))
 vi.mock('../lib/supabase', () => ({
   isDemoMode: false,
   supabase: { from: (t) => query(t), functions: { invoke: (...a) => invoke(...a) } },

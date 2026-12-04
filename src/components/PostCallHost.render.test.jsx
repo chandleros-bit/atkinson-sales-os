@@ -30,7 +30,7 @@ function query(table) {
   return q
 }
 vi.mock('../lib/supabase', () => ({ isDemoMode: false, supabase: { from: (t) => query(t) } }))
-const auth = { role: 'owner' }
+const auth = { role: 'owner', userName: 'Chandler Atkinson' }
 vi.mock('../context/AuthContext', () => ({ useAuth: () => auth }))
 
 const { default: PostCallHost } = await import('./PostCallHost')

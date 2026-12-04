@@ -84,10 +84,11 @@ export function noteDate(note, now = Date.now()) {
 const firstName = (name) => String(name || '').trim().split(/\s+/)[0] || 'there'
 
 // The drafted text to a loan's buyer's agent after a call. null without a note.
-export function agentUpdateText({ agentName, borrowerName, note }) {
+// from: who signs it (a first name); no sign-off without one.
+export function agentUpdateText({ agentName, borrowerName, note, from = '' }) {
   const body = String(note || '').trim().replace(/\s+/g, ' ').replace(/[.!\s]+$/, '')
   if (!body) return null
-  return `Hi ${firstName(agentName)}, quick update on ${String(borrowerName || 'your buyer').trim()}: ${body}. - Chandler`
+  return `Hi ${firstName(agentName)}, quick update on ${String(borrowerName || 'your buyer').trim()}: ${body}.${from ? ` - ${from}` : ''}`
 }
 
 // The Log call form's keyboard: 1-6 pick an outcome (in the CRM's order).

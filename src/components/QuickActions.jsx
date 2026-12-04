@@ -39,6 +39,7 @@ import { TEMPERATURES, TEMP_LABEL } from '../lib/leadRatings'
 import { saveRating } from '../lib/useLeadRatings'
 import { followUpEventRow, insertContactEvent, notifyContactEventsChanged } from '../lib/contactEvents'
 import { useAuth } from '../context/AuthContext'
+import { firstWord } from '../lib/names'
 import { noteDate, agentUpdateText, outcomeForKey } from '../lib/afterCall'
 import { smsHref } from '../lib/dialTexts'
 import { speechSupported, useSpeech } from '../lib/useSpeech'
@@ -308,6 +309,7 @@ async function saveRatingWithToast(args) {
 // agent ({ name, phone }): a loan's buyer's agent; the form drafts them the update.
 // Keys (Workbench v2 spec §12): 1-6 pick the outcome; Enter saves (Ctrl/Cmd+Enter in the note).
 export function LogCallForm({ businessId, contactId, contactName, stage, onCadence, t, onSuccess, noteSuffix = '', agent = null, children }) {
+  const me = firstWord(useAuth()?.userName)
   const [outcome, setOutcome] = useState(null)
   const [note, setNote] = useState('')
   const [duration, setDuration] = useState('')
@@ -383,7 +385,7 @@ export function LogCallForm({ businessId, contactId, contactName, stage, onCaden
     setPicked(suggestion.date)
     setTitle(suggestion.title)
   }
-  const agentText = agent?.phone ? agentUpdateText({ agentName: agent.name, borrowerName: contactName, note }) : null
+  const agentText = agent?.phone ? agentUpdateText({ agentName: agent.name, borrowerName: contactName, note, from: me }) : null
   const speech = useSpeech({ onFinal: (heard) => setNote((n) => (n.trim() ? `${n.trim()} ${heard}` : heard)) })
   const canSave = !!outcome && nextReady && !(businessId === 'mpg' && !(Number(duration) > 0))
 

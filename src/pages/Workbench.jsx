@@ -127,6 +127,7 @@ function useAssistantHardDateLoans(on) {
 }
 
 function HardDates({ items, loansById, assistant = false }) {
+  const { ownerFirst } = useAuth() || {}
   if (!items.length) return null
   return (
     <section aria-label="Hard dates" className="cc-card overflow-hidden">
@@ -143,7 +144,7 @@ function HardDates({ items, loansById, assistant = false }) {
               {label}
             </span>
             <span className="min-w-0 flex-1 text-body">
-              <b className="font-semibold">{h.name}</b> · {assistant ? hardDateTask(h) : HARD_TEXT[h.kind](h)}
+              <b className="font-semibold">{h.name}</b> · {assistant ? hardDateTask(h, Date.now(), ownerFirst) : HARD_TEXT[h.kind](h)}
             </span>
             {contactId && (
               <button type="button" onClick={() => openPerson(contactId)} className="min-h-[36px] flex-none rounded-lg border border-line2 px-3 text-body font-semibold">

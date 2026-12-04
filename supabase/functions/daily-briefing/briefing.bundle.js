@@ -806,7 +806,7 @@ var norm2 = (s) => String(s ?? "").trim().replace(/\s+/g, " ").toLowerCase();
 var GROUP_OF = new Map(STAGE_GROUPS.flatMap((g) => g.stages.map((s) => [norm2(s), g.key])));
 
 // src/lib/loans.js
-var DEFAULT_RATES = { lo_name: "Chandler Dean Atkinson", primary_pct: 1.25, assisted_pct: 0.75 };
+var DEFAULT_RATES = { lo_name: "", primary_pct: 1.25, assisted_pct: 0.75 };
 function resolveRates(saved) {
   const s = saved && typeof saved === "object" ? saved : {};
   const out = { ...DEFAULT_RATES };

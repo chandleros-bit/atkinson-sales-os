@@ -52,6 +52,13 @@ describe('denyUnlessCron', () => {
     expect(await res.json()).toEqual({ ok: false, error: 'unauthorized' })
   })
 
+  it('accepts the previous secret during a rotation, and only while it is set', async () => {
+    const vars = { CRON_SECRET: 'new-secret-0123456789', CRON_SECRET_PREVIOUS: SECRET }
+    expect(await denyUnlessCron(req({ 'x-cron-secret': SECRET }), { env: env(vars) })).toBeNull()
+    expect(await denyUnlessCron(req({ 'x-cron-secret': 'new-secret-0123456789' }), { env: env(vars) })).toBeNull()
+    expect((await denyUnlessCron(req({ 'x-cron-secret': SECRET }), { env: env({ CRON_SECRET: 'new-secret-0123456789' }) })).status).toBe(401)
+  })
+
   it('refuses a wrong secret', async () => {
     const res = await denyUnlessCron(req({ 'x-cron-secret': 'nope' }), { env: env({ CRON_SECRET: SECRET }) })
     expect(res.status).toBe(401)

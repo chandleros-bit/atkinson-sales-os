@@ -202,7 +202,13 @@ serveMonitored('daily-briefing', async (req) => {
     const assistantId = roles.find((r) => r.role === 'assistant')?.user_id || null
     if (!ownerId) throw new Error('no owner in user_roles')
 
-    const ownerTo = cfg.owner_email || 'chandler@baywayhtx.com'
+    // settings.briefings.owner_email, else the email the owner signs in with.
+    let ownerTo = cfg.owner_email
+    if (!ownerTo) {
+      const { data } = await db.auth.admin.getUserById(ownerId)
+      ownerTo = data?.user?.email
+    }
+    if (!ownerTo) throw new Error('no briefing address: set settings.briefings.owner_email')
     const jobs = isTest
       ? [testWho]
       : ['owner', ...(cfg.assistant_enabled === true && cfg.assistant_email ? ['assistant'] : [])]

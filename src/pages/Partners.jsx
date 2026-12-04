@@ -19,7 +19,9 @@ import HarImport from '../components/HarImport'
 import PartnerClasses from '../components/PartnerClasses'
 
 const SEL = 'rounded-lg border border-line2 bg-transparent px-2 py-1 text-body'
-const fubUrl = (id) => (id ? `https://baywayhtx.followupboss.com/2/people/view/${id}` : null)
+// The FollowUpBoss account's subdomain (VITE_FUB_SUBDOMAIN); no link without it.
+const FUB_SUB = import.meta.env.VITE_FUB_SUBDOMAIN
+const fubUrl = (id) => (id && FUB_SUB ? `https://${FUB_SUB}.followupboss.com/2/people/view/${id}` : null)
 
 function StageStrip({ counts, total, value, onChange }) {
   const items = [{ key: 'all', label: 'All', n: total }, ...PARTNER_STAGES.map((s) => ({ ...s, n: counts[s.key] }))]
