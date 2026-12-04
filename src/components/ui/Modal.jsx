@@ -4,8 +4,8 @@
 // - Focus moves into the panel, Tab stays inside it, and focus goes back to
 //   whatever opened it on close.
 // - The page behind doesn't scroll (iOS scrolled under open sheets).
-// - It enters with the shared motion (index.css: .os-*), which reduced
-//   motion turns off.
+// - It enters and leaves with the shared motion (index.css: .os-*; the exit
+//   is lib/useLeaveAnimation.js), which reduced motion turns off.
 // - Clicking the backdrop closes it; a drag that starts in the panel doesn't.
 //
 // variant:
@@ -17,6 +17,7 @@
 // for width, padding or background, which the variant already sets.
 // dismissible=false ignores Escape and the backdrop (mid-save).
 import { useEffect, useRef, useState } from 'react'
+import { useLeaveAnimation } from '../../lib/useLeaveAnimation'
 
 const stack = []
 let locks = 0
@@ -75,6 +76,8 @@ export default function Modal({
   children,
 }) {
   const panel = useRef(null)
+  const root = useRef(null)
+  useLeaveAnimation(root, 'overlay')
   // Read at first render: an autoFocus child takes focus during commit, before
   // any effect could see what had focus before the overlay opened.
   const [opener] = useState(() => (typeof document === 'undefined' ? null : document.activeElement))
@@ -140,6 +143,7 @@ export default function Modal({
 
   return (
     <div
+      ref={root}
       data-modal={variant}
       className={`fixed inset-0 flex ${Z[layer || LAYER[variant]]} ${containerClassName ?? CONTAINER[variant]}`}
     >

@@ -193,6 +193,42 @@ body {
   animation: os-toast-in var(--dur-base) var(--ease-out);
 }
 
+/* Exits (lib/useLeaveAnimation.js): a copy of the closed overlay or toast
+   plays these once and is removed. Dialogs leave fast; sheets and the phone
+   menu slide back the way they came. */
+@keyframes os-fade-out {
+  to { opacity: 0; }
+}
+@keyframes os-dialog-out {
+  to { opacity: 0; transform: translateY(4px) scale(0.98); }
+}
+@keyframes os-sheet-down {
+  to { opacity: 0; transform: translateY(24px); }
+}
+@keyframes os-drawer-out {
+  to { transform: translateX(-100%); }
+}
+.os-leave {
+  pointer-events: none !important;
+}
+.os-leave-overlay > [data-backdrop] {
+  animation: os-fade-out var(--dur-fast) ease-in forwards;
+}
+.os-leave-overlay > :last-child {
+  animation: os-dialog-out var(--dur-fast) ease-in forwards;
+}
+.os-leave-overlay[data-modal='drawer'] > :last-child {
+  animation: os-drawer-out var(--dur-base) ease-in forwards;
+}
+@media (max-width: 639px) {
+  .os-leave-overlay[data-modal='sheet'] > :last-child {
+    animation: os-sheet-down var(--dur-base) ease-in forwards;
+  }
+}
+.os-leave.os-leave-toast {
+  animation: os-fade-out var(--dur-fast) ease-in forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   :root {
     --dur-fast: 0ms;
