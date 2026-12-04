@@ -1,12 +1,16 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { supabase, isDemoMode } from '../lib/supabase'
 import { LogoMark } from '../components/Icon'
+import { safeReturnTo } from '../lib/returnTo'
 
 export default function Login() {
-  const { signIn } = useAuth()
+  const { signIn, isAuthed, loading } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
+  // The page Protected sent you here from; Overview if none.
+  const dest = safeReturnTo(location.state?.from)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState(null)
@@ -23,7 +27,7 @@ export default function Login() {
       setError(err.message)
       setBusy(false)
     } else {
-      navigate('/', { replace: true })
+      navigate(dest, { replace: true })
     }
   }
 
@@ -47,9 +51,22 @@ export default function Login() {
 
   const reset = mode === 'reset'
 
+  const onSubmit = (e) => {
+    e.preventDefault()
+    if (busy) return
+    if (reset) {
+      if (email) sendReset()
+    } else if (email && password) {
+      submit()
+    }
+  }
+
+  // Already signed in (a bookmark to /login, or the sign-in just landed).
+  if (isAuthed && !loading) return <Navigate to={dest} replace />
+
   return (
     <div className="flex min-h-screen items-center justify-center px-4">
-      <div className="cc-card w-full max-w-sm p-7">
+      <form onSubmit={onSubmit} noValidate className="cc-card w-full max-w-sm p-7">
         <div className="mb-6 flex items-center gap-3">
           <LogoMark size={40} />
           <div>
@@ -66,7 +83,6 @@ export default function Login() {
           type="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          onKeyDown={(e) => reset && e.key === 'Enter' && email && sendReset()}
           className="mb-4 w-full rounded-lg border border-line2 bg-panel2 px-3 py-2.5 text-sm outline-none focus:border-line2"
           autoComplete="email"
         />
@@ -81,7 +97,6 @@ export default function Login() {
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && submit()}
               className="mb-5 w-full rounded-lg border border-line2 bg-panel2 px-3 py-2.5 text-sm outline-none"
               autoComplete="current-password"
             />
@@ -89,20 +104,20 @@ export default function Login() {
         )}
 
         {error && (
-          <div className="mb-4 rounded-lg border border-neg-line bg-neg-bg px-3 py-2 text-xs text-neg-ink">
+          <div role="alert" className="mb-4 rounded-lg border border-neg-line bg-neg-bg px-3 py-2 text-xs text-neg-ink">
             {error}
           </div>
         )}
 
         {reset && sent && (
-          <div className="mb-4 rounded-lg border border-line2 bg-panel2 px-3 py-2 text-xs text-muted">
+          <div role="status" className="mb-4 rounded-lg border border-line2 bg-panel2 px-3 py-2 text-xs text-muted">
             If that email has a login, a reset link is on its way.
           </div>
         )}
 
         {reset ? (
           <button
-            onClick={sendReset}
+            type="submit"
             disabled={busy || !email}
             className="btn-primary w-full rounded-lg py-3 text-sm font-semibold disabled:opacity-50"
           >
@@ -110,7 +125,7 @@ export default function Login() {
           </button>
         ) : (
           <button
-            onClick={submit}
+            type="submit"
             disabled={busy || !email || !password}
             className="btn-primary w-full rounded-lg py-3 text-sm font-semibold disabled:opacity-50"
           >
@@ -127,7 +142,7 @@ export default function Login() {
             {reset ? 'Back to sign in' : 'Forgot password?'}
           </button>
         )}
-      </div>
+      </form>
     </div>
   )
 }

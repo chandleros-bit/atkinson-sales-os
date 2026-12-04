@@ -5,10 +5,12 @@ import Layout from './components/Layout'
 import Login from './pages/Login'
 import AcceptInvite from './pages/AcceptInvite'
 import Overview from './pages/Overview'
+import NotFound from './pages/NotFound'
 import BookPage from './components/BookPage'
 import SectionTabs from './components/SectionTabs'
 import { canVisit, homeFor } from './lib/roles'
 import { lazyPage } from './lib/lazyPage'
+import { pathOf } from './lib/returnTo'
 
 // Every page but the sign-in screens and Overview (the landing page) is its own
 // file, fetched the first time it's opened. Layout shows the loading line.
@@ -46,7 +48,8 @@ const SETTINGS_TABS = [
 
 function Protected({ children }) {
   const { isAuthed, loading, role, roleError, signOut } = useAuth()
-  const { pathname } = useLocation()
+  const location = useLocation()
+  const { pathname } = location
   if (loading) {
     return (
       <div className="flex min-h-screen items-center justify-center text-sm text-muted">
@@ -54,7 +57,8 @@ function Protected({ children }) {
       </div>
     )
   }
-  if (!isAuthed) return <Navigate to="/login" replace />
+  // Remember where you were headed so sign-in can send you back there.
+  if (!isAuthed) return <Navigate to="/login" replace state={{ from: pathOf(location) }} />
   // Signed in but not in user_roles (or the lookup failed): RLS shows nothing anyway.
   if (!role) {
     return (
@@ -124,7 +128,7 @@ export default function App() {
                 <Route path="/sync" element={<SyncStatus />} />
                 <Route path="/settings" element={<Settings />} />
               </Route>
-              <Route path="*" element={<Navigate to="/" replace />} />
+              <Route path="*" element={<NotFound />} />
             </Route>
           </Routes>
         </BrowserRouter>
