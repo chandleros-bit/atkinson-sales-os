@@ -18,6 +18,10 @@ vi.mock('../lib/supabase', () => ({
   supabase: { auth: { verifyOtp: (...a) => verifyOtp(...a), updateUser: (...a) => updateUser(...a) } },
 }))
 
+// No real network: the breach lookup is stubbed (pwnedPassword.test.js covers it).
+const timesPwned = vi.fn()
+vi.mock('../lib/pwnedPassword', async (orig) => ({ ...(await orig()), timesPwned: (...a) => timesPwned(...a) }))
+
 const { default: AcceptInvite } = await import('./AcceptInvite')
 
 async function mount(url) {
@@ -49,6 +53,8 @@ describe('AcceptInvite', () => {
     authValue = { session: null, loading: false }
     verifyOtp.mockReset()
     updateUser.mockReset()
+    timesPwned.mockReset()
+    timesPwned.mockResolvedValue(0)
   })
 
   it('does not spend the link until Accept invite is pressed', async () => {
@@ -96,6 +102,35 @@ describe('AcceptInvite', () => {
     await act(async () => button(host, 'Save password').click())
     expect(updateUser).not.toHaveBeenCalled()
     expect(host.textContent).toMatch(/8 characters/)
+  })
+
+  it('refuses a password found in a data breach', async () => {
+    authValue = { session: { user: { id: 'u1' } }, loading: false }
+    timesPwned.mockResolvedValue(9659365)
+    const host = await mount('/accept-invite')
+    await act(async () => {
+      type(host.querySelector('#new-password'), 'password123')
+      type(host.querySelector('#confirm-password'), 'password123')
+    })
+    await act(async () => button(host, 'Save password').click())
+    expect(timesPwned).toHaveBeenCalledWith('password123')
+    expect(updateUser).not.toHaveBeenCalled()
+    expect(host.textContent).toMatch(/9,659,365 known data breaches/)
+    expect(button(host, 'Save password').disabled).toBe(false)
+  })
+
+  it('still saves when the breach check cannot run', async () => {
+    authValue = { session: { user: { id: 'u1' } }, loading: false }
+    timesPwned.mockResolvedValue(null)
+    updateUser.mockResolvedValue({ data: {}, error: null })
+    const host = await mount('/accept-invite')
+    await act(async () => {
+      type(host.querySelector('#new-password'), 'goodpass123')
+      type(host.querySelector('#confirm-password'), 'goodpass123')
+    })
+    await act(async () => button(host, 'Save password').click())
+    expect(updateUser).toHaveBeenCalledWith({ password: 'goodpass123' })
+    expect(host.textContent).toContain('HOME')
   })
 
   it('reset links read Reset password', async () => {
