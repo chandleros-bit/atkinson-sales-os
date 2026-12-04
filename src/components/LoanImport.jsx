@@ -5,6 +5,8 @@ import { useEffect, useState } from 'react'
 import { parseCsv } from '../lib/csv'
 import { buildPreview } from '../lib/ariveImport'
 import { fetchBayContacts, saveImport } from '../lib/loansData'
+import Button from './ui/Button'
+import Modal from './ui/Modal'
 
 const LINES = [
   ['new', 'new loans'],
@@ -68,8 +70,7 @@ export default function LoanImport({ existing, rates, onClose, onImported }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4" onClick={(e) => { if (e.target === e.currentTarget && !busy) dismiss() }}>
-      <div role="dialog" aria-modal="true" aria-label="Import Arive loans" className="w-full max-w-[460px] rounded-card border border-line bg-panel p-5">
+    <Modal variant="dialog" label="Import Arive loans" onClose={dismiss} dismissible={!busy}>
         <div className="text-ui font-semibold">Import Arive loans</div>
         <p className="mt-1 text-body text-muted">Export the saved “OS – Loan Export” Pipeline Report from Arive as CSV and pick it here.</p>
         <input type="file" accept=".csv,text/csv" aria-label="Arive CSV export" autoFocus onChange={pick} disabled={busy || !!warning} className="mt-3 block w-full text-body" />
@@ -95,22 +96,16 @@ export default function LoanImport({ existing, rates, onClose, onImported }) {
         )}
         <div className="mt-5 flex justify-end gap-2">
           {warning ? (
-            <button type="button" onClick={() => onImported()} className="min-h-[32px] rounded-lg bg-[color:var(--text)] px-3 text-body font-semibold text-white">Done</button>
+            <Button size="sm" onClick={() => onImported()}>Done</Button>
           ) : (
             <>
-              <button type="button" onClick={onClose} disabled={busy} className="min-h-[32px] rounded-lg border border-line2 px-3 text-body font-semibold disabled:opacity-40">Cancel</button>
-              <button
-                type="button"
-                onClick={confirm}
-                disabled={!preview || busy}
-                className="min-h-[32px] rounded-lg bg-[color:var(--text)] px-3 text-body font-semibold text-white disabled:opacity-40"
-              >
+              <Button variant="secondary" size="sm" onClick={onClose} disabled={busy}>Cancel</Button>
+              <Button size="sm" onClick={confirm} disabled={!preview || busy}>
                 Import {preview ? preview.counts.total : ''} loans
-              </button>
+              </Button>
             </>
           )}
         </div>
-      </div>
-    </div>
+    </Modal>
   )
 }

@@ -296,7 +296,7 @@ describe('Loans page', () => {
     await settle()
     expect(DATA.updates[0]).toMatchObject({ scenario_override: true })
     expect(toggle().checked).toBe(false)
-    expect(document.body.querySelector('[role="status"]').textContent).toContain('Omar Vale')
+    expect(document.body.querySelector('[data-toast][role="alert"]').textContent).toContain('Omar Vale')
     expect(buttonNamed(document.body, 'Retry')).toBeTruthy()
   })
 

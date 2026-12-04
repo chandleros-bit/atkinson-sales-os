@@ -41,6 +41,24 @@ export default {
         lg: '10px',
         card: '16px',
       },
+      // Layers, bottom to top. Overlays come from components/ui/Modal.jsx.
+      zIndex: {
+        nav: '30', // sticky phone bar, bottom tabs
+        drawer: '40', // phone menu
+        sheet: '50', // sheets and dialogs
+        dialog: '60', // a confirm box over a sheet
+        toast: '70', // toasts and reminders, above everything
+      },
+      // Motion: durations and easing live in index.css (--dur-*, --ease-*), so
+      // prefers-reduced-motion can zero them in one place.
+      transitionDuration: {
+        fast: 'var(--dur-fast)',
+        base: 'var(--dur-base)',
+        slow: 'var(--dur-slow)',
+      },
+      transitionTimingFunction: {
+        out: 'var(--ease-out)',
+      },
     },
   },
   plugins: [],

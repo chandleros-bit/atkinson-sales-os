@@ -151,7 +151,7 @@ export default function ReminderHost() {
 
   if (!cards.length) return null
   return (
-    <div className="fixed right-3 top-3 z-[70] flex w-[min(340px,calc(100vw-24px))] flex-col gap-2" aria-live="assertive">
+    <div className="fixed right-3 top-3 z-toast flex w-[min(340px,calc(100vw-24px))] flex-col gap-2" aria-live="assertive">
       {cards.map((e) => {
         const color = e.business_id === 'mpg' ? 'var(--mpg)' : 'var(--bay)'
         return (

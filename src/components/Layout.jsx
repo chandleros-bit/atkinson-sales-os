@@ -11,6 +11,8 @@ import BusinessFilter from './BusinessFilter'
 import NewMenu from './NewMenu'
 import Icon from './Icon'
 import ErrorBoundary from './ErrorBoundary'
+import Modal from './ui/Modal'
+import { ConfirmHost } from './ui/ConfirmDialog'
 import { useAuth } from '../context/AuthContext'
 import { usePriorityQueue } from '../lib/usePriorityQueue'
 import { useNow } from '../lib/useNow'
@@ -52,16 +54,17 @@ const TITLES = [
 ]
 export const pageTitle = (path) => TITLES.find(([re]) => re.test(path))?.[1] || 'Atkinson Sales OS'
 
-function MobileBar({ onMenu }) {
+function MobileBar({ menuOpen, onMenu }) {
   const { pathname } = useLocation()
   const { role } = useAuth()
   const scope = filterScope(pathname)
   return (
-    <div className="sticky top-0 z-30 -mx-4 mb-4 flex items-center gap-2 border-b border-line bg-panel/95 px-4 py-2 backdrop-blur sm:hidden">
+    <div className="sticky top-0 z-nav -mx-4 mb-4 flex items-center gap-2 border-b border-line bg-panel/95 px-4 py-2 backdrop-blur sm:hidden">
       <button
         type="button"
         onClick={onMenu}
         aria-label="Open menu"
+        aria-expanded={menuOpen}
         className="grid h-10 w-10 flex-none place-items-center rounded-lg border border-line2 text-muted"
       >
         <Icon name="menu" size={19} />
@@ -107,7 +110,7 @@ function TopBar() {
   const { role, isDemoMode } = useAuth()
   const scope = filterScope(pathname)
   return (
-    <div className="sticky top-0 z-30 -mx-10 mb-6 hidden h-[56px] items-center justify-end gap-3 border-b border-line bg-panel/95 px-10 backdrop-blur sm:flex">
+    <div className="sticky top-0 z-nav -mx-10 mb-6 hidden h-[56px] items-center justify-end gap-3 border-b border-line bg-panel/95 px-10 backdrop-blur sm:flex">
       {isDemoMode && <DemoPill className="mr-auto" />}
       {role !== 'assistant' && scope !== 'none' && (
         <div className={scope === 'book' ? 'w-[184px]' : 'w-[248px]'}>
@@ -136,7 +139,7 @@ function BottomNav() {
     <nav
       aria-label="Main"
       style={{ gridTemplateColumns: `repeat(${shown.length}, minmax(0, 1fr))` }}
-      className="fixed inset-x-0 bottom-0 z-30 grid border-t border-line bg-panel/95 pb-[env(safe-area-inset-bottom)] backdrop-blur sm:hidden"
+      className="fixed inset-x-0 bottom-0 z-nav grid border-t border-line bg-panel/95 pb-[env(safe-area-inset-bottom)] backdrop-blur sm:hidden"
     >
       {shown.map((it) => (
         <NavLink
@@ -157,6 +160,8 @@ export default function Layout() {
   const { isDemoMode } = useAuth()
   const { pathname } = useLocation()
   const [menuOpen, setMenuOpen] = useState(false)
+  // A page change (a link, Back) closes the phone menu.
+  useEffect(() => setMenuOpen(false), [pathname])
   // "(1) New lead waiting · Atkinson Sales OS" while a new lead's timer is red.
   // queue rows are v_lead_signals rows: they carry stage, crm_created_at and
   // last_outbound_call_at for both books.
@@ -174,15 +179,12 @@ export default function Layout() {
         <Sidebar />
       </div>
       {menuOpen && (
-        <div className="fixed inset-0 z-40 flex sm:hidden" onClick={() => setMenuOpen(false)}>
-          <div className="h-full" onClick={(e) => e.stopPropagation()}>
-            <Sidebar onNavigate={() => setMenuOpen(false)} />
-          </div>
-          <div className="flex-1 bg-black/40" />
-        </div>
+        <Modal variant="drawer" label="Menu" onClose={() => setMenuOpen(false)} containerClassName="items-stretch justify-start sm:hidden">
+          <Sidebar onNavigate={() => setMenuOpen(false)} />
+        </Modal>
       )}
       <main className="min-w-0 flex-1 px-4 pb-[calc(84px+env(safe-area-inset-bottom))] sm:px-10 sm:pb-12">
-        <MobileBar onMenu={() => setMenuOpen(true)} />
+        <MobileBar menuOpen={menuOpen} onMenu={() => setMenuOpen(true)} />
         <TopBar />
         {isDemoMode && <DemoPill className="mb-3 sm:hidden" />}
         {/* A page that crashes shows a card; the shell around it keeps working. */}
@@ -195,6 +197,7 @@ export default function Layout() {
       </main>
       <BottomNav />
       <Toaster />
+      <ConfirmHost />
       <SearchPalette />
       <PersonSheetHost />
       <LogVisitHost />

@@ -17,6 +17,7 @@ import Icon from './Icon'
 import PersonSheet from './PersonSheet'
 import QuickActions from './QuickActions'
 import { showToast } from './Toaster'
+import Modal from './ui/Modal'
 
 const OPEN_EVENT = 'search:open'
 // pick: 'call' | 'note' | 'followup' to choose a person for that action.
@@ -170,14 +171,13 @@ export default function SearchPalette() {
   return (
     <>
       {open && (
-        <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/40 sm:p-4 sm:pt-[12vh]" onClick={close}>
-          <div
-            role="dialog"
-        aria-modal="true"
-            aria-label="Search"
-            className="flex h-full w-full flex-col bg-panel sm:h-auto sm:max-h-[70vh] sm:max-w-xl sm:rounded-card sm:border sm:border-line"
-            onClick={(e) => e.stopPropagation()}
-          >
+        <Modal
+          variant="bare"
+          label="Search"
+          onClose={close}
+          containerClassName="items-start justify-center sm:p-4 sm:pt-[12vh]"
+          className="flex h-full w-full flex-col bg-panel sm:h-auto sm:max-h-[70vh] sm:max-w-xl sm:rounded-card sm:border sm:border-line"
+        >
             <div className="flex items-center gap-2 border-b border-line px-4 py-3">
               <Icon name="search" size={18} className="flex-none text-muted" />
               <input
@@ -241,8 +241,7 @@ export default function SearchPalette() {
               )}
               {!short && loading && items.length === 0 && <div className="px-2 py-3 text-body text-muted">Searching…</div>}
             </div>
-          </div>
-        </div>
+        </Modal>
       )}
       {action && (
         <QuickActions

@@ -28,6 +28,7 @@ import { openPerson } from './PersonSheet'
 import QuickActions from './QuickActions'
 import { showToast } from './Toaster'
 import { isCadenceStage } from '../lib/dialList'
+import Modal from './ui/Modal'
 
 export function useIsMobile() {
   const query = '(max-width: 639px)'
@@ -147,22 +148,9 @@ function SnoozeForm({ row, onDone }) {
 
 function ActionsSheet({ row, onClose }) {
   const [snoozing, setSnoozing] = useState(false)
-  useEffect(() => {
-    const onKey = (e) => e.key === 'Escape' && onClose()
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
   const tel = telHref(row.phone)
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center sm:p-4" onClick={onClose}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={`Actions for ${row.name || 'lead'}`}
-        className="max-h-[90vh] w-full overflow-y-auto rounded-t-2xl border border-line bg-panel p-5 sm:max-w-md sm:rounded-card"
-        style={{ borderTop: `3px solid ${row.business_id === 'mpg' ? 'var(--mpg)' : 'var(--bay)'}` }}
-        onClick={(e) => e.stopPropagation()}
-      >
+    <Modal variant="sheet" label={`Actions for ${row.name || 'lead'}`} onClose={onClose} style={{ borderTop: `3px solid ${row.business_id === 'mpg' ? 'var(--mpg)' : 'var(--bay)'}` }}>
         <div className="mb-3 flex items-start justify-between gap-3">
           <div className="min-w-0">
             <PersonLink id={row.id} url={row.crm_profile_url} className="break-words text-ui font-bold">
@@ -170,7 +158,7 @@ function ActionsSheet({ row, onClose }) {
             </PersonLink>
             <div className="truncate text-caption text-muted">{reasonText(row)}</div>
           </div>
-          <button type="button" onClick={onClose} aria-label="Close" className="grid h-10 w-10 place-items-center rounded-lg text-muted hover:bg-hoverbg">
+          <button type="button" onClick={onClose} aria-label="Close" className="grid h-10 w-10 place-items-center rounded-lg text-muted transition-colors duration-fast hover:bg-hoverbg">
             ✕
           </button>
         </div>
@@ -205,8 +193,7 @@ function ActionsSheet({ row, onClose }) {
         ) : (
           <SnoozeForm row={row} onDone={onClose} />
         )}
-      </div>
-    </div>
+    </Modal>
   )
 }
 

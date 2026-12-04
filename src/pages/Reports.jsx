@@ -17,6 +17,8 @@ import PageHeader from '../components/PageHeader'
 import DailyTracker from '../components/DailyTracker'
 import { friendlyError } from '../lib/friendlyError'
 import PartnerFunnelCard from '../components/PartnerFunnelCard'
+import Modal from '../components/ui/Modal'
+import Button from '../components/ui/Button'
 
 const TABS = [
   { key: 'daily', label: 'Daily' },
@@ -185,9 +187,8 @@ export function EditTargets({ tab, biz, savedTargets, onClose, onSave, saving })
   const showTotal = cols.length > 1
   const total = (key) => cols.reduce((a, b) => a + (Number(draft[b]?.[key]) || 0), 0)
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
-      <div className="w-full max-w-xl rounded-card border border-line bg-panel2 p-5" onClick={(e) => e.stopPropagation()}>
-        <div className="mb-1 text-sm font-semibold">Edit targets — {tab}</div>
+    <Modal variant="dialog" label={`Edit targets — ${tab}`} onClose={onClose} dismissible={!saving} width="lg">
+        <div className="mb-1 text-ui font-semibold">Edit targets — {tab}</div>
         <div className="mb-3 text-caption text-muted">
           {showTotal ? 'Set each business on its own. Shared metrics add up to the All view.' : `${BIZ_LABEL[biz]} targets only.`}
         </div>
@@ -232,17 +233,12 @@ export function EditTargets({ tab, biz, savedTargets, onClose, onSave, saving })
           </table>
         </div>
         <div className="mt-4 flex justify-end gap-2">
-          <button onClick={onClose} className="rounded-md border border-line2 px-3 py-1.5 text-body text-muted">Cancel</button>
-          <button
-            disabled={saving}
-            onClick={() => onSave(draft)}
-            className="rounded-md bg-[color:var(--text)] px-3 py-1.5 text-body font-semibold text-white disabled:opacity-50"
-          >
+          <Button variant="secondary" size="sm" onClick={onClose} disabled={saving}>Cancel</Button>
+          <Button size="sm" disabled={saving} onClick={() => onSave(draft)}>
             {saving ? 'Saving…' : 'Save targets'}
-          </button>
+          </Button>
         </div>
-      </div>
-    </div>
+    </Modal>
   )
 }
 

@@ -208,7 +208,7 @@ describe('DailyTracker', () => {
       await act(async () => { promoteProps.at(-1).onDone() })
       expect(document.body.textContent).not.toContain('PROMOTE PANEL')
       await act(async () => { button('Retry').click() })
-      await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
+      await act(async () => { document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
       expect(document.body.textContent).not.toContain('PROMOTE PANEL')
     })
   })
