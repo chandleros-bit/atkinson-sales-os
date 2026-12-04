@@ -26,6 +26,7 @@ import { firstWord } from '../lib/names'
 import { quickActionsFor } from '../lib/roles'
 import { isCadenceStage } from '../lib/dialList'
 import { callFromTarget, savePendingCall, readPendingCall, markCallLeft, clearPendingCall, postCallNote } from '../lib/pendingCall'
+import { Loading, SkeletonLines } from './ui/Skeleton'
 
 const quiet = 'min-h-[40px] rounded-lg border border-line2 px-3 text-body font-semibold text-ink2'
 const TEMPLATES = [
@@ -112,7 +113,7 @@ function PostCallSheet({ call, onClose }) {
       {!canLogCall ? (
         <NoteOnly call={call} texted={texted} t={t} onClose={onClose}>{texts}</NoteOnly>
       ) : stage === undefined ? (
-        <div className="py-6 text-center text-body text-muted">Loading…</div>
+        <Loading label="Loading" className="py-6"><SkeletonLines lines={3} /></Loading>
       ) : (
         <>
           <LogCallForm

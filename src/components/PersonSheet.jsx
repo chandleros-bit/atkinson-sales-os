@@ -37,6 +37,7 @@ import QuickActions, { Sheet, quickActionTone } from './QuickActions'
 import { ScheduleButton, UpcomingEvents } from './ScheduleEvent'
 import ContactTasks from './ContactTasks'
 import LogVisitDialog from './LogVisitDialog'
+import { Loading, SkeletonLines } from './ui/Skeleton'
 
 const BOOK = { bay: 'Bayway', mpg: 'MPG' }
 
@@ -125,7 +126,7 @@ function Notes({ notes, crm }) {
 }
 // Calls, texts, emails and appointments, newest first, by day.
 function ActivityTab({ rows, loading }) {
-  if (loading) return <div className="text-body text-muted">Loading…</div>
+  if (loading) return <Loading label="Loading"><SkeletonLines lines={4} /></Loading>
   if (!rows.length) return <div className="text-body text-muted">No calls, texts, emails or appointments logged yet.</div>
   return (
     <div className="flex flex-col gap-3" aria-label="Activity">

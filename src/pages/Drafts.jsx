@@ -11,6 +11,7 @@ import {
   REASONS, OUTCOMES, TYPE_LABEL, botLabel,
   loadDrafts, approveDraft, skipDraft, setOutcome,
 } from '../lib/drafts'
+import { Loading, SkeletonRows } from '../components/ui/Skeleton'
 
 const BTN = 'min-h-[36px] rounded-lg border border-line2 px-3 font-medium hover:bg-hoverbg disabled:opacity-50'
 const FIELD = 'w-full rounded-lg border border-line2 bg-transparent px-3 py-2 text-body'
@@ -143,7 +144,7 @@ export default function Drafts() {
         ))}
       </div>
       {isDemoMode && <p className="text-body text-muted">Connect Supabase to see drafts.</p>}
-      {!isDemoMode && rows === null && <p className="text-body text-muted">Loading…</p>}
+      {!isDemoMode && rows === null && <Loading label="Loading drafts"><SkeletonRows rows={5} /></Loading>}
       {!isDemoMode && rows && tab === 'waiting' && (
         rows.length ? (
           <div className="flex flex-col gap-4">{rows.map((d) => <DraftCard key={d.id} d={d} onDone={decided} />)}</div>

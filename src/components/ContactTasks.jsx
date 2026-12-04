@@ -6,6 +6,7 @@ import { refreshPriorityQueue } from '../lib/usePriorityQueue'
 import { dueLabel, dueDayKey } from '../lib/tasks'
 import { dayKey } from '../lib/calendar'
 import QuickActions from './QuickActions'
+import { Loading, SkeletonLines } from './ui/Skeleton'
 
 // tabs: [id, label, count|null]
 export function PopupTabs({ label, tabs, tab, onTab }) {
@@ -40,7 +41,7 @@ export default function ContactTasks({ businessId, contactId, contactName, tasks
   }
   return (
     <div role="tabpanel" aria-label="Tasks" className="pt-1">
-      {tasks.loading && <div className="py-3 text-body text-muted">Loading…</div>}
+      {tasks.loading && <Loading label="Loading tasks" className="py-3"><SkeletonLines lines={2} /></Loading>}
       {!tasks.loading && tasks.tasks.length === 0 && <div className="py-3 text-body text-muted">No open tasks.</div>}
       {tasks.tasks.map((t) => {
         const late = t.due_at && dueDayKey(t.due_at) < today

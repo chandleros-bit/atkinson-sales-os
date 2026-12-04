@@ -75,6 +75,18 @@ export function SkeletonCard({ lines = 3, tall = false, className = '' }) {
   )
 }
 
+// A few text lines with no card chrome, for a spot inside a card or sheet
+// (a contact's tasks, the person sheet, a funnel card).
+export function SkeletonLines({ lines = 3, className = '' }) {
+  return (
+    <div data-skeleton="lines" className={`flex flex-col gap-2.5 ${className}`}>
+      {Array.from({ length: lines }, (_, i) => (
+        <Bone key={i} className="h-3.5" style={{ width: WIDTHS[(i + 1) % WIDTHS.length] }} />
+      ))}
+    </div>
+  )
+}
+
 // A table with a header row (Loans): fixed column count, 37px rows.
 export function SkeletonTable({ rows = 8, cols = 6, className = '' }) {
   return (

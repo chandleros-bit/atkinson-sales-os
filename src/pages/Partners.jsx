@@ -17,6 +17,7 @@ import {
 import { tierFor } from '../lib/harImport'
 import HarImport from '../components/HarImport'
 import PartnerClasses from '../components/PartnerClasses'
+import { Loading, SkeletonRows } from '../components/ui/Skeleton'
 
 const SEL = 'rounded-lg border border-line2 bg-transparent px-2 py-1 text-body'
 // The FollowUpBoss account's subdomain (VITE_FUB_SUBDOMAIN); no link without it.
@@ -157,7 +158,7 @@ export default function Partners() {
     <div className="flex flex-col gap-4 pt-4">
       <PageHeader eyebrow="Bayway" title="Partners" subtitle="Agents and referral partners: where each one stands and when you last reached out." />
       {isDemoMode && <p className="text-body text-muted">Connect Supabase to see partners.</p>}
-      {!isDemoMode && rows === null && <p className="text-body text-muted">Loading…</p>}
+      {!isDemoMode && rows === null && <Loading label="Loading partners"><SkeletonRows rows={6} /></Loading>}
       {!isDemoMode && rows && (
         <div role="tablist" className="flex gap-2">
           {[['list', 'Partners'], ['classes', 'Classes']].map(([k, label]) => (

@@ -12,6 +12,7 @@ import { usePriorityQueue } from '../lib/usePriorityQueue'
 import { useLeadRatings, useLeadRatingsStatus, saveRating } from '../lib/useLeadRatings'
 import { TEMPERATURES, TEMP_LABEL } from '../lib/leadRatings'
 import { friendlyError } from '../lib/friendlyError'
+import { Loading, SkeletonLines } from '../components/ui/Skeleton'
 
 const KEYS = { h: 'hot', w: 'warm', c: 'cold' }
 
@@ -99,7 +100,7 @@ export default function RateLeads() {
         <div key={m} className="mt-4 text-ui text-neg-ink">{m}</div>
       ))}
       {isDemoMode && <div className="mt-6 text-ui text-muted">Not available in demo mode.</div>}
-      {!isDemoMode && !failed && (loading || list === null) && <div className="mt-6 text-ui text-muted">Loading…</div>}
+      {!isDemoMode && !failed && (loading || list === null) && <Loading label="Loading leads" className="mt-6"><SkeletonLines lines={4} /></Loading>}
       {!isDemoMode && !failed && list && !lead && (
         <div className="mt-6 rounded-card border border-line bg-panel px-6 py-10 text-center text-ui text-muted">
           All rated. <Link to="/" className="font-semibold">Back to Overview</Link>

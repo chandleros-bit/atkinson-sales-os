@@ -7,6 +7,7 @@ import { usePriorityQueue } from '../lib/usePriorityQueue'
 import { groupForDisplay } from '../lib/priorityQueue'
 import UpNextRow from '../components/UpNextRow'
 import { SECTION_HEAD, SectionTitle } from '../components/CallSection'
+import { Loading, SkeletonRows } from '../components/ui/Skeleton'
 
 // Stage tracking (contacts.stage_since) began with migration 0029; "Stuck in
 // stage" can only fire stuck_days after a lead's first observed stage change.
@@ -69,7 +70,7 @@ export default function Priority({ embedded = false, hideIds = null, buckets = n
       {error && (
         <div className={`${pad} mt-4 rounded-lg border border-neg-line bg-neg-bg px-3 py-2 text-caption text-neg-ink`}>{error}</div>
       )}
-      {loading && !isDemoMode && <div className={`${pad} mt-6 text-ui text-muted`}>Loading…</div>}
+      {loading && !isDemoMode && <Loading label="Loading priority leads" className={`${pad} mt-6`}><SkeletonRows rows={6} /></Loading>}
 
       {!loading && !error && !isDemoMode && queue.length === 0 && (
         <div className={`${pad} mt-6 rounded-card border border-line bg-panel px-6 py-10 text-center`}>

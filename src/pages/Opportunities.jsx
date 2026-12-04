@@ -15,6 +15,7 @@ import {
   OUTCOMES, REASON_LABEL, centralToday, isStale, loadPicks, loadEstimates, logOutcome,
   loadReviews, decideReview, loadCoverage, IMPORT_SOURCES, importMatchFile,
 } from '../lib/opportunities'
+import { Loading, SkeletonRows } from '../components/ui/Skeleton'
 
 const TABS = [
   { id: 'today', label: 'Today' },
@@ -230,7 +231,7 @@ function ReviewTab() {
       setBusy(null)
     }
   }
-  if (!rows) return <p className="text-body text-muted">Loading…</p>
+  if (!rows) return <Loading label="Loading opportunities"><SkeletonRows rows={6} /></Loading>
   if (!rows.length) return (
     <div className="flex flex-col gap-2">
       <ImportBox onDone={load} />
@@ -264,7 +265,7 @@ function ReviewTab() {
 function CoverageTab() {
   const [c, setC] = useState(null)
   useEffect(() => { loadCoverage().then(setC, (e) => showToast({ tone: 'error', text: friendlyError(e) })) }, [])
-  if (!c) return <p className="text-body text-muted">Loading…</p>
+  if (!c) return <Loading label="Loading coverage"><SkeletonRows rows={4} /></Loading>
   const pct = (n) => (c.total ? `${Math.round((n / c.total) * 100)}%` : '0%')
   const rows = [
     ['Past clients', c.total.toLocaleString(), ''],
@@ -317,7 +318,7 @@ export default function Opportunities() {
         ))}
       </div>
       {isDemoMode && <p className="text-body text-muted">Connect Supabase to see past-client picks.</p>}
-      {!isDemoMode && picks === null && tab !== 'review' && tab !== 'coverage' && <p className="text-body text-muted">Loading…</p>}
+      {!isDemoMode && picks === null && tab !== 'review' && tab !== 'coverage' && <Loading label="Loading picks"><SkeletonRows rows={5} /></Loading>}
       {!isDemoMode && picks && tab === 'today' && <TodayTab picks={picks} infos={infos} reload={reload} today={today} />}
       {!isDemoMode && picks && tab === 'history' && <HistoryTab picks={picks} />}
       {!isDemoMode && tab === 'review' && <ReviewTab />}

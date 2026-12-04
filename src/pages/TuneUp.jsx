@@ -8,6 +8,7 @@ import { showToast } from '../components/Toaster'
 import { isDemoMode } from '../lib/supabase'
 import { friendlyError } from '../lib/friendlyError'
 import { loadChanges, loadApprovalRows, approvalTable, decideChange, syncRepo, commitUrl, botLabel } from '../lib/tuneUp'
+import { Loading, SkeletonRows } from '../components/ui/Skeleton'
 
 const BTN = 'min-h-[36px] rounded-lg border border-line2 px-3 font-medium hover:bg-hoverbg disabled:opacity-50'
 
@@ -84,7 +85,7 @@ export default function TuneUp() {
       <PageHeader eyebrow="Bayway" title="Tune-up" subtitle="The Friday tune-up's proposed bot changes, and how often you approve each bot's drafts untouched."
         actions={<button type="button" onClick={sync} disabled={syncing || isDemoMode} className={BTN}>{syncing ? 'Syncing…' : 'Sync bot files'}</button>} />
       {isDemoMode && <p className="text-body text-muted">Connect Supabase to see the tune-up.</p>}
-      {!isDemoMode && changes === null && <p className="text-body text-muted">Loading…</p>}
+      {!isDemoMode && changes === null && <Loading label="Loading changes"><SkeletonRows rows={5} /></Loading>}
       {!isDemoMode && changes && (
         <>
           <h2 className="text-lead font-semibold">Proposals ({open.length})</h2>

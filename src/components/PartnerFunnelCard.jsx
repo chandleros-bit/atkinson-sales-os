@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { loadFunnel, funnelSteps } from '../lib/classes'
 import { chicagoDateKey } from '../lib/briefingTime'
+import { Loading, SkeletonLines } from './ui/Skeleton'
 
 export function funnelRange(period, now = Date.now()) {
   const to = chicagoDateKey(now)
@@ -39,7 +40,7 @@ export default function PartnerFunnelCard() {
         </div>
       </div>
       {f === undefined ? (
-        <p className="px-5 py-4 text-body text-muted">Loading…</p>
+        <Loading label="Loading funnel" className="px-5 py-4"><SkeletonLines lines={3} /></Loading>
       ) : (
         <ol className="grid grid-cols-2 gap-3 px-5 py-4 sm:grid-cols-5">
           {steps.map((s) => (
