@@ -4,6 +4,7 @@ import { Sheet } from '../QuickActions'
 import Field from './Field'
 import { parseAmount } from '../../lib/calc/parse'
 import { formatPhone } from '../../lib/phone'
+import { safeHref, normalizeWebUrl } from '../../lib/safeUrl'
 
 // Reference > Lenders (spec section 6): one AE directory for Chandler and
 // Shelby, comp notes included. Delete is real (reference data, no history).
@@ -31,6 +32,11 @@ function LenderForm({ initial, onSave, onDelete, onClose, error }) {
       setProblem('Enter the lender name.')
       return
     }
+    const portal = normalizeWebUrl(f.portal_url)
+    if (portal.error) {
+      setProblem(`Portal URL: ${portal.error}.`)
+      return
+    }
     setProblem(null)
     onSave({
       id: initial?.id,
@@ -38,7 +44,7 @@ function LenderForm({ initial, onSave, onDelete, onClose, error }) {
       ae_name: text(f.ae_name),
       ae_phone: text(f.ae_phone),
       ae_email: text(f.ae_email),
-      portal_url: text(f.portal_url),
+      portal_url: portal.url,
       programs: String(f.programs).split(',').map((p) => p.trim()).filter(Boolean),
       min_fico: parseAmount(f.min_fico),
       max_ltv: parseAmount(f.max_ltv),
@@ -146,8 +152,8 @@ export default function LendersTab() {
                     Email
                   </a>
                 )}
-                {r.portal_url && (
-                  <a href={r.portal_url} target="_blank" rel="noreferrer" className="text-link">
+                {safeHref(r.portal_url) && (
+                  <a href={safeHref(r.portal_url)} target="_blank" rel="noreferrer" className="text-link">
                     Portal ↗
                   </a>
                 )}

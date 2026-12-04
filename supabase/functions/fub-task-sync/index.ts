@@ -4,6 +4,7 @@
 // See docs/phase-tasks-setup.md.
 
 import { serviceClient, logSync, fetchAll, linkFubOrphans } from '../_shared/db.ts'
+import { denyUnlessCron } from '../_shared/cron-auth.ts'
 import { fetchOpenTasks, fetchTasksUpdatedSince, mapTask, reconcileCompleted } from '../_shared/fub-tasks.ts'
 import { myFubUserId, partitionByOwner, isMine } from '../_shared/fub-owner.ts'
 
@@ -12,7 +13,9 @@ const OVERLAP_MS = 10 * 60_000
 // Upsert in batches so one oversized request can't fail a whole first run.
 const BATCH = 500
 
-Deno.serve(async () => {
+Deno.serve(async (req) => {
+  const denied = await denyUnlessCron(req)
+  if (denied) return denied
   const db = serviceClient()
   let upserted = 0
 

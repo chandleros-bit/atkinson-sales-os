@@ -8,9 +8,11 @@
 // Sends 7 AM to 9 PM Central only; overnight alerts go out at 7 AM.
 // The first run sends nothing but a hello: it marks everything already
 // slipping as seen (the briefing covers those), so Slack starts with news.
-// Scheduled by 0068. Deployed --no-verify-jwt like the other cron functions.
+// Scheduled by 0068. Deployed --no-verify-jwt like the other cron functions;
+// only pg_cron (x-cron-secret, _shared/cron-auth.ts) gets in.
 
 import { serviceClient, logSync, fetchAll } from '../_shared/db.ts'
+import { denyUnlessCron } from '../_shared/cron-auth.ts'
 import { buildAlerts, planMessages, inSendWindow, NEW_LEAD_HOURS, type Book } from '../_shared/slack-alerts.ts'
 
 const APP_URL = 'https://atkinson-sales-os.vercel.app'
@@ -30,6 +32,8 @@ async function post(url: string, text: string) {
 }
 
 Deno.serve(async (req) => {
+  const denied = await denyUnlessCron(req)
+  if (denied) return denied
   const db = serviceClient()
   const force = new URL(req.url).searchParams.get('force') === '1'
   try {
