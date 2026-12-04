@@ -57,7 +57,8 @@ export default function PageHeader({ eyebrow, eyebrowColor, title, note, subtitl
         </div>
         {subtitle && <p className="mt-1 hidden text-ui text-muted sm:block">{subtitle}</p>}
       </div>
-      <div className="flex flex-wrap items-center gap-3">
+      {/* min-w-0: a wide actions row (Workbench) can scroll inside it on phones. */}
+      <div className="flex min-w-0 max-w-full flex-wrap items-center gap-3">
         <SyncDot />
         {actions}
       </div>

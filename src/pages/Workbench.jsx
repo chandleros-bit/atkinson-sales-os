@@ -20,7 +20,8 @@ import { BUCKET_LABEL } from '../lib/priorityQueue'
 import WorkLane from '../components/WorkLane'
 import AddWorkItem from '../components/AddWorkItem'
 import VoiceTask from '../components/VoiceTask'
-import { SyncDot } from '../components/PageHeader'
+import PageHeader from '../components/PageHeader'
+import Button, { buttonClass } from '../components/ui/Button'
 import { Loading, SkeletonCard, SkeletonRows } from '../components/ui/Skeleton'
 import Priority from './Priority'
 import { useDialList } from '../lib/useDialList'
@@ -565,38 +566,39 @@ export default function Workbench() {
 
   return (
     <div className="flex flex-col gap-4">
-      <header className="flex flex-wrap items-center gap-x-4 gap-y-3">
-        <h1 className="text-title font-semibold tracking-[-0.6px]">Workbench</h1>
-        <span className="text-body text-muted">
-          {DAYS[d.getDay()]}, {MONTHS[d.getMonth()].slice(0, 3)} {d.getDate()}
-          {assistant ? <span data-assistant-view> · Assistant view, sorted by deadline, then age</span> : day.saved?.set_at && <span data-order-set> · order set at {clock(day.saved.set_at)}</span>}
-        </span>
-        <SyncDot />
-        {/* One line on narrow screens: the row scrolls sideways instead of wrapping its buttons. */}
-        <div data-bench-actions className="-mx-4 flex w-[calc(100%+2rem)] gap-2 overflow-x-auto px-4 sm:mx-0 sm:w-full sm:px-0 xl:ml-auto xl:w-auto xl:overflow-visible [&>*]:flex-none [&_a]:whitespace-nowrap [&_button]:whitespace-nowrap">
-          {/* Priority Leads (FUB score tiers) left the nav; it opens from here. */}
-          {!assistant && biz !== 'mpg' && (
-            <Link to="/bayway/priority-leads" className="flex min-h-[38px] items-center rounded-lg border border-line2 px-3.5 text-body font-semibold text-ink2 hover:bg-hoverbg">
-              Priority Leads
-            </Link>
-          )}
-          {!assistant && (
-            <button
-              type="button"
-              data-wrap-open
-              onClick={() => setWrapping(true)}
-              className={`min-h-[38px] rounded-lg px-3.5 text-body font-semibold ${wrapDue(lists, now) && !day.saved?.closed_at ? 'text-white' : 'border border-line2 text-ink2'}`}
-              style={wrapDue(lists, now) && !day.saved?.closed_at ? { background: 'var(--chrome)' } : undefined}
-            >
-              {day.saved?.closed_at ? 'Day closed' : 'Wrap up the day'}
-            </button>
-          )}
-          <VoiceTask defaultBook={biz === 'mpg' ? 'mpg' : 'bay'} onAdded={work.reload} />
-          <button type="button" onClick={() => setAdding(true)} className="min-h-[38px] rounded-lg border border-line2 px-3.5 text-body font-semibold text-ink2">
-            + Work item
-          </button>
-        </div>
-      </header>
+      <PageHeader
+        title="Workbench"
+        note={
+          <span className="text-body text-muted">
+            {DAYS[d.getDay()]}, {MONTHS[d.getMonth()].slice(0, 3)} {d.getDate()}
+            {assistant ? <span data-assistant-view> · Assistant view, sorted by deadline, then age</span> : day.saved?.set_at && <span data-order-set> · order set at {clock(day.saved.set_at)}</span>}
+          </span>
+        }
+        actions={
+          // One line on narrow screens: the row scrolls sideways instead of wrapping its buttons.
+          <div data-bench-actions className="flex min-w-0 max-w-full gap-2 overflow-x-auto [&>*]:flex-none [&_a]:whitespace-nowrap [&_button]:whitespace-nowrap">
+            {/* Priority Leads (FUB score tiers) left the nav; it opens from here. */}
+            {!assistant && biz !== 'mpg' && (
+              <Link to="/bayway/priority-leads" className={buttonClass({ variant: 'secondary' })}>
+                Priority Leads
+              </Link>
+            )}
+            {!assistant && (
+              <Button
+                data-wrap-open
+                variant={wrapDue(lists, now) && !day.saved?.closed_at ? 'primary' : 'secondary'}
+                onClick={() => setWrapping(true)}
+              >
+                {day.saved?.closed_at ? 'Day closed' : 'Wrap up the day'}
+              </Button>
+            )}
+            <VoiceTask defaultBook={biz === 'mpg' ? 'mpg' : 'bay'} onAdded={work.reload} />
+            <Button variant="secondary" onClick={() => setAdding(true)}>
+              + Work item
+            </Button>
+          </div>
+        }
+      />
 
       {booting ? (
         <Loading label="Loading your lists">
