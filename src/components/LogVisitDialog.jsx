@@ -12,6 +12,7 @@ import { showToast } from './Toaster'
 import ZohoPromote from './ZohoPromote'
 import Modal from './ui/Modal'
 import { askConfirm } from './ui/ConfirmDialog'
+import Button from './ui/Button'
 
 const INPUT = 'w-full rounded-lg border border-line2 bg-panel px-3 py-2 text-lead sm:text-body text-[color:var(--text)]'
 const LABEL = 'mb-1 block text-caption font-semibold text-muted'
@@ -256,11 +257,11 @@ export default function LogVisitDialog({ onClose, preset = null, touch = null })
         {/* Pinned: Save is always reachable without scrolling the whole form. */}
         <div className="sticky -bottom-5 -mx-5 -mb-5 mt-4 flex gap-2 border-t border-line bg-panel px-5 pb-5 pt-3">
           {touch && (
-            <button type="button" disabled={saving} onClick={remove} className="min-h-[44px] rounded-lg border border-line2 px-4 text-body text-muted">Delete</button>
+            <Button variant="secondary" size="lg" disabled={saving} onClick={remove}>Delete</Button>
           )}
-          <button type="button" disabled={saving} onClick={save} className="btn-primary min-h-[44px] flex-1 rounded-lg text-ui font-semibold">
+          <Button size="lg" disabled={saving} onClick={save} className="flex-1">
             {saving ? 'Saving…' : 'Save visit'}
-          </button>
+          </Button>
         </div>
         </>)}
     </Modal>

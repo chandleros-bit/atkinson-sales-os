@@ -11,6 +11,7 @@ import ZohoPromote from './ZohoPromote'
 import { showToast } from './Toaster'
 import { useAuth } from '../context/AuthContext'
 import { firstWord } from '../lib/names'
+import Button from './ui/Button'
 
 const clock = (iso) => new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
 const zohoState = (r) => {
@@ -100,9 +101,9 @@ export default function DailyTracker({ initialDay }) {
                   Copy new rows only ({fresh.length})
                 </button>
               )}
-              <button type="button" onClick={() => copy(rows)} className="btn-primary min-h-[40px] rounded-lg px-3 text-body font-semibold">
+              <Button onClick={() => copy(rows)}>
                 Copy rows ({rows.length})
-              </button>
+              </Button>
             </div>
           )}
         </div>

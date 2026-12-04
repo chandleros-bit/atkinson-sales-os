@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext'
 import { supabase, isDemoMode } from '../lib/supabase'
 import { LogoMark } from '../components/Icon'
 import { safeReturnTo } from '../lib/returnTo'
+import Button from '../components/ui/Button'
 
 export default function Login() {
   const { signIn, isAuthed, loading } = useAuth()
@@ -116,21 +117,13 @@ export default function Login() {
         )}
 
         {reset ? (
-          <button
-            type="submit"
-            disabled={busy || !email}
-            className="btn-primary w-full rounded-lg py-3 text-ui font-semibold disabled:opacity-50"
-          >
+          <Button type="submit" size="lg" block disabled={busy || !email}>
             {busy ? 'Sending…' : 'Send reset link'}
-          </button>
+          </Button>
         ) : (
-          <button
-            type="submit"
-            disabled={busy || !email || !password}
-            className="btn-primary w-full rounded-lg py-3 text-ui font-semibold disabled:opacity-50"
-          >
+          <Button type="submit" size="lg" block disabled={busy || !email || !password}>
             {busy ? 'Signing in…' : 'Sign in'}
-          </button>
+          </Button>
         )}
 
         {!isDemoMode && (

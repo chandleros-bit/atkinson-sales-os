@@ -5,6 +5,7 @@ import PageHeader from '../components/PageHeader'
 import { supabase, isDemoMode } from '../lib/supabase'
 import { resolveForecast } from '../lib/forecast'
 import { refreshForecastInputs } from '../lib/useForecastInputs'
+import Button from '../components/ui/Button'
 
 const FIELDS = [
   ['temp_odds', 'hot', 'Hot odds', '%'],
@@ -98,14 +99,9 @@ export default function Settings() {
           </label>
         </div>
         <div className="mt-4 flex items-center gap-3">
-          <button
-            type="button"
-            onClick={save}
-            disabled={!loaded}
-            className="btn-primary rounded-lg px-4 py-2 text-body font-semibold disabled:opacity-50"
-          >
+          <Button onClick={save} disabled={!loaded}>
             Save odds
-          </button>
+          </Button>
           {status && <span className="text-body text-muted">{status}</span>}
         </div>
       </section>

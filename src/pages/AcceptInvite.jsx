@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext'
 import { supabase, isDemoMode } from '../lib/supabase'
 import { readAuthLink, passwordProblem } from '../lib/authLink'
 import { LogoMark } from '../components/Icon'
+import Button, { buttonClass } from '../components/ui/Button'
 
 // Invite and password-reset landing page (see src/lib/authLink.js).
 // 1. confirm: press the button to spend the one-time token (verifyOtp).
@@ -100,9 +101,9 @@ export default function AcceptInvite() {
           autoComplete="new-password"
         />
         {error && <Problem>{error}</Problem>}
-        <button onClick={save} disabled={busy} className="btn-primary w-full rounded-lg py-3 text-ui font-semibold disabled:opacity-50">
+        <Button size="lg" block onClick={save} disabled={busy}>
           {busy ? 'Saving…' : 'Save password'}
-        </button>
+        </Button>
       </Shell>
     )
   }
@@ -114,9 +115,9 @@ export default function AcceptInvite() {
         <p className="mb-5 text-ui text-muted">
           {isReset ? 'Press the button to choose a new password.' : 'Press the button to accept and choose your password.'}
         </p>
-        <button onClick={accept} disabled={busy} className="btn-primary w-full rounded-lg py-3 text-ui font-semibold disabled:opacity-50">
+        <Button size="lg" block onClick={accept} disabled={busy}>
           {busy ? 'Checking…' : isReset ? 'Continue to reset password' : 'Accept invite'}
-        </button>
+        </Button>
       </Shell>
     )
   }
@@ -130,7 +131,7 @@ export default function AcceptInvite() {
           ? 'Request a new reset link from the sign-in page.'
           : 'Ask whoever invited you to send a new invite, or use Forgot password on the sign-in page if you already accepted one.'}
       </p>
-      <Link to="/login" className="btn-primary block w-full rounded-lg py-3 text-center text-ui font-semibold">
+      <Link to="/login" className={buttonClass({ size: 'lg', block: true })}>
         Go to sign in
       </Link>
     </Shell>
