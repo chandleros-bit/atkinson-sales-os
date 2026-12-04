@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { supabase, isDemoMode } from '../lib/supabase'
 import { readAuthLink, passwordProblem } from '../lib/authLink'
+import { timesPwned, pwnedMessage } from '../lib/pwnedPassword'
 import { LogoMark } from '../components/Icon'
 import Button, { buttonClass } from '../components/ui/Button'
 
@@ -67,6 +68,14 @@ export default function AcceptInvite() {
     }
     setBusy(true)
     setError(null)
+    // Breached passwords are refused here (Supabase's own check is Pro-only).
+    // An unreachable service doesn't block saving.
+    const breached = pwnedMessage(await timesPwned(password))
+    if (breached) {
+      setBusy(false)
+      setError(breached)
+      return
+    }
     const { error: err } = await supabase.auth.updateUser({ password })
     setBusy(false)
     if (err) setError(err.message)
