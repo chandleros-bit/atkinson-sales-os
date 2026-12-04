@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 // Power Dialer phase 3: one lead at a time, Call is a tel: link, outcomes set
 // the lead's status and side effects, Skip and Back, session numbers.
-import React from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { createRoot } from 'react-dom/client'
 import { act } from 'react'

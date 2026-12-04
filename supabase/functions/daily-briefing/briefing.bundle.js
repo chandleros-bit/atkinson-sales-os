@@ -1708,7 +1708,7 @@ Open the OS: ${url("/workbench")}
   return { subject, text, html: asciiHtml(html) };
 }
 function plainSeparators(s) {
-  return s.replace(/·/g, "|").replace(/—/g, "-").replace(/[  ]/g, " ");
+  return s.replace(/·/g, "|").replace(/—/g, "-").replace(/[\u202f\u00a0]/g, " ");
 }
 function asciiHtml(s) {
   return Array.from(s, (c) => c.codePointAt(0) > 126 ? `&#${c.codePointAt(0)};` : c).join("");

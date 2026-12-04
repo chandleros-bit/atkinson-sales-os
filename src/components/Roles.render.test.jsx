@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 // The assistant login (spec 2026-11-03, section 3): Quick Actions and + New
 // offer her only what crm-action lets her do.
-import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { createRoot } from 'react-dom/client'
 import { act } from 'react'

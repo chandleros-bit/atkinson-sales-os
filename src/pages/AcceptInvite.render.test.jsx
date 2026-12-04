@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 // /accept-invite: nothing is spent until the button is pressed (mail scanners
 // open links but do not click), then the new login sets a password.
-import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { createRoot } from 'react-dom/client'
 import { act } from 'react'

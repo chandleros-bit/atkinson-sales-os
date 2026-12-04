@@ -55,6 +55,9 @@ export default function DailyTracker({ initialDay }) {
     setError(null)
     load()
     const off = onTouchesChanged(load)
+    // requestId is a counter, not a DOM ref: bumping it makes a load still in
+    // flight drop its result, so reading .current at cleanup time is intended.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     return () => { off(); requestId.current++ }
   }, [load])
 

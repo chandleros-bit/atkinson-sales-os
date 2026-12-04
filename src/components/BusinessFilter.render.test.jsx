@@ -4,7 +4,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { createRoot } from 'react-dom/client'
 import { act } from 'react'
-import React from 'react'
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 

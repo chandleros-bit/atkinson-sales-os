@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 // Power Dialer phase 2: list cards follow the business switch; a CSV with
 // nonstandard headers maps on its own, checks against DNC and saves.
-import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { createRoot } from 'react-dom/client'
 import { act } from 'react'
