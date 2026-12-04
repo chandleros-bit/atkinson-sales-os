@@ -22,6 +22,7 @@ import {
   buildOwnerBriefing, renderOwnerBriefing, buildAssistantBriefing, renderAssistantBriefing,
   shouldSend, chicagoDayRangeUtc, previousBusinessDayRangeUtc, chicagoDateKey, CORE_SOURCES,
 } from './briefing.bundle.js'
+import { serveMonitored } from '../_shared/monitor.ts'
 
 const SOURCE = { owner: 'briefing-owner', assistant: 'briefing-assistant' }
 const SEND_TIMEOUT_MS = 30_000
@@ -179,7 +180,7 @@ async function sendOne(db, { who, to, isTest, now, build }) {
   }
 }
 
-Deno.serve(async (req) => {
+serveMonitored('daily-briefing', async (req) => {
   const now = Date.now()
   const testKey = Deno.env.get('BRIEFING_TEST_KEY')
   const isTest = safeEqual(req.headers.get('x-briefing-test'), testKey)

@@ -6,6 +6,7 @@ import { serviceClient, logSync } from '../_shared/db.ts'
 import { denyUnlessCron } from '../_shared/cron-auth.ts'
 import { fetchAndExpand } from '../_shared/ics.ts'
 import { isCanceled } from '../_shared/ics-map.ts'
+import { serveMonitored } from '../_shared/monitor.ts'
 
 const FEEDS = [
   { source: 'outlook-mpg', envVar: 'OUTLOOK_MPG_ICS_URL' },
@@ -38,7 +39,7 @@ async function prune(db, source, rows, windowStart, windowEnd) {
   }
 }
 
-Deno.serve(async (req) => {
+serveMonitored('outlook-sync', async (req) => {
   const denied = await denyUnlessCron(req)
   if (denied) return denied
   const db = serviceClient()

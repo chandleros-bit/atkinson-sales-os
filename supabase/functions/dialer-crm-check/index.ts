@@ -12,6 +12,7 @@
 import { serviceClient, fetchAll } from '../_shared/db.ts'
 import { getAccessToken, zohoSend } from '../_shared/zoho.ts'
 import { zohoDupQueries, matchZohoRows, matchFubContacts, wantMap } from '../_shared/dialer-crm.ts'
+import { serveMonitored } from '../_shared/monitor.ts'
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -23,7 +24,7 @@ const json = (status, body) =>
 
 const MAX_PHONES = 5000
 
-Deno.serve(async (req) => {
+serveMonitored('dialer-crm-check', async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
   if (req.method !== 'POST') return json(405, { error: 'POST only' })
 

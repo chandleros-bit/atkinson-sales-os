@@ -11,11 +11,12 @@ import { denyUnlessCron } from '../_shared/cron-auth.ts'
 import { getAccessToken } from '../_shared/google-auth.ts'
 import { parseSheet } from '../_shared/sheet-docs.ts'
 import { diffTracking, diffDocs, assertNotMassRemoval } from '../_shared/sheet-docs-diff.ts'
+import { serveMonitored } from '../_shared/monitor.ts'
 
 const TAB = 'Doc Status'
 const BATCH = 500
 
-Deno.serve(async (req) => {
+serveMonitored('sheets-docs-sync', async (req) => {
   const denied = await denyUnlessCron(req)
   if (denied) return denied
   const db = serviceClient()

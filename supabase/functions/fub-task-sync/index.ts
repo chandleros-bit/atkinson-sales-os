@@ -7,13 +7,14 @@ import { serviceClient, logSync, fetchAll, linkFubOrphans } from '../_shared/db.
 import { denyUnlessCron } from '../_shared/cron-auth.ts'
 import { fetchOpenTasks, fetchTasksUpdatedSince, mapTask, reconcileCompleted } from '../_shared/fub-tasks.ts'
 import { myFubUserId, partitionByOwner, isMine } from '../_shared/fub-owner.ts'
+import { serveMonitored } from '../_shared/monitor.ts'
 
 // Re-scan window applied to the incremental cursor — see the `since` comment.
 const OVERLAP_MS = 10 * 60_000
 // Upsert in batches so one oversized request can't fail a whole first run.
 const BATCH = 500
 
-Deno.serve(async (req) => {
+serveMonitored('fub-task-sync', async (req) => {
   const denied = await denyUnlessCron(req)
   if (denied) return denied
   const db = serviceClient()

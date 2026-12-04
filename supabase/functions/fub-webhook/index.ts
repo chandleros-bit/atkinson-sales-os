@@ -18,8 +18,9 @@ import {
   mapContact,
   mapDeal,
 } from '../_shared/fub.ts'
+import { serveMonitored } from '../_shared/monitor.ts'
 
-Deno.serve(async (req) => {
+serveMonitored('fub-webhook', async (req) => {
   const url = new URL(req.url)
   const expected = Deno.env.get('FUB_WEBHOOK_SECRET')
   // Fail closed: with no secret configured, reject everything rather than

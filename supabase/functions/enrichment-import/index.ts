@@ -12,6 +12,7 @@
 
 import { serviceClient, logSync } from '../_shared/db.ts'
 import { parseCsv, mapRow, mergeProperty, type Source } from '../_shared/enrichment.ts'
+import { serveMonitored } from '../_shared/monitor.ts'
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -22,7 +23,7 @@ const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } })
 const SOURCES: Source[] = ['arive', 'title_rep', 'hcad', 'fbcad', 'mcad', 'paid', 'manual']
 
-Deno.serve(async (req) => {
+serveMonitored('enrichment-import', async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
   if (req.method !== 'POST') return json(405, { error: 'POST only' })
 

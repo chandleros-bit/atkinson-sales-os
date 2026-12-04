@@ -15,8 +15,9 @@ import {
   mapContact,
   mapDeal,
 } from '../_shared/zoho.ts'
+import { serveMonitored } from '../_shared/monitor.ts'
 
-Deno.serve(async (req) => {
+serveMonitored('zoho-sync', async (req) => {
   const denied = await denyUnlessCron(req)
   if (denied) return denied
   const db = serviceClient()

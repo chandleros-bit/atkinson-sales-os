@@ -13,6 +13,7 @@
 import { serviceClient, logSync } from '../_shared/db.ts'
 import { CORS } from '../_shared/cors.ts'
 import { applyChange, checkPath, commitMessage, type Change } from '../_shared/bot-repo.ts'
+import { serveMonitored } from '../_shared/monitor.ts'
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } })
@@ -53,7 +54,7 @@ async function listDir(token: string, dir: string): Promise<string[]> {
 
 const todayChicago = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' }).format(new Date())
 
-Deno.serve(async (req) => {
+serveMonitored('bot-repo', async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
   if (req.method !== 'POST') return json(405, { error: 'POST only' })
 

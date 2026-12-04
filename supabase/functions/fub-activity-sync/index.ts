@@ -16,12 +16,13 @@ import {
   mapActivity,
   dedupeByExternalId,
 } from '../_shared/fub-activity.ts'
+import { serveMonitored } from '../_shared/monitor.ts'
 
 const NINETY_DAYS_MS = 90 * 86_400_000
 // Owner lookups per run for people not in our contacts (see below).
 const MAX_OWNER_LOOKUPS = 200
 
-Deno.serve(async (req) => {
+serveMonitored('fub-activity-sync', async (req) => {
   const denied = await denyUnlessCron(req)
   if (denied) return denied
   const db = serviceClient()

@@ -10,6 +10,7 @@ import { serviceClient, logSync, fetchAll } from '../_shared/db.ts'
 import { denyUnlessCron } from '../_shared/cron-auth.ts'
 import { getAccessToken, CALENDAR_EVENTS_SCOPE } from '../_shared/google-auth.ts'
 import { planSync, SOURCE_TAG, dialerCallbackEventRow } from '../_shared/gcal-map.ts'
+import { serveMonitored } from '../_shared/monitor.ts'
 
 const SOURCE = 'gcal-push'
 const DAY = 86_400_000
@@ -46,7 +47,7 @@ async function call(token: string, method: string, url: string, body?: unknown) 
   })
 }
 
-Deno.serve(async (req) => {
+serveMonitored('gcal-push', async (req) => {
   // Writes to Google Calendar: only pg_cron (x-cron-secret) gets in.
   const denied = await denyUnlessCron(req)
   if (denied) return denied

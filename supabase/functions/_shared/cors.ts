@@ -16,8 +16,12 @@ export const CORS = {
 // JSON body with CORS, so the browser sees a failure instead of a CORS error.
 // The thrown text goes to the function log, not the caller: origin is *, and a
 // throw can come before the handler's caller check (cron-auth).
+// The throw is reported (monitor.ts) here, where the stack still exists, and
+// the 500 is marked so serveMonitored doesn't report it a second time.
 // Server-to-server callers like pg_cron ignore the extra headers, so wrapping
 // a cron-driven function is harmless.
+import { REPORTED_HEADER, reportEdgeError } from './monitor.ts'
+
 export function withCors(handler: (req: Request) => Response | Promise<Response>) {
   return async (req: Request): Promise<Response> => {
     if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
@@ -25,10 +29,10 @@ export function withCors(handler: (req: Request) => Response | Promise<Response>
     try {
       res = await handler(req)
     } catch (err) {
-      console.error('edge function failed', err)
+      await reportEdgeError(err, { method: req.method })
       return new Response(JSON.stringify({ ok: false, error: 'internal error' }), {
         status: 500,
-        headers: { ...CORS, 'content-type': 'application/json' },
+        headers: { ...CORS, 'content-type': 'application/json', [REPORTED_HEADER]: '1' },
       })
     }
     const headers = new Headers(res.headers)

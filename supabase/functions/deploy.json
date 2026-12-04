@@ -1,0 +1,25 @@
+{
+  "_about": "Which edge functions the Supabase gateway checks for a signed-in user (verify_jwt), and why. CI deploys every function from this list (.github/workflows/deploy-functions.yml); a function missing from it fails the tests. Functions with verifyJwt false must check their caller in code.",
+  "functions": {
+    "bot-repo": { "verifyJwt": true, "caller": "the app, owner only (ALLOWED_USER_ID)" },
+    "dialer-crm-check": { "verifyJwt": true, "caller": "the app, owner only" },
+    "dialer-crm-push": { "verifyJwt": true, "caller": "the app, owner only" },
+    "enrichment-import": { "verifyJwt": true, "caller": "the app, owner only (ALLOWED_USER_ID)" },
+    "crm-action": { "verifyJwt": false, "caller": "the app; checks the user's token and user_roles role in code" },
+    "fub-sync": { "verifyJwt": false, "caller": "pg_cron (x-cron-secret) or the owner's Run sync now; denyUnlessCron with allowOwner" },
+    "fub-webhook": { "verifyJwt": false, "caller": "FollowUpBoss; checks FUB_WEBHOOK_SECRET" },
+    "daily-briefing": { "verifyJwt": false, "caller": "pg_cron (x-cron-secret), or BRIEFING_TEST_KEY for a test send" },
+    "fub-activity-sync": { "verifyJwt": false, "caller": "pg_cron (x-cron-secret)" },
+    "fub-task-sync": { "verifyJwt": false, "caller": "pg_cron (x-cron-secret)" },
+    "gcal-push": { "verifyJwt": false, "caller": "pg_cron (x-cron-secret)" },
+    "opportunity-nightly": { "verifyJwt": false, "caller": "pg_cron (x-cron-secret)" },
+    "outlook-sync": { "verifyJwt": false, "caller": "pg_cron (x-cron-secret)" },
+    "pmms-refresh": { "verifyJwt": false, "caller": "pg_cron (x-cron-secret)" },
+    "score-fub-leads": { "verifyJwt": false, "caller": "pg_cron (x-cron-secret)" },
+    "sheets-docs-sync": { "verifyJwt": false, "caller": "pg_cron (x-cron-secret)" },
+    "slack-alerts": { "verifyJwt": false, "caller": "pg_cron (x-cron-secret)" },
+    "zoho-activity-sync": { "verifyJwt": false, "caller": "pg_cron (x-cron-secret)" },
+    "zoho-sync": { "verifyJwt": false, "caller": "pg_cron (x-cron-secret)" },
+    "zoho-task-sync": { "verifyJwt": false, "caller": "pg_cron (x-cron-secret)" }
+  }
+}
