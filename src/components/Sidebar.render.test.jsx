@@ -54,10 +54,17 @@ describe('Sidebar', () => {
     expect(host.textContent).not.toContain('Super Admin')
   })
 
-  it('shows the owner as Chandler, Super Admin', async () => {
+  it('shows the owner by their name from user_roles, Super Admin', async () => {
+    auth = { role: 'owner', userName: 'Dana Reyes' }
     await render(<Sidebar />)
-    expect(host.textContent).toContain('Chandler Atkinson')
+    expect(host.textContent).toContain('Dana Reyes')
     expect(host.textContent).toContain('Super Admin')
+  })
+
+  it('falls back to the sign-in email when no name is set', async () => {
+    auth = { role: 'owner', userName: null, session: { user: { email: 'dana@example.com' } } }
+    await render(<Sidebar />)
+    expect(host.textContent).toContain('dana@example.com')
   })
 
   it('lists the links in five groups, Bayway-only pages under Bayway', async () => {

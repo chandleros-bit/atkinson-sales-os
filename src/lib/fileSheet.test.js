@@ -11,10 +11,11 @@ describe('review steps', () => {
 
 describe('doc reminder', () => {
   it('lists every missing doc in one message', () => {
-    expect(reminderText('Alicia Gomez', ['2025 W-2s', 'October bank statement', 'Letter of explanation'])).toBe(
+    expect(reminderText('Alicia Gomez', ['2025 W-2s', 'October bank statement', 'Letter of explanation'], 'Chandler')).toBe(
       'Hi Alicia, a quick reminder on what I still need for your loan: 2025 W-2s, October bank statement and Letter of explanation. You can text or email them to me. Thanks! - Chandler',
     )
     expect(reminderText('Ben', ['Pay stubs'])).toContain('for your loan: Pay stubs.')
+    expect(reminderText('Ben', ['Pay stubs'])).toMatch(/Thanks!$/)
     expect(reminderText('Ben', [])).toBe(null)
   })
 

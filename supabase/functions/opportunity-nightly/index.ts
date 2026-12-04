@@ -58,6 +58,9 @@ serveMonitored('opportunity-nightly', async (req) => {
 
     const { data: setRow } = await db.from('settings').select('value').eq('key', 'opportunities').maybeSingle()
     const cfg = setRow?.value ?? {}
+    // Openers are written in the owner's voice (user_roles.name, first word).
+    const { data: ownerRow } = await db.from('user_roles').select('name').eq('role', 'owner').limit(1).maybeSingle()
+    const owner = String(ownerRow?.name ?? '').trim().split(/\s+/)[0] || undefined
     const config = {
       weights: cfg.weights, cooldownDays: cfg.cooldown_days ?? 90, minMonthsOwned: cfg.min_months_owned ?? 12,
       activeStages: cfg.active_stages ?? [], licensedStates: cfg.licensed_states ?? ['TX', 'FL'],
@@ -160,6 +163,7 @@ serveMonitored('opportunity-nightly', async (req) => {
         hasProperty: !!p?.address,
         hasLoanAmount: f.orig_loan_amount != null,
         hasMarketValue: f.market_value != null,
+        owner,
       })
     }
 

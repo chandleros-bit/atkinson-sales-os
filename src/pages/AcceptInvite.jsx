@@ -128,7 +128,7 @@ export default function AcceptInvite() {
       <p className="mb-5 text-sm text-muted">
         {isReset
           ? 'Request a new reset link from the sign-in page.'
-          : 'Ask Chandler to send a new invite, or use Forgot password on the sign-in page if you already accepted one.'}
+          : 'Ask whoever invited you to send a new invite, or use Forgot password on the sign-in page if you already accepted one.'}
       </p>
       <Link to="/login" className="btn-primary block w-full rounded-lg py-3 text-center text-sm font-semibold">
         Go to sign in

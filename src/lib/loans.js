@@ -3,7 +3,8 @@
 import { STAGE_GROUPS, norm } from './ariveImport'
 import { inWindow, monthWindow } from './reports'
 
-export const DEFAULT_RATES = { lo_name: 'Chandler Dean Atkinson', primary_pct: 1.25, assisted_pct: 0.75 }
+// lo_name (the owner's name as Arive prints it) is set on the Loans page.
+export const DEFAULT_RATES = { lo_name: '', primary_pct: 1.25, assisted_pct: 0.75 }
 
 // settings 'arive' value -> rates with defaults; unknown keys dropped.
 export function resolveRates(saved) {

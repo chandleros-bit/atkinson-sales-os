@@ -14,6 +14,8 @@ vi.mock('../lib/supabase', () => ({
   },
 }))
 vi.mock('./PersonSheet', () => ({ openPerson: () => {} }))
+// The texts are signed with the signed-in user's first name.
+vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ userName: 'Chandler Atkinson' }) }))
 const { default: Dialer } = await import('./Dialer')
 
 const item = (o = {}) => ({ id: 'a', book: 'bay', kind: 'attempt', step: 1, calls: 0, dueAt: 0, label: 'Attempt 1', hint: 'speed to lead', textKey: 'a1', row: { id: 'a', name: 'Sam Golden', phone: '9137135946', stage: 'New Lead', business_id: 'bay', crm_profile_url: '#' }, ...o })

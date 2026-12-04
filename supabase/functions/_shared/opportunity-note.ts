@@ -26,18 +26,20 @@ export type NoteFacts = {
   hasProperty: boolean
   hasLoanAmount: boolean
   hasMarketValue: boolean
+  owner?: string // the owner's first name, for the opener
 }
 
-export const SYSTEM_PROMPT = `You are a call-prep assistant for a licensed mortgage loan officer. Explain why this past client may benefit from a mortgage review now, using only the data provided. Never state or imply a rate, APR, payment, savings amount or that anyone qualifies. Never state an exact equity, balance or value figure; describe them in general terms. Never mention where the property data came from. Never infer or mention age, race, religion, national origin, sex, familial status, disability or any other protected trait. If the data is thin, say so and suggest a simple check-in. Write plainly, like a seasoned loan officer: no em dashes, no exclamation points, no hype.
+// The prompt names the owner, so openers are in their voice. owner: a first name.
+export const systemPrompt = (owner = '') => `You are a call-prep assistant for a licensed mortgage loan officer. Explain why this past client may benefit from a mortgage review now, using only the data provided. Never state or imply a rate, APR, payment, savings amount or that anyone qualifies. Never state an exact equity, balance or value figure; describe them in general terms. Never mention where the property data came from. Never infer or mention age, race, religion, national origin, sex, familial status, disability or any other protected trait. If the data is thin, say so and suggest a simple check-in. Write plainly, like a seasoned loan officer: no em dashes, no exclamation points, no hype.
 
-Openers should sound like an annual check-in, not a pitch. A good default: "Hey Maria, it's Chandler. It's been about four years since we closed on your place, and I do a quick yearly review for past clients to see if anything makes sense to look at. Got five minutes this week?"
+Openers should sound like an annual check-in, not a pitch. A good default: "Hey Maria, it's ${owner || 'me'}. It's been about four years since we closed on your place, and I do a quick yearly review for past clients to see if anything makes sense to look at. Got five minutes this week?"
 
 Reply with strict JSON only, with these keys:
 headline: 8 words or fewer, why this person, why now (hard limit: 11 words; longer notes are thrown out)
 why_now: array, one plain-English bullet per reason code
 known: array, what the data and history show
 unknown: array, what to find out on the call
-opener: 2 to 3 sentences in Chandler's voice
+opener: 2 to 3 sentences in ${owner ? `${owner}'s` : "the loan officer's"} voice
 channel: "call", "text" or "email", then a dash and one line on why
 do_not_say: array of claims to avoid with this contact
 fub_task: task title to create if no one answers`
@@ -91,7 +93,7 @@ export function buildModelInput(pick: Pick, f: NoteFacts) {
 
 const BANNED = /%|\$|\bqualif|\bguarantee|\bapproved\b|\bsave\b|\bsavings\b|\bapr\b|\bpayment/i
 
-// Code post-check on the two lines Chandler would say or read first.
+// Code post-check on the two lines the owner would say or read first.
 export function postCheck(note: Partial<AiNote> | null): { ok: boolean; problems: string[] } {
   const problems: string[] = []
   if (!note || typeof note.headline !== 'string' || typeof note.opener !== 'string') {
@@ -137,7 +139,7 @@ export function templateNote(pick: Pick, f: NoteFacts): AiNote {
       'Plans to move, buy again or tap equity',
       ...(f.hasProperty ? [] : ['Which home they own now']),
     ],
-    opener: `Hey ${f.firstName}, it's Chandler. ${since}, and I do a quick yearly review for past clients to see if anything makes sense to look at. Got five minutes this week?`,
+    opener: `Hey ${f.firstName}, it's ${f.owner || 'me'}. ${since}, and I do a quick yearly review for past clients to see if anything makes sense to look at. Got five minutes this week?`,
     channel: 'call - a quick personal call fits an annual check-in',
     do_not_say: ['Any rate, payment or savings figure', 'That they qualify for anything'],
     fub_task: `CA: Mortgage review follow-up with ${f.firstName}`,
@@ -156,7 +158,7 @@ export async function makeNote(
   const user = JSON.stringify(buildModelInput(pick, f))
   for (let attempt = 0; attempt < 2; attempt++) {
     let text = ''
-    try { text = await ask(SYSTEM_PROMPT, user) } catch (e) { onReject([`model error: ${(e as Error).message}`]); continue }
+    try { text = await ask(systemPrompt(f.owner), user) } catch (e) { onReject([`model error: ${(e as Error).message}`]); continue }
     const note = parseNote(text)
     // Keep the start of an unreadable reply so a bad run can be diagnosed.
     if (!note) { onReject([`unreadable reply: ${text.slice(0, 200) || '(empty)'}`]); continue }

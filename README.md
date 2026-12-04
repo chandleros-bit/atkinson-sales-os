@@ -10,7 +10,7 @@ Phase 1 delivers: app shell, design system, grouped sidebar, global All / MPG / 
 - Tailwind CSS 3 with the spec's token system (CSS variables in `src/index.css`)
 - React Router 6
 - Supabase JS client for auth (data sync lands in Phase 2)
-- Deploys to Netlify (`netlify.toml` included, SPA redirect configured)
+- Hosted on Vercel (`vercel.json`: SPA rewrites, security headers); Supabase for the database, edge functions and cron
 
 ## Run locally
 
@@ -32,11 +32,14 @@ With no `.env` file the app runs in **demo mode**: no login required, a banner n
    ```
 4. Restart `npm run dev`. You'll get the login screen; sign in with the user you created.
 
-## Deploy to Netlify
+## Production
 
-1. Push this folder to a GitHub repo.
-2. Netlify → Add new site → Import from GitHub. Build settings are read from `netlify.toml`.
-3. Add the two `VITE_` env vars under **Site configuration → Environment variables** (do not commit `.env`).
+Production runs on Vercel (the app) and Supabase (database, edge functions,
+cron). Everything needed to run, rotate, roll back, restore or rebuild it is in
+**[docs/production-runbook.md](docs/production-runbook.md)**: the full list of
+secrets and where each lives, how functions and migrations deploy, rotating the
+cron secret, Vercel rollback, backups and restore, and a rebuild from scratch.
+Error reporting: [docs/error-monitoring.md](docs/error-monitoring.md).
 
 ## Project layout
 

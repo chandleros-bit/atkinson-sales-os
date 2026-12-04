@@ -12,12 +12,15 @@ import { invokeCrmAction } from '../lib/writeback'
 import { buildActionRequest, summarizeResult, callStageAdvance, CRM_LABEL } from '../lib/crmActions'
 import { formatPhone, telHref } from '../lib/phone'
 import { textFor, smsHref } from '../lib/dialTexts'
+import { useAuth } from '../context/AuthContext'
+import { firstWord } from '../lib/names'
 
 // Lead cadence kinds (dialList.js); theme calls (dialThemes.js) never park or lose anyone.
 const LEAD_KINDS = new Set(['attempt', 'move_nurture', 'nurture', 'cold', 'credit_repair'])
 const quiet = 'min-h-[40px] rounded-lg border border-line2 px-3 text-body font-semibold text-ink2'
 
 export default function Dialer({ items, start = 0, onClose, skipToday, agents = null, agentsChecked = false }) {
+  const me = firstWord(useAuth()?.userName)
   const [queue, setQueue] = useState(() => items.slice(start).concat(items.slice(0, start)))
   const [pos, setPos] = useState(0)
   const [phase, setPhase] = useState('call') // call | after | bad | log
@@ -70,7 +73,7 @@ export default function Dialer({ items, start = 0, onClose, skipToday, agents = 
   // A loan's buyer's agent: the log form drafts them the update.
   const buyer = agents?.get(it.id)?.find((a) => a.kind === 'buyer_agent')
   const buyerAgent = buyer ? { name: buyer.name, phone: buyer.phone || buyer.matched_phone } : null
-  const text = textFor(it.book, it.textKey, r.name)
+  const text = textFor(it.book, it.textKey, r.name, { me })
   const isLead = LEAD_KINDS.has(it.kind)
   const parkPrompt = isLead && it.book === 'bay' && (it.kind === 'move_nurture' || (it.kind === 'attempt' && it.step === 6))
 

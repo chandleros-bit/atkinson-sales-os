@@ -1,5 +1,5 @@
 // Reports → Daily tracker (MPG): the day's visits as rows for the manager's
-// workbook, copied to the clipboard and pasted into "Chandler Visits" (A–M).
+// workbook, copied to the clipboard and pasted into the rep's "<name> Visits" tab (A–M).
 // Later slices add the Follow-ups and ISV blocks and the cold-calls line.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Modal from './ui/Modal'
@@ -9,6 +9,8 @@ import { localDateKey } from '../lib/crmActions'
 import LogVisitDialog from './LogVisitDialog'
 import ZohoPromote from './ZohoPromote'
 import { showToast } from './Toaster'
+import { useAuth } from '../context/AuthContext'
+import { firstWord } from '../lib/names'
 
 const clock = (iso) => new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
 const zohoState = (r) => {
@@ -18,6 +20,8 @@ const zohoState = (r) => {
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
 
 export default function DailyTracker({ initialDay }) {
+  // The workbook's tab is named for the rep: "<first name> Visits".
+  const tab = `${firstWord(useAuth()?.userName) || 'My'} Visits`
   const [day, setDay] = useState(initialDay || localDateKey(new Date()))
   const [rows, setRows] = useState([])
   const [error, setError] = useState(null)
@@ -85,7 +89,7 @@ export default function DailyTracker({ initialDay }) {
 
       <div className="rounded-card border border-line bg-panel p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="text-ui font-bold">Chandler Visits <span className="font-normal text-muted">· {plural(rows.length, 'row')}</span></div>
+          <div className="text-ui font-bold">{tab} <span className="font-normal text-muted">· {plural(rows.length, 'row')}</span></div>
           {rows.length > 0 && (
             <div className="flex flex-wrap gap-2">
               {fresh.length > 0 && (
@@ -108,7 +112,7 @@ export default function DailyTracker({ initialDay }) {
           <div className="mt-3 text-body text-muted">No visits logged for this day.</div>
         ) : (
           <>
-            <div className="mt-1 text-caption text-dim">Click the first empty yellow cell in column A of Chandler Visits, then paste.</div>
+            <div className="mt-1 text-caption text-dim">Click the first empty yellow cell in column A of {tab}, then paste.</div>
             <ul className="mt-3 divide-y divide-line">
               {rows.map((r) => (
                 <li key={r.id} className="flex flex-wrap items-center gap-x-2">

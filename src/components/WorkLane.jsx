@@ -28,6 +28,7 @@ import PersonSheet from './PersonSheet'
 import { Sheet, quickActionTone } from './QuickActions'
 import { showToast } from './Toaster'
 import { useAuth } from '../context/AuthContext'
+import { firstWord } from '../lib/names'
 import { PERSON_LINK_CLS } from './PersonLink'
 
 const SENT = [
@@ -71,6 +72,7 @@ function StatusPill({ status }) {
 // onFinish(choice, reason, notes, next): runs a "When done" choice; the lane
 // records it done, and with next opens the next file.
 function FileSheet({ item, info, canReview, assistant, onFinish, onClose, onSaved, hasNext }) {
+  const { userName, ownerFirst } = useAuth() || {}
   const [status, setStatus] = useState(item.status === 'waiting' || item.status === 'working' ? item.status : 'open')
   const [choice, setChoice] = useState(null)
   const [reason, setReason] = useState(null)
@@ -86,7 +88,7 @@ function FileSheet({ item, info, canReview, assistant, onFinish, onClose, onSave
   const docs = useBorrowerDocs(bay ? item.contactId : null)
   const needed = docRows(docs.docs || []).filter((d) => d.status === 'needed')
   const person = usePersonContact(item.contactId)
-  const links = reminderLinks({ name: item.name, phone: person?.phone, email: person?.email, docs: needed.map((d) => d.name) })
+  const links = reminderLinks({ name: item.name, phone: person?.phone, email: person?.email, docs: needed.map((d) => d.name), from: firstWord(userName) })
   const [checks, setChecks] = useState({})
   useEffect(() => {
     if (item.kind !== 'application') return
@@ -113,7 +115,7 @@ function FileSheet({ item, info, canReview, assistant, onFinish, onClose, onSave
   const finish = (next) => {
     if (!picked_) return setError('Pick what happened under When done.')
     if (picked_.target === 'lost' && !reason) return setError('Pick why it goes to the trash.')
-    if (needsCrm && !canReview) return setError(assistant ? 'Chandler sends this to the CRM.' : "Write-back is off, so this can't be sent.")
+    if (needsCrm && !canReview) return setError(assistant ? `${ownerFirst || 'The owner'} sends this to the CRM.` : "Write-back is off, so this can't be sent.")
     setError(null)
     onFinish(picked_, reason, notes.trim() || null, next)
   }

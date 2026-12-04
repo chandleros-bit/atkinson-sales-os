@@ -11,6 +11,8 @@ import PersonLink from './PersonLink'
 import { AGENT_LABEL } from '../lib/loanAgents'
 import { formatPhone, telHref } from '../lib/phone'
 import { textFor, smsHref } from '../lib/dialTexts'
+import { useAuth } from '../context/AuthContext'
+import { firstWord } from '../lib/names'
 import { invokeCrmAction } from '../lib/writeback'
 import { buildActionRequest, summarizeResult } from '../lib/crmActions'
 
@@ -48,6 +50,7 @@ export function AgentLines({ agents, checked }) {
 }
 
 export default function AgentCalls({ agents, checked, borrowerId, borrowerName }) {
+  const me = firstWord(useAuth()?.userName)
   const [logged, setLogged] = useState({})
   const [busy, setBusy] = useState(null)
   const [error, setError] = useState(null)
@@ -71,7 +74,7 @@ export default function AgentCalls({ agents, checked, borrowerId, borrowerName }
       {!agents?.length && <div className="mt-1 text-body text-muted">{checked ? 'Add agents in FUB' : 'Checking FUB…'}</div>}
       {(agents || []).map((a) => {
         const phone = phoneOf(a)
-        const text = textFor('bay', 'agent_update', a.name, { borrower: borrowerName })
+        const text = textFor('bay', 'agent_update', a.name, { borrower: borrowerName, me })
         return (
           <div key={a.id} data-agent className="mt-2.5">
             <div className="flex min-w-0 items-baseline gap-1.5 text-body">

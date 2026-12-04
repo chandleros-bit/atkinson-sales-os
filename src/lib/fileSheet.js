@@ -19,16 +19,17 @@ export const reviewDone = (checklist) => REVIEW_STEPS.filter((s) => checklist?.[
 const first = (name) => String(name || '').trim().split(/\s+/)[0] || 'there'
 
 // One message asking for every missing doc. docs: names, oldest first.
-export function reminderText(name, docs) {
+// from: who signs it (a first name); no sign-off without one.
+export function reminderText(name, docs, from = '') {
   const list = (docs || []).filter(Boolean)
   if (!list.length) return null
   const items = list.length === 1 ? list[0] : `${list.slice(0, -1).join(', ')} and ${list.at(-1)}`
-  return `Hi ${first(name)}, a quick reminder on what I still need for your loan: ${items}. You can text or email them to me. Thanks! - Chandler`
+  return `Hi ${first(name)}, a quick reminder on what I still need for your loan: ${items}. You can text or email them to me. Thanks!${from ? ` - ${from}` : ''}`
 }
 
 // -> { sms, email } drafted links (null when there's no number / address). Never sends.
-export function reminderLinks({ name, phone, email, docs }) {
-  const text = reminderText(name, docs)
+export function reminderLinks({ name, phone, email, docs, from }) {
+  const text = reminderText(name, docs, from)
   if (!text) return { text: null, sms: null, email: null }
   const mail = email ? `mailto:${email}?subject=${encodeURIComponent('Documents for your loan')}&body=${encodeURIComponent(text)}` : null
   return { text, sms: smsHref(phone, text), email: mail }

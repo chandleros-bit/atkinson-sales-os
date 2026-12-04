@@ -22,6 +22,7 @@ import { formatPhone } from '../lib/phone'
 import { textFor, smsHref } from '../lib/dialTexts'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
+import { firstWord } from '../lib/names'
 import { quickActionsFor } from '../lib/roles'
 import { isCadenceStage } from '../lib/dialList'
 import { callFromTarget, savePendingCall, readPendingCall, markCallLeft, clearPendingCall, postCallNote } from '../lib/pendingCall'
@@ -134,12 +135,13 @@ function PostCallSheet({ call, onClose }) {
 }
 
 function TextTemplates({ call, texted, onText }) {
+  const me = firstWord(useAuth()?.userName)
   return (
     <>
       <div className="text-caption font-semibold text-dim">Send a text</div>
       <div className="mt-1.5 flex flex-col gap-2">
         {TEMPLATES.map(({ key, label }) => {
-          const text = textFor(call.book, key, call.name)
+          const text = textFor(call.book, key, call.name, { me })
           const href = text && smsHref(call.phone, text)
           if (!href) return null
           return (
