@@ -9,7 +9,7 @@ import React from 'react'
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
-const calls = { n: 0 }
+const calls = { n: 0, throwNext: false }
 vi.mock('./supabase', () => {
   const query = (source) => {
     const q = {
@@ -26,11 +26,16 @@ vi.mock('./supabase', () => {
   }
   return {
     isDemoMode: false,
-    supabase: { from: () => ({ select: () => ({ eq: (_c, source) => query(source) }) }) },
+    supabase: {
+      from: () => {
+        if (calls.throwNext) throw new TypeError('supabase.from is not a function')
+        return { select: () => ({ eq: (_c, source) => query(source) }) }
+      },
+    },
   }
 })
 
-const { useSyncHealth } = await import('./useSyncHealth')
+const { useSyncHealth, refreshSyncHealth } = await import('./useSyncHealth')
 
 let seen
 function Probe() {
@@ -72,5 +77,18 @@ describe('useSyncHealth', () => {
     await act(async () => { document.dispatchEvent(new Event('visibilitychange')) })
     expect(calls.n).toBe(before + 4)
     vis.mockRestore()
+  })
+
+  it('keeps the last answer when a query throws, instead of an unhandled rejection', async () => {
+    await act(async () => root.render(<Probe />))
+    await act(async () => {})
+    const before = seen
+    calls.throwNext = true
+    try {
+      await expect(refreshSyncHealth()).resolves.toMatchObject({ latest: before })
+    } finally {
+      calls.throwNext = false
+    }
+    expect(seen).toBe(before)
   })
 })

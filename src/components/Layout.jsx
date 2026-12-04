@@ -10,6 +10,7 @@ import LogVisitHost from './LogVisitHost'
 import BusinessFilter from './BusinessFilter'
 import NewMenu from './NewMenu'
 import Icon from './Icon'
+import ErrorBoundary from './ErrorBoundary'
 import { useAuth } from '../context/AuthContext'
 import { usePriorityQueue } from '../lib/usePriorityQueue'
 import { useNow } from '../lib/useNow'
@@ -147,6 +148,7 @@ function BottomNav() {
 
 export default function Layout() {
   const { isDemoMode } = useAuth()
+  const { pathname } = useLocation()
   const [menuOpen, setMenuOpen] = useState(false)
   // "(1) New lead waiting · Atkinson Sales OS" while a new lead's timer is red.
   // queue rows are v_lead_signals rows: they carry stage, crm_created_at and
@@ -176,7 +178,10 @@ export default function Layout() {
         <MobileBar onMenu={() => setMenuOpen(true)} />
         <TopBar />
         {isDemoMode && <DemoPill className="mb-3 sm:hidden" />}
-        <Outlet />
+        {/* A page that crashes shows a card; the shell around it keeps working. */}
+        <ErrorBoundary resetKey={pathname}>
+          <Outlet />
+        </ErrorBoundary>
       </main>
       <BottomNav />
       <Toaster />
