@@ -11,8 +11,24 @@
   --line: #EAECF0;
   --line2: #DDE1E7;
   --text: #101828;
+  --ink2: #344054; /* secondary button and control text */
   --muted: #475467;
   --dim: #667085;
+
+  /* The dark focus card (Workbench "Next up", "Tomorrow"). */
+  --night: #14171F;
+  --night-raised: #2B3140; /* tag fill, divider */
+  --night-line: #3A4152; /* chip outline */
+  --night-edge: #4A5263; /* outlined button */
+  --night-text: #DDE1E8;
+  --night-soft: #B9BFCC; /* secondary text, quiet buttons */
+  --night-dim: #8E95A4; /* labels, dates */
+
+  /* Sync health dot (PageHeader, Sidebar). */
+  --sync-ok: #12B76A;
+  --sync-stale: #F79009;
+  --sync-error: #D92D20;
+  --sync-unknown: #98A2B3;
 
   /* Buttons and selected states: navy, so no control reads as one book. */
   --chrome: #1F2A5C;
@@ -30,6 +46,8 @@
   --bay-deep: #0B5E42;
   --bay-soft: #F1F7E9;
   --bay-line: #CFE3B6;
+  --bay-mid: #A4C97A; /* chart steps between soft and ink */
+  --bay-pale: #D9E8C4;
   --bay-gold: #B54708; /* aging docs / stale touch: the warn ink */
 
   /* Status: good / due / late, as outlined pills and deltas */
@@ -173,6 +191,42 @@ body {
 }
 .os-toast-in {
   animation: os-toast-in var(--dur-base) var(--ease-out);
+}
+
+/* Exits (lib/useLeaveAnimation.js): a copy of the closed overlay or toast
+   plays these once and is removed. Dialogs leave fast; sheets and the phone
+   menu slide back the way they came. */
+@keyframes os-fade-out {
+  to { opacity: 0; }
+}
+@keyframes os-dialog-out {
+  to { opacity: 0; transform: translateY(4px) scale(0.98); }
+}
+@keyframes os-sheet-down {
+  to { opacity: 0; transform: translateY(24px); }
+}
+@keyframes os-drawer-out {
+  to { transform: translateX(-100%); }
+}
+.os-leave {
+  pointer-events: none !important;
+}
+.os-leave-overlay > [data-backdrop] {
+  animation: os-fade-out var(--dur-fast) ease-in forwards;
+}
+.os-leave-overlay > :last-child {
+  animation: os-dialog-out var(--dur-fast) ease-in forwards;
+}
+.os-leave-overlay[data-modal='drawer'] > :last-child {
+  animation: os-drawer-out var(--dur-base) ease-in forwards;
+}
+@media (max-width: 639px) {
+  .os-leave-overlay[data-modal='sheet'] > :last-child {
+    animation: os-sheet-down var(--dur-base) ease-in forwards;
+  }
+}
+.os-leave.os-leave-toast {
+  animation: os-fade-out var(--dur-fast) ease-in forwards;
 }
 
 @media (prefers-reduced-motion: reduce) {

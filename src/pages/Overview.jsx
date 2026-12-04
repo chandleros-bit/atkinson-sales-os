@@ -87,7 +87,7 @@ const toLead = (c) => ({
 
 function ErrorNote({ error }) {
   if (!error) return null
-  return <div className="mt-4 rounded-lg border border-neg-line bg-neg-bg px-3 py-2 text-xs text-neg-ink">{error}</div>
+  return <div className="mt-4 rounded-lg border border-neg-line bg-neg-bg px-3 py-2 text-caption text-neg-ink">{error}</div>
 }
 
 function AlertBanner({ alert }) {

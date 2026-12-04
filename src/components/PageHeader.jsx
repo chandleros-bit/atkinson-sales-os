@@ -10,7 +10,7 @@ import { useSyncHealth } from '../lib/useSyncHealth'
 import { useNow } from '../lib/useNow'
 import { useAuth } from '../context/AuthContext'
 
-export const SYNC_DOT = { ok: '#12B76A', stale: '#F79009', error: '#D92D20', unknown: '#98A2B3' }
+export const SYNC_DOT = { ok: 'var(--sync-ok)', stale: 'var(--sync-stale)', error: 'var(--sync-error)', unknown: 'var(--sync-unknown)' }
 const MARK = { ok: 'M7.5 12.5l3 3 6-6.5', stale: 'M12 7v6 M12 16.5v.5', error: 'M12 7v6 M12 16.5v.5', unknown: 'M8 12h8' }
 
 export function SyncDot() {
@@ -35,8 +35,8 @@ export function SyncDot() {
       </svg>
       <span className="num whitespace-nowrap">{text}</span>
       <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" className="flex-none">
-        <circle cx="12" cy="12" r="10" fill={SYNC_DOT[h.state]} />
-        <path d={MARK[h.state]} stroke="#FFFFFF" strokeWidth="2.2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+        <circle cx="12" cy="12" r="10" style={{ fill: SYNC_DOT[h.state] }} />
+        <path d={MARK[h.state]} stroke="white" strokeWidth="2.2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
     </Link>
   )
@@ -57,7 +57,8 @@ export default function PageHeader({ eyebrow, eyebrowColor, title, note, subtitl
         </div>
         {subtitle && <p className="mt-1 hidden text-ui text-muted sm:block">{subtitle}</p>}
       </div>
-      <div className="flex flex-wrap items-center gap-3">
+      {/* min-w-0: a wide actions row (Workbench) can scroll inside it on phones. */}
+      <div className="flex min-w-0 max-w-full flex-wrap items-center gap-3">
         <SyncDot />
         {actions}
       </div>

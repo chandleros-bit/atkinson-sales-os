@@ -78,7 +78,7 @@ export function YourDay({ lists, lead, now = Date.now(), className = '' }) {
         <div className={SECTION_LABEL}>Today&apos;s work · no set times</div>
         <div className="mt-2 grid grid-cols-3 gap-2 sm:gap-2.5">
           {lists.map((l) => (
-            <div key={l.key} data-work-list={l.key} className="flex min-w-0 flex-col gap-1 rounded-xl border border-line px-2.5 py-2.5 sm:px-3.5 sm:py-3">
+            <div key={l.key} data-work-list={l.key} className="flex min-w-0 flex-col gap-1 rounded-lg border border-line px-2.5 py-2.5 sm:px-3.5 sm:py-3">
               <div className="flex flex-col-reverse items-start gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-2">
                 <span className="text-ui font-bold">{l.label}</span>
                 <span className="num text-title font-bold">{l.count}</span>
@@ -157,7 +157,7 @@ export function MonthGoals({ model, now = Date.now(), className = '' }) {
 
 // ---- A4. Forecast, both books --------------------------------------------------
 
-const BAR = { funded: 'var(--chrome)', closing: 'var(--bay-ink)', low: '#A4C97A', high: '#D9E8C4' }
+const BAR = { funded: 'var(--chrome)', closing: 'var(--bay-ink)', low: 'var(--bay-mid)', high: 'var(--bay-pale)' }
 
 function BayHalf({ f, goal }) {
   const top = Math.max(goal || 0, f.high, 1)
@@ -172,7 +172,7 @@ function BayHalf({ f, goal }) {
         <span className="text-body text-muted">{goal ? `goal ${kMoney(goal)}` : 'no goal set'}</span>
       </div>
       <div className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <span className="num text-[28px] font-bold tracking-[-0.6px]">{range(f.low, f.high, kMoney)}</span>
+        <span className="num text-title font-bold tracking-[-0.6px]">{range(f.low, f.high, kMoney)}</span>
         {pill && (
           <span className="rounded-md px-2 py-0.5 text-caption font-semibold" style={{ color: pill.ink, background: pill.bg }}>
             {pill.text}
@@ -203,7 +203,7 @@ function Legend({ color, label, value, note }) {
   return (
     <div className="min-w-0">
       <div className="flex items-center gap-1.5 text-muted">
-        <span className="h-2 w-2 flex-none rounded-sm" style={{ background: color }} />
+        <span className="h-2 w-2 flex-none rounded-mark" style={{ background: color }} />
         {label}
       </div>
       <div className="num font-semibold">{value}</div>
@@ -221,13 +221,13 @@ function MpgHalf({ f, goal }) {
         <BizBadge biz="mpg" />
         <span className="text-body text-muted">{goal ? `goal ${goal} accounts` : 'no goal set'}</span>
       </div>
-      <div className="mt-2 num text-[28px] font-bold tracking-[-0.6px]">
+      <div className="mt-2 num text-title font-bold tracking-[-0.6px]">
         {dollars ? `${range(m.dollarsLow, m.dollarsHigh, kMoney)} / mo` : `${range(m.low, m.high, acct)} ${m.high === 1 ? 'account' : 'accounts'}`}
       </div>
       <div role="img" aria-label={`${m.activated} activated, ${m.approved} approved, ${acct(m.low)} to ${acct(m.high)} expected`} className="mt-3 flex h-4 gap-1">
         {Array.from({ length: Math.max(goal || 0, Math.ceil(m.high), 1) }, (_, i) => {
-          const fill = i < m.activated ? 'var(--mpg-ink)' : i < m.activated + m.approved ? 'var(--mpg)' : i < Math.ceil(m.high) ? 'var(--mpg-line)' : 'var(--hoverbg, #F2F4F7)'
-          return <div key={i} className="flex-1 rounded" style={{ background: fill }} />
+          const fill = i < m.activated ? 'var(--mpg-ink)' : i < m.activated + m.approved ? 'var(--mpg)' : i < Math.ceil(m.high) ? 'var(--mpg-line)' : 'var(--hover)'
+          return <div key={i} className="flex-1 rounded-md" style={{ background: fill }} />
         })}
       </div>
       <div className="mt-3 text-body text-muted">

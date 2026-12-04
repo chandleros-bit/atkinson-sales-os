@@ -8,6 +8,7 @@ import { showToast } from '../components/Toaster'
 import { isDemoMode } from '../lib/supabase'
 import { friendlyError } from '../lib/friendlyError'
 import { loadChanges, loadApprovalRows, approvalTable, decideChange, syncRepo, commitUrl, botLabel } from '../lib/tuneUp'
+import { Loading, SkeletonRows } from '../components/ui/Skeleton'
 
 const BTN = 'min-h-[36px] rounded-lg border border-line2 px-3 font-medium hover:bg-hoverbg disabled:opacity-50'
 
@@ -31,7 +32,7 @@ function Proposal({ c, onDone }) {
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-semibold">{botLabel(c.bot)}</span>
         <span className="text-muted">· {c.kind === 'lesson' ? 'New lesson' : 'Instruction edit'} · {c.file_path}</span>
-        {c.status === 'failed' && <span className="rounded-full border border-neg-line px-2 text-xs text-neg-ink">Failed: {c.error}</span>}
+        {c.status === 'failed' && <span className="rounded-full border border-neg-line px-2 text-caption text-neg-ink">Failed: {c.error}</span>}
       </div>
       <div className="font-medium">{c.summary}</div>
       {c.kind === 'lesson' ? (
@@ -84,7 +85,7 @@ export default function TuneUp() {
       <PageHeader eyebrow="Bayway" title="Tune-up" subtitle="The Friday tune-up's proposed bot changes, and how often you approve each bot's drafts untouched."
         actions={<button type="button" onClick={sync} disabled={syncing || isDemoMode} className={BTN}>{syncing ? 'Syncing…' : 'Sync bot files'}</button>} />
       {isDemoMode && <p className="text-body text-muted">Connect Supabase to see the tune-up.</p>}
-      {!isDemoMode && changes === null && <p className="text-body text-muted">Loading…</p>}
+      {!isDemoMode && changes === null && <Loading label="Loading changes"><SkeletonRows rows={5} /></Loading>}
       {!isDemoMode && changes && (
         <>
           <h2 className="text-lead font-semibold">Proposals ({open.length})</h2>
@@ -95,7 +96,7 @@ export default function TuneUp() {
             <div className="overflow-x-auto">
               <table className="w-full text-body">
                 <thead>
-                  <tr className="text-left text-xs text-dim">
+                  <tr className="text-left text-caption text-dim">
                     <th className="py-1 pr-3">Bot</th>
                     {rates.weeks.map((w) => <th key={w} className="pr-3 text-right">{w.slice(5)}</th>)}
                   </tr>
@@ -103,8 +104,8 @@ export default function TuneUp() {
                 <tbody>
                   {rates.bots.map((b) => (
                     <tr key={b.bot} data-rate-bot={b.bot} className="border-t border-line">
-                      <td className="py-1.5 pr-3">{botLabel(b.bot)}{b.dropped && <span data-dropped className="ml-2 text-xs text-warn-ink">dropped</span>}</td>
-                      {b.cells.map((c, i) => <td key={i} className="num pr-3 text-right">{c ? (c.rate == null ? '' : `${c.rate}%`) : ''}{c && <div className="text-xs text-dim">{c.decided} drafts</div>}</td>)}
+                      <td className="py-1.5 pr-3">{botLabel(b.bot)}{b.dropped && <span data-dropped className="ml-2 text-caption text-warn-ink">dropped</span>}</td>
+                      {b.cells.map((c, i) => <td key={i} className="num pr-3 text-right">{c ? (c.rate == null ? '' : `${c.rate}%`) : ''}{c && <div className="text-caption text-dim">{c.decided} drafts</div>}</td>)}
                     </tr>
                   ))}
                 </tbody>

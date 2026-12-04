@@ -11,6 +11,7 @@ import ZohoPromote from './ZohoPromote'
 import { showToast } from './Toaster'
 import { useAuth } from '../context/AuthContext'
 import { firstWord } from '../lib/names'
+import Button from './ui/Button'
 
 const clock = (iso) => new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
 const zohoState = (r) => {
@@ -88,7 +89,7 @@ export default function DailyTracker({ initialDay }) {
         Day
         <input type="date" value={day} onChange={(e) => e.target.value && setDay(e.target.value)} className="rounded-lg border border-line2 bg-panel px-3 py-1.5 text-body" />
       </label>
-      {error && <div className="mb-3 rounded-lg border border-neg-line bg-neg-bg px-3 py-2 text-xs text-neg-ink">{error}</div>}
+      {error && <div className="mb-3 rounded-lg border border-neg-line bg-neg-bg px-3 py-2 text-caption text-neg-ink">{error}</div>}
 
       <div className="rounded-card border border-line bg-panel p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -100,9 +101,9 @@ export default function DailyTracker({ initialDay }) {
                   Copy new rows only ({fresh.length})
                 </button>
               )}
-              <button type="button" onClick={() => copy(rows)} className="btn-primary min-h-[40px] rounded-lg px-3 text-body font-semibold">
+              <Button onClick={() => copy(rows)}>
                 Copy rows ({rows.length})
-              </button>
+              </Button>
             </div>
           )}
         </div>

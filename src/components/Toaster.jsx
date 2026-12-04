@@ -7,6 +7,7 @@
 // partial failures stay until dismissed or retried. Errors are role="alert"
 // so a screen reader interrupts for them; successes are role="status".
 import { useEffect, useRef, useState } from 'react'
+import { useLeaveAnimation } from '../lib/useLeaveAnimation'
 
 const listeners = new Set()
 const MAX = 3
@@ -22,6 +23,8 @@ function Toast({ toast, onDismiss }) {
   const bad = toast.tone !== 'ok'
   // A new toast arriving re-renders this one; its timer must not restart.
   const dismiss = useRef(onDismiss)
+  const box = useRef(null)
+  useLeaveAnimation(box, 'toast')
   dismiss.current = onDismiss
   useEffect(() => {
     if (bad) return undefined
@@ -30,10 +33,11 @@ function Toast({ toast, onDismiss }) {
   }, [bad])
   return (
     <div
+      ref={box}
       role={bad ? 'alert' : 'status'}
       data-toast={toast.tone}
       className="os-toast-in pointer-events-auto flex max-w-[92vw] items-center gap-3 rounded-lg px-4 py-3 text-body font-semibold shadow-lg"
-      style={{ background: bad ? 'var(--neg-ink)' : 'var(--text)', color: '#fff' }}
+      style={{ background: bad ? 'var(--neg-ink)' : 'var(--text)', color: 'var(--panel)' }}
     >
       <span>{toast.text}</span>
       {bad && toast.retry && (

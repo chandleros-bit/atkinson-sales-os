@@ -6,6 +6,7 @@ import { showToast } from './Toaster'
 import { friendlyError } from '../lib/friendlyError'
 import { ROSTER_STATUSES, loadClasses, addClass, loadRoster, setRoster, removeFromRoster } from '../lib/classes'
 import { STAGE_LABEL } from '../lib/partners'
+import { Loading, SkeletonLines } from './ui/Skeleton'
 
 const SEL = 'rounded-lg border border-line2 bg-transparent px-2 py-1 text-body'
 const BTN = 'min-h-[36px] rounded-lg border border-line2 px-3 font-medium hover:bg-hoverbg disabled:opacity-50'
@@ -108,7 +109,7 @@ export default function PartnerClasses({ partners, onPartnersChanged }) {
   return (
     <div className="flex flex-col gap-4">
       <NewClass onAdded={reload} />
-      {classes === null && <p className="text-body text-muted">Loading…</p>}
+      {classes === null && <Loading label="Loading classes"><SkeletonLines lines={3} /></Loading>}
       {classes && !classes.length && <p className="text-body text-muted">No classes yet. Add the first one above.</p>}
       {classes?.map((c) => (
         <section key={c.id} data-class={c.id} className="cc-card overflow-hidden">

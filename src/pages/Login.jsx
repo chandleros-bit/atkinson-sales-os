@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext'
 import { supabase, isDemoMode } from '../lib/supabase'
 import { LogoMark } from '../components/Icon'
 import { safeReturnTo } from '../lib/returnTo'
+import Button from '../components/ui/Button'
 
 export default function Login() {
   const { signIn, isAuthed, loading } = useAuth()
@@ -71,11 +72,11 @@ export default function Login() {
           <LogoMark size={40} />
           <div>
             <div className="text-ui font-semibold">Atkinson Sales OS</div>
-            <div className="text-xs text-muted">{reset ? 'Reset your password' : 'Sign in to your dashboard'}</div>
+            <div className="text-caption text-muted">{reset ? 'Reset your password' : 'Sign in to your dashboard'}</div>
           </div>
         </div>
 
-        <label className="mb-1 block text-xs font-medium text-muted" htmlFor="email">
+        <label className="mb-1 block text-caption font-medium text-muted" htmlFor="email">
           Email
         </label>
         <input
@@ -83,13 +84,13 @@ export default function Login() {
           type="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          className="mb-4 w-full rounded-lg border border-line2 bg-panel2 px-3 py-2.5 text-sm outline-none focus:border-line2"
+          className="mb-4 w-full rounded-lg border border-line2 bg-panel2 px-3 py-2.5 text-ui outline-none focus:border-line2"
           autoComplete="email"
         />
 
         {!reset && (
           <>
-            <label className="mb-1 block text-xs font-medium text-muted" htmlFor="password">
+            <label className="mb-1 block text-caption font-medium text-muted" htmlFor="password">
               Password
             </label>
             <input
@@ -97,47 +98,39 @@ export default function Login() {
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="mb-5 w-full rounded-lg border border-line2 bg-panel2 px-3 py-2.5 text-sm outline-none"
+              className="mb-5 w-full rounded-lg border border-line2 bg-panel2 px-3 py-2.5 text-ui outline-none"
               autoComplete="current-password"
             />
           </>
         )}
 
         {error && (
-          <div role="alert" className="mb-4 rounded-lg border border-neg-line bg-neg-bg px-3 py-2 text-xs text-neg-ink">
+          <div role="alert" className="mb-4 rounded-lg border border-neg-line bg-neg-bg px-3 py-2 text-caption text-neg-ink">
             {error}
           </div>
         )}
 
         {reset && sent && (
-          <div role="status" className="mb-4 rounded-lg border border-line2 bg-panel2 px-3 py-2 text-xs text-muted">
+          <div role="status" className="mb-4 rounded-lg border border-line2 bg-panel2 px-3 py-2 text-caption text-muted">
             If that email has a login, a reset link is on its way.
           </div>
         )}
 
         {reset ? (
-          <button
-            type="submit"
-            disabled={busy || !email}
-            className="btn-primary w-full rounded-lg py-3 text-sm font-semibold disabled:opacity-50"
-          >
+          <Button type="submit" size="lg" block disabled={busy || !email}>
             {busy ? 'Sending…' : 'Send reset link'}
-          </button>
+          </Button>
         ) : (
-          <button
-            type="submit"
-            disabled={busy || !email || !password}
-            className="btn-primary w-full rounded-lg py-3 text-sm font-semibold disabled:opacity-50"
-          >
+          <Button type="submit" size="lg" block disabled={busy || !email || !password}>
             {busy ? 'Signing in…' : 'Sign in'}
-          </button>
+          </Button>
         )}
 
         {!isDemoMode && (
           <button
             type="button"
             onClick={() => switchMode(reset ? 'signin' : 'reset')}
-            className="mt-3 w-full text-center text-xs text-muted hover:text-[color:var(--text)]"
+            className="mt-3 w-full text-center text-caption text-muted hover:text-[color:var(--text)]"
           >
             {reset ? 'Back to sign in' : 'Forgot password?'}
           </button>

@@ -67,7 +67,7 @@ function Row({ r, onDone }) {
   return (
     <div className="relative rounded-lg border border-line bg-panel2 px-3.5 py-3 pl-4">
       <span
-        className="absolute bottom-2 left-0 top-2 w-[3px] rounded-sm"
+        className="absolute bottom-2 left-0 top-2 w-[3px] rounded-mark"
         style={{ background: meta.color }}
       />
       <div className="flex items-start justify-between gap-3">
@@ -77,15 +77,15 @@ function Row({ r, onDone }) {
               {r.name || '(no name)'}
             </PersonLink>
             <span
-              className="flex-none rounded px-1.5 py-0.5 text-micro font-bold tracking-wide"
+              className="flex-none rounded-md px-1.5 py-0.5 text-micro font-bold tracking-wide"
               style={{ color: meta.color, background: meta.soft }}
             >
               {meta.label.toUpperCase()}
             </span>
             {hot && (
               <span
-                className="flex-none rounded px-1 py-0.5 text-micro font-bold tracking-wide"
-                style={{ color: '#ff5c5c', background: 'rgba(255,92,92,0.14)' }}
+                className="flex-none rounded-md px-1 py-0.5 text-micro font-bold tracking-wide"
+                style={{ color: 'var(--neg-ink)', background: 'var(--neg-bg)' }}
                 title="Tagged HOT in FollowUpBoss"
               >
                 HOT TAG
@@ -185,17 +185,17 @@ export default function PriorityLeads() {
       />
 
       {error && (
-        <div className="mt-4 rounded-lg border border-neg-line bg-neg-bg px-3 py-2 text-xs text-neg-ink">
+        <div className="mt-4 rounded-lg border border-neg-line bg-neg-bg px-3 py-2 text-caption text-neg-ink">
           {error}
         </div>
       )}
 
       <Tabs groups={groups} active={active} onSelect={setActive} />
 
-      {loading && <div className="mt-6 text-sm text-muted">Loading priority leads…</div>}
+      {loading && <div className="mt-6 text-ui text-muted">Loading priority leads…</div>}
 
       {!loading && !error && current.length === 0 && (
-        <div className="mt-5 rounded-card border border-line bg-panel px-6 py-10 text-center text-sm text-muted">
+        <div className="mt-5 rounded-card border border-line bg-panel px-6 py-10 text-center text-ui text-muted">
           No {tierMeta(active).label.toLowerCase()} leads right now.
         </div>
       )}

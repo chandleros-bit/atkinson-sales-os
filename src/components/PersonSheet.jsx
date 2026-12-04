@@ -37,6 +37,7 @@ import QuickActions, { Sheet, quickActionTone } from './QuickActions'
 import { ScheduleButton, UpcomingEvents } from './ScheduleEvent'
 import ContactTasks from './ContactTasks'
 import LogVisitDialog from './LogVisitDialog'
+import { Loading, SkeletonLines } from './ui/Skeleton'
 
 const BOOK = { bay: 'Bayway', mpg: 'MPG' }
 
@@ -125,7 +126,7 @@ function Notes({ notes, crm }) {
 }
 // Calls, texts, emails and appointments, newest first, by day.
 function ActivityTab({ rows, loading }) {
-  if (loading) return <div className="text-body text-muted">Loading…</div>
+  if (loading) return <Loading label="Loading"><SkeletonLines lines={4} /></Loading>
   if (!rows.length) return <div className="text-body text-muted">No calls, texts, emails or appointments logged yet.</div>
   return (
     <div className="flex flex-col gap-3" aria-label="Activity">
@@ -137,7 +138,7 @@ function ActivityTab({ rows, loading }) {
               const m = TYPE_META[r.type] || { label: r.type, color: 'var(--muted)', border: 'var(--line)' }
               return (
                 <li key={r.id} data-card-activity={r.type} className="flex gap-2.5 rounded-lg border border-line px-3 py-2">
-                  <span className="h-fit flex-none rounded px-1.5 py-0.5 text-micro font-semibold uppercase" style={{ color: m.color, border: `1px solid ${m.border}` }}>
+                  <span className="h-fit flex-none rounded-md px-1.5 py-0.5 text-micro font-semibold uppercase" style={{ color: m.color, border: `1px solid ${m.border}` }}>
                     {m.label}
                   </span>
                   <div className="min-w-0 flex-1">

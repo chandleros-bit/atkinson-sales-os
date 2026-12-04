@@ -142,9 +142,9 @@ function ResultBox({ result, onRetry, busy }) {
       role="alert"
       className="mt-3 rounded-lg border px-3 py-2 text-body"
       style={{
-        borderColor: isPartial ? '#e7c27a' : '#f2b8b4',
-        background: isPartial ? '#fdf6e7' : 'var(--neg-bg)',
-        color: isPartial ? '#8a5a0b' : 'var(--neg-ink)',
+        borderColor: isPartial ? 'var(--warn-line)' : 'var(--neg-line)',
+        background: isPartial ? 'var(--warn-bg)' : 'var(--neg-bg)',
+        color: isPartial ? 'var(--warn-ink)' : 'var(--neg-ink)',
       }}
     >
       <div>{result.text}</div>

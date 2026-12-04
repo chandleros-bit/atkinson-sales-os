@@ -114,7 +114,7 @@ export default function PowerDialer() {
       {error && <div role="alert" className="rounded-lg border border-neg-line bg-neg-bg px-3 py-2 text-body text-neg-ink">Couldn't load lists: {error}</div>}
 
       {lists && !shown.length && !uploading && (
-        <div className="rounded-card border border-line bg-panel px-6 py-10 text-center text-sm text-muted">
+        <div className="rounded-card border border-line bg-panel px-6 py-10 text-center text-ui text-muted">
           No call lists yet. Upload a CSV to start dialing.
         </div>
       )}

@@ -78,7 +78,7 @@ function Heatmap({ model, goal, ink }) {
       <div className="mt-3 flex items-center gap-1.5 text-micro text-dim">
         Less
         {[0, 1, 2, 3, 4].map((l) => (
-          <span key={l} className="h-[11px] w-[11px] rounded-sm" style={{ background: heatColor(l, ink) }} />
+          <span key={l} className="h-[11px] w-[11px] rounded-mark" style={{ background: heatColor(l, ink) }} />
         ))}
         More
       </div>
@@ -96,7 +96,7 @@ function DayRow({ label, cells, ink }) {
           key={c.key}
           data-heat={c.level ?? 'future'}
           title={c.future ? undefined : dayTitle(c.key, c.count)}
-          className="h-[13px] w-[13px] rounded-sm"
+          className="h-[13px] w-[13px] rounded-mark"
           style={{ background: heatColor(c.level, ink) }}
         />
       ))}
@@ -308,14 +308,14 @@ export default function Analytics() {
     <div className="flex flex-col gap-5">
       <PageHeader title="Analytics" subtitle="How consistently you call, and which lead sources turn into business." />
       {isDemoMode && (
-        <div className="rounded-card border border-line bg-panel px-6 py-8 text-center text-sm text-muted">Demo mode — connect Supabase to see analytics.</div>
+        <div className="rounded-card border border-line bg-panel px-6 py-8 text-center text-ui text-muted">Demo mode — connect Supabase to see analytics.</div>
       )}
       {error && (
-        <div role="alert" className="rounded-lg border border-neg-line bg-neg-bg px-3 py-2 text-xs text-neg-ink">
+        <div role="alert" className="rounded-lg border border-neg-line bg-neg-bg px-3 py-2 text-caption text-neg-ink">
           {error}
         </div>
       )}
-      {!isDemoMode && !error && !data && <div className="text-sm text-muted">Loading analytics…</div>}
+      {!isDemoMode && !error && !data && <div className="text-ui text-muted">Loading analytics…</div>}
 
       {model && <Heatmap model={model} goal={targetsFor(data.savedTargets, biz).calls} ink={ink} />}
 

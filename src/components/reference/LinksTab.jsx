@@ -4,6 +4,7 @@ import { groupLinks, lookupUrls, isHttpUrl, GROUP_ORDER } from '../../lib/refere
 import { Sheet } from '../QuickActions'
 import Field, { copyText } from './Field'
 import { askConfirm } from '../ui/ConfirmDialog'
+import Button from '../ui/Button'
 
 // Reference > Links (spec section 7): an address lookup (HAR, Maps, Zillow in
 // the link; copy for sites that need a login or have no search link) and
@@ -33,9 +34,9 @@ function LinkForm({ initial, onSave, onClose, error }) {
         </label>
       </div>
       {(problem || error) && <div className="mt-2 text-caption text-neg-ink">{problem || error}</div>}
-      <button type="button" aria-label="Save link" onClick={save} className="btn-primary mt-3 rounded-lg px-4 py-2 text-body font-semibold">
+      <Button aria-label="Save link" onClick={save} className="mt-3">
         Save
-      </button>
+      </Button>
     </Sheet>
   )
 }

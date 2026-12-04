@@ -11,6 +11,7 @@ import {
   REASONS, OUTCOMES, TYPE_LABEL, botLabel,
   loadDrafts, approveDraft, skipDraft, setOutcome,
 } from '../lib/drafts'
+import { Loading, SkeletonRows } from '../components/ui/Skeleton'
 
 const BTN = 'min-h-[36px] rounded-lg border border-line2 px-3 font-medium hover:bg-hoverbg disabled:opacity-50'
 const FIELD = 'w-full rounded-lg border border-line2 bg-transparent px-3 py-2 text-body'
@@ -57,7 +58,7 @@ function DraftCard({ d, onDone }) {
             {d.contact_id ? <PersonLink id={d.contact_id}>{d.to_name || d.to_email}</PersonLink> : d.to_name || d.to_email}
           </span>
         )}
-        {edited && <span data-edited className="rounded-full border border-line2 px-2 text-xs text-muted">Edited</span>}
+        {edited && <span data-edited className="rounded-full border border-line2 px-2 text-caption text-muted">Edited</span>}
       </div>
       {d.draft_type !== 'gbp_post' && (
         <input aria-label="Subject" value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Subject" className={FIELD} />
@@ -143,7 +144,7 @@ export default function Drafts() {
         ))}
       </div>
       {isDemoMode && <p className="text-body text-muted">Connect Supabase to see drafts.</p>}
-      {!isDemoMode && rows === null && <p className="text-body text-muted">Loading…</p>}
+      {!isDemoMode && rows === null && <Loading label="Loading drafts"><SkeletonRows rows={5} /></Loading>}
       {!isDemoMode && rows && tab === 'waiting' && (
         rows.length ? (
           <div className="flex flex-col gap-4">{rows.map((d) => <DraftCard key={d.id} d={d} onDone={decided} />)}</div>
@@ -155,7 +156,7 @@ export default function Drafts() {
         rows.length ? (
           <div className="overflow-x-auto">
             <table className="w-full text-body">
-              <thead><tr className="text-left text-xs text-dim"><th className="py-1 pr-3">Bot</th><th className="pr-3">To</th><th className="pr-3">Subject</th><th className="pr-3">Decision</th><th>Outcome</th></tr></thead>
+              <thead><tr className="text-left text-caption text-dim"><th className="py-1 pr-3">Bot</th><th className="pr-3">To</th><th className="pr-3">Subject</th><th className="pr-3">Decision</th><th>Outcome</th></tr></thead>
               <tbody>{rows.map((d) => <DecidedRow key={d.id} d={d} onSaved={patched} />)}</tbody>
             </table>
           </div>

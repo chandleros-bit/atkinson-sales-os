@@ -6,6 +6,7 @@ import { parseAmount } from '../../lib/calc/parse'
 import { formatPhone } from '../../lib/phone'
 import { askConfirm } from '../ui/ConfirmDialog'
 import { safeHref, normalizeWebUrl } from '../../lib/safeUrl'
+import Button from '../ui/Button'
 
 // Reference > Lenders (spec section 6): one AE directory for Chandler and
 // Shelby, comp notes included. Delete is real (reference data, no history).
@@ -74,9 +75,9 @@ function LenderForm({ initial, onSave, onDelete, onClose, error }) {
       </div>
       {(problem || error) && <div className="mt-2 text-caption text-neg-ink">{problem || error}</div>}
       <div className="mt-3 flex items-center gap-2">
-        <button type="button" aria-label="Save lender" onClick={save} className="btn-primary rounded-lg px-4 py-2 text-body font-semibold">
+        <Button aria-label="Save lender" onClick={save}>
           Save
-        </button>
+        </Button>
         {initial && (
           <button type="button" aria-label="Delete lender" onClick={async () => (await askConfirm(`Delete ${initial.lender}?`, { confirmLabel: 'Delete', danger: true })) && onDelete(initial.id)} className="ml-auto text-body text-neg-ink">
             Delete

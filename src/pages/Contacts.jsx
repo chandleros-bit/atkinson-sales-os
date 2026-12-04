@@ -258,7 +258,7 @@ export default function Contacts({ biz }) {
               <button
                 key={f.key}
                 onClick={() => onFilter(f.key)}
-                className={`min-h-[36px] rounded-lg px-3 py-1.5 text-xs font-semibold sm:min-h-0 sm:px-2.5 ${
+                className={`min-h-[36px] rounded-lg px-3 py-1.5 text-caption font-semibold sm:min-h-0 sm:px-2.5 ${
                   stageFilter === f.key ? 'bg-hoverbg text-[color:var(--text)]' : 'text-muted hover:text-[color:var(--text)]'
                 }`}
               >
@@ -270,12 +270,12 @@ export default function Contacts({ biz }) {
       </div>
 
       {error && (
-        <div className="mt-4 rounded-lg border border-neg-line bg-neg-bg px-3 py-2 text-xs text-neg-ink">
+        <div className="mt-4 rounded-lg border border-neg-line bg-neg-bg px-3 py-2 text-caption text-neg-ink">
           {error}
         </div>
       )}
 
-      {loading && <div className="mt-6 text-sm text-muted">Loading contacts…</div>}
+      {loading && <div className="mt-6 text-ui text-muted">Loading contacts…</div>}
 
       {!loading && !error && (
         <div className="mt-4 overflow-hidden rounded-card border border-line bg-panel">
@@ -300,7 +300,7 @@ export default function Contacts({ biz }) {
           </div>
 
           {pageRows.length === 0 && (
-            <div className="px-6 py-8 text-center text-sm text-muted">No contacts match.</div>
+            <div className="px-6 py-8 text-center text-ui text-muted">No contacts match.</div>
           )}
 
           {pageRows.map((r) => (
@@ -317,7 +317,7 @@ export default function Contacts({ biz }) {
       )}
 
       {!loading && !error && pageCount > 1 && (
-        <div className="mt-3 flex items-center justify-end gap-3 text-xs text-muted">
+        <div className="mt-3 flex items-center justify-end gap-3 text-caption text-muted">
           <button
             onClick={() => setPage((p) => Math.max(1, p - 1))}
             disabled={safePage <= 1}

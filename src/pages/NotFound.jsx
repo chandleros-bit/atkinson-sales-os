@@ -3,6 +3,7 @@
 import { Link, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { homeFor } from '../lib/roles'
+import { buttonClass } from '../components/ui/Button'
 
 export default function NotFound() {
   const { pathname } = useLocation()
@@ -15,7 +16,7 @@ export default function NotFound() {
         Nothing lives at <code className="text-ink2">{pathname}</code>. The link may be old, or the address mistyped.
       </p>
       <div className="mt-5 flex justify-center">
-        <Link to={home} replace className="btn-primary flex min-h-[40px] items-center rounded-lg px-4 text-body font-semibold">
+        <Link to={home} replace className={buttonClass()}>
           {home === '/' ? 'Go to Overview' : 'Go to Workbench'}
         </Link>
       </div>

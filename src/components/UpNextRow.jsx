@@ -29,6 +29,7 @@ import QuickActions from './QuickActions'
 import { showToast } from './Toaster'
 import { isCadenceStage } from '../lib/dialList'
 import Modal from './ui/Modal'
+import { Loading, SkeletonLines } from './ui/Skeleton'
 
 export function useIsMobile() {
   const query = '(max-width: 639px)'
@@ -309,7 +310,7 @@ function LeadPeek({ row, rect, anchor, onClose }) {
       <>
       <PeekHeading>Notes</PeekHeading>
       <div className="mt-1.5 flex flex-col gap-2">
-        {loading && <div className="text-body text-muted">Loading…</div>}
+        {loading && <Loading label="Loading"><SkeletonLines lines={2} /></Loading>}
         {!loading && notes.length === 0 && <div className="text-body text-muted">No notes yet.</div>}
         {notes.map((n) => (
           <div key={n.id} className="rounded-lg bg-panel2 px-2.5 py-2 text-body leading-[1.45]">

@@ -53,11 +53,11 @@ function MetricCard({ card }) {
         </div>
         <div className="num text-caption text-dim">/ {card.targetText}</div>
       </div>
-      <div className="mt-1.5 flex items-center gap-1.5 text-xs text-muted">
+      <div className="mt-1.5 flex items-center gap-1.5 text-caption text-muted">
         <span className="min-w-0 truncate">{card.label}</span>
         {card.source !== 'live' && (
           <span
-            className="rounded px-1 py-px text-micro font-semibold tracking-wide"
+            className="rounded-md px-1 py-px text-micro font-semibold tracking-wide"
             style={{ background: 'var(--hover)', color: 'var(--dim)' }}
           >
             {card.source === 'manual' ? 'MANUAL' : 'SNAPSHOT'}
@@ -79,7 +79,7 @@ function MetricCard({ card }) {
 
 function CardGrid({ cards }) {
   if (cards.length === 0) {
-    return <p className="mt-6 text-sm text-muted">No metrics for this view.</p>
+    return <p className="mt-6 text-ui text-muted">No metrics for this view.</p>
   }
   return (
     <div className="mt-6 grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-3">
@@ -102,14 +102,14 @@ function LogMetrics({ tab, biz, values, syncedCalls, onSave, saving }) {
   if (metrics.length === 0) return null
   if (biz === 'all') {
     return (
-      <div className="mt-6 rounded-card border border-line bg-panel p-4 text-sm text-muted">
+      <div className="mt-6 rounded-card border border-line bg-panel p-4 text-ui text-muted">
         Pick <b className="text-[color:var(--text)]">MPG</b> or <b className="text-[color:var(--text)]">Bayway</b> in the switch at the top to log {PERIOD_LABEL[tab]}’s numbers.
       </div>
     )
   }
   return (
     <div className="mt-6 rounded-card border border-line bg-panel p-4">
-      <div className="mb-3 text-sm font-semibold">Log {PERIOD_LABEL[tab]}</div>
+      <div className="mb-3 text-ui font-semibold">Log {PERIOD_LABEL[tab]}</div>
       {tab === 'sprint' && (
         <div className="mb-3 rounded-md border border-line bg-panel2 px-3 py-2 text-caption text-muted">
           Enter the increments completed today. The Sprint tab sums MPG progress across {MPG_SPRINT.label}.
@@ -117,14 +117,14 @@ function LogMetrics({ tab, biz, values, syncedCalls, onSave, saving }) {
       )}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {metrics.map((m) => (
-          <label key={m.key} className="text-xs text-muted">
+          <label key={m.key} className="text-caption text-muted">
             {m.label}
             <input
               type="number"
               min="0"
               defaultValue={values[m.key] ?? ''}
               onChange={(e) => setDraft((d) => ({ ...d, [m.key]: e.target.value }))}
-              className="mt-1 w-full rounded-md border border-line2 bg-panel2 px-2 py-1.5 text-sm text-[color:var(--text)]"
+              className="mt-1 w-full rounded-md border border-line2 bg-panel2 px-2 py-1.5 text-ui text-[color:var(--text)]"
             />
             {m.key === 'calls' && (
               <span className="mt-1 block text-micro text-dim">
@@ -151,14 +151,14 @@ function TrendStrip({ series }) {
   const start = new Date(); start.setDate(start.getDate() - 6)
   return (
     <div className="mt-6 rounded-card border border-line bg-panel p-4">
-      <div className="mb-3 text-xs font-semibold text-muted">Calls · last 7 days</div>
+      <div className="mb-3 text-caption font-semibold text-muted">Calls · last 7 days</div>
       <div className="flex items-end gap-2" style={{ height: 64 }}>
         {series.map((v, i) => {
           const d = new Date(start); d.setDate(start.getDate() + i)
           return (
             <div key={i} className="flex flex-1 flex-col items-center gap-1">
               <div className="flex w-full flex-1 items-end">
-                <div className="w-full rounded-sm" style={{ height: `${(v / max) * 100}%`, minHeight: 2, background: 'var(--bay)' }} />
+                <div className="w-full rounded-mark" style={{ height: `${(v / max) * 100}%`, minHeight: 2, background: 'var(--bay)' }} />
               </div>
               <span className="num text-micro text-dim">{DOW[d.getDay()]}</span>
             </div>
@@ -193,7 +193,7 @@ export function EditTargets({ tab, biz, savedTargets, onClose, onSave, saving })
           {showTotal ? 'Set each business on its own. Shared metrics add up to the All view.' : `${BIZ_LABEL[biz]} targets only.`}
         </div>
         <div className="max-h-[55vh] overflow-y-auto pr-1">
-          <table className="w-full text-xs">
+          <table className="w-full text-caption">
             <thead>
               <tr className="text-left text-muted">
                 <th className="pb-2 font-medium">Metric</th>
@@ -215,7 +215,7 @@ export function EditTargets({ tab, biz, savedTargets, onClose, onSave, saving })
                           aria-label={`${BIZ_LABEL[b]} ${m.label}`}
                           value={draft[b][m.key]}
                           onChange={(e) => set(b, m.key, e.target.value)}
-                          className="w-28 rounded-md border border-line2 bg-panel px-2 py-1 text-sm text-[color:var(--text)]"
+                          className="w-28 rounded-md border border-line2 bg-panel px-2 py-1 text-ui text-[color:var(--text)]"
                         />
                       ) : (
                         <span className="text-dim">—</span>
@@ -397,11 +397,11 @@ export default function Reports() {
       ) : (
       <>
       {error && (
-        <div className="mt-4 rounded-lg border border-neg-line bg-neg-bg px-3 py-2 text-xs text-neg-ink">
+        <div className="mt-4 rounded-lg border border-neg-line bg-neg-bg px-3 py-2 text-caption text-neg-ink">
           {error}
         </div>
       )}
-      {loading && <div className="mt-6 text-sm text-muted">Loading scoreboard…</div>}
+      {loading && <div className="mt-6 text-ui text-muted">Loading scoreboard…</div>}
       {!loading && !error && <CardGrid cards={cards} />}
       {!loading && !error && !isDemoMode && biz !== 'mpg' && (activeTab === 'weekly' || activeTab === 'monthly') && <PartnerFunnelCard />}
       {!loading && !error && data && activeTab === 'daily' && (() => {

@@ -69,7 +69,7 @@ export default function BankStatementCalc() {
               <td className="py-1 pr-2">
                 <input aria-label={`Exclude month ${i + 1}`} inputMode="decimal" value={rows[i].exclude} onChange={(e) => setRow(i, 'exclude', e.target.value)} className="w-full min-w-0 rounded-md border border-line2 bg-panel2 px-2 py-1" />
               </td>
-              <td className="num py-1 text-right" style={r.large[i] ? { color: '#b54708' } : undefined}>
+              <td className="num py-1 text-right" style={r.large[i] ? { color: 'var(--warn-ink)' } : undefined}>
                 {r.counted[i] === null ? '' : money(r.counted[i])}
                 {r.large[i] ? ' · large' : ''}
               </td>
@@ -82,7 +82,7 @@ export default function BankStatementCalc() {
         <Out k="average" label="Average monthly deposits">{money(r.average)}</Out>
         <Out k="income" label="Qualifying monthly income">{money(r.income)}</Out>
         {months === 24 && (
-          <Out k="trend" label="Last 12 vs prior 12" tone={r.trend !== null && r.trend < 0 ? '#b54708' : undefined}>
+          <Out k="trend" label="Last 12 vs prior 12" tone={r.trend !== null && r.trend < 0 ? 'var(--warn-ink)' : undefined}>
             {pct(r.trend)}
           </Out>
         )}

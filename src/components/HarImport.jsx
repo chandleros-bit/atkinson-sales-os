@@ -47,7 +47,7 @@ export default function HarImport({ partners, onClose, onImported }) {
           <a href={templateHref} download="har-agents-template.csv" className="text-link">Download the template</a>.
         </p>
         <input type="file" accept=".csv,text/csv" aria-label="HAR CSV" autoFocus onChange={pick} disabled={busy} className="mt-3 block w-full text-body" />
-        {error && <div className="mt-3 rounded-lg border border-neg-line bg-neg-bg px-3 py-2 text-xs text-neg-ink">{error}</div>}
+        {error && <div className="mt-3 rounded-lg border border-neg-line bg-neg-bg px-3 py-2 text-caption text-neg-ink">{error}</div>}
         {preview && (
           <ul data-har-preview className="mt-4 space-y-0.5 text-body">
             <li><span className="num font-semibold">{preview.counts.new}</span> new agents (added as Prospects)</li>

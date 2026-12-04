@@ -62,7 +62,7 @@ export default function WeeklyFocusCard({ className = 'mt-4' }) {
                   onChange={() => toggle(t)} className="mt-1" />
                 <span className={t.status === 'done' ? 'text-muted line-through' : ''}>
                   {t.title}
-                  {t.due_on && <span className="ml-2 text-xs text-dim">due {t.due_on}</span>}
+                  {t.due_on && <span className="ml-2 text-caption text-dim">due {t.due_on}</span>}
                 </span>
               </li>
             ))}

@@ -4,6 +4,7 @@ import { askConfirm } from './ui/ConfirmDialog'
 import { sourceTable } from '../lib/analytics'
 import { aliasMap, isFree, labelFor, lastMonths, sheetLabels, spendCells, spendChanges, mergeRows, freeRows } from '../lib/roi'
 import { saveSpend, saveAliases, removeAliases } from '../lib/roiData'
+import Button from './ui/Button'
 
 // Spend sheet (spec 2026-11-05-lead-sources-roi-design.md, UI): monthly spend
 // per source label for the last 12 months, free sources, and source merges.
@@ -215,9 +216,9 @@ export default function SpendSheet({ biz, leads, aliases, spend, onClose, onSave
           {problem}
         </div>
       )}
-      <button type="button" aria-label="Save spend" disabled={busy} onClick={saveGrid} className="btn-primary mt-4 rounded-lg px-4 py-2 text-body font-semibold">
+      <Button aria-label="Save spend" disabled={busy} onClick={saveGrid} className="mt-4">
         {busy ? 'Saving…' : 'Save'}
-      </button>
+      </Button>
     </Sheet>
   )
 }

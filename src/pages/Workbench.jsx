@@ -20,7 +20,8 @@ import { BUCKET_LABEL } from '../lib/priorityQueue'
 import WorkLane from '../components/WorkLane'
 import AddWorkItem from '../components/AddWorkItem'
 import VoiceTask from '../components/VoiceTask'
-import { SyncDot } from '../components/PageHeader'
+import PageHeader from '../components/PageHeader'
+import Button, { buttonClass } from '../components/ui/Button'
 import { Loading, SkeletonCard, SkeletonRows } from '../components/ui/Skeleton'
 import Priority from './Priority'
 import { useDialList } from '../lib/useDialList'
@@ -87,7 +88,7 @@ function NewLeadBanner({ lead, now, onCall }) {
     <section
       aria-label="New lead"
       data-new-lead={lead.id}
-      className="flex flex-wrap items-center gap-3 rounded-xl border px-4 py-3"
+      className="flex flex-wrap items-center gap-3 rounded-lg border px-4 py-3"
       style={{ borderColor: 'var(--warn-line)', background: 'var(--warn-bg)' }}
     >
       <span className="rounded-md px-2 py-1 text-caption font-bold text-white" style={{ background: 'var(--warn-ink)' }}>
@@ -232,7 +233,7 @@ function NewSinceStrip({ items, setAt, onPullIn }) {
   if (!items.length) return null
   const names = items.slice(0, 4).map((n) => itemName(n.item))
   return (
-    <section aria-label="New since" data-new-since className="flex flex-wrap items-center gap-3 rounded-xl border border-dashed border-line2 bg-panel px-4 py-3">
+    <section aria-label="New since" data-new-since className="flex flex-wrap items-center gap-3 rounded-lg border border-dashed border-line2 bg-panel px-4 py-3">
       <span className="text-ui font-semibold">
         New since {clock(setAt)} · {items.length}
       </span>
@@ -256,7 +257,7 @@ function ParkedStrip({ waiting, cold }) {
   if (!total) return null
   const parts = [...[...by].map(([who, n]) => `waiting on ${who.toLowerCase()} ${n}`), cold && `cold leads ${cold}`].filter(Boolean)
   return (
-    <section aria-label="Parked" data-parked className="flex flex-wrap items-center gap-2.5 rounded-xl bg-panel2 px-4 py-3">
+    <section aria-label="Parked" data-parked className="flex flex-wrap items-center gap-2.5 rounded-lg bg-panel2 px-4 py-3">
       <span className="text-ui font-semibold">Parked · {total}</span>
       <span className="text-body text-muted">{parts.join(' · ')} · each returns on its check-back day</span>
     </section>
@@ -339,9 +340,9 @@ function WrapSheet({ model, closedAt, canClose, onClose, onCloseDay }) {
           {model.rolled.length > 8 && <div className="pt-1 text-caption text-muted">+{model.rolled.length - 8} more</div>}
         </section>
 
-        <section aria-label="Tomorrow" className="rounded-lg bg-[#14171F] px-4 py-3 text-white">
+        <section aria-label="Tomorrow" className="rounded-lg bg-night px-4 py-3 text-white">
           <div className="text-ui font-bold">{model.tomorrow.weekday || 'Tomorrow'}</div>
-          <div className="mt-1 text-body text-[#DDE1E8]">
+          <div className="mt-1 text-body text-night-text">
             {model.tomorrow.theme ? `${model.tomorrow.theme} day. ` : ''}
             {model.tomorrow.rolled ? `${model.tomorrow.rolled} rolled over` : 'Nothing rolled over'}
             {model.tomorrow.first.length ? `; first up: ${model.tomorrow.first.join(', then ')}.` : '.'}
@@ -565,38 +566,39 @@ export default function Workbench() {
 
   return (
     <div className="flex flex-col gap-4">
-      <header className="flex flex-wrap items-center gap-x-4 gap-y-3">
-        <h1 className="text-title font-semibold tracking-[-0.6px]">Workbench</h1>
-        <span className="text-body text-muted">
-          {DAYS[d.getDay()]}, {MONTHS[d.getMonth()].slice(0, 3)} {d.getDate()}
-          {assistant ? <span data-assistant-view> · Assistant view, sorted by deadline, then age</span> : day.saved?.set_at && <span data-order-set> · order set at {clock(day.saved.set_at)}</span>}
-        </span>
-        <SyncDot />
-        {/* One line on narrow screens: the row scrolls sideways instead of wrapping its buttons. */}
-        <div data-bench-actions className="-mx-4 flex w-[calc(100%+2rem)] gap-2 overflow-x-auto px-4 sm:mx-0 sm:w-full sm:px-0 xl:ml-auto xl:w-auto xl:overflow-visible [&>*]:flex-none [&_a]:whitespace-nowrap [&_button]:whitespace-nowrap">
-          {/* Priority Leads (FUB score tiers) left the nav; it opens from here. */}
-          {!assistant && biz !== 'mpg' && (
-            <Link to="/bayway/priority-leads" className="flex min-h-[38px] items-center rounded-lg border border-line2 px-3.5 text-body font-semibold text-ink2 hover:bg-hoverbg">
-              Priority Leads
-            </Link>
-          )}
-          {!assistant && (
-            <button
-              type="button"
-              data-wrap-open
-              onClick={() => setWrapping(true)}
-              className={`min-h-[38px] rounded-lg px-3.5 text-body font-semibold ${wrapDue(lists, now) && !day.saved?.closed_at ? 'text-white' : 'border border-line2 text-ink2'}`}
-              style={wrapDue(lists, now) && !day.saved?.closed_at ? { background: 'var(--chrome)' } : undefined}
-            >
-              {day.saved?.closed_at ? 'Day closed' : 'Wrap up the day'}
-            </button>
-          )}
-          <VoiceTask defaultBook={biz === 'mpg' ? 'mpg' : 'bay'} onAdded={work.reload} />
-          <button type="button" onClick={() => setAdding(true)} className="min-h-[38px] rounded-lg border border-line2 px-3.5 text-body font-semibold text-ink2">
-            + Work item
-          </button>
-        </div>
-      </header>
+      <PageHeader
+        title="Workbench"
+        note={
+          <span className="text-body text-muted">
+            {DAYS[d.getDay()]}, {MONTHS[d.getMonth()].slice(0, 3)} {d.getDate()}
+            {assistant ? <span data-assistant-view> · Assistant view, sorted by deadline, then age</span> : day.saved?.set_at && <span data-order-set> · order set at {clock(day.saved.set_at)}</span>}
+          </span>
+        }
+        actions={
+          // One line on narrow screens: the row scrolls sideways instead of wrapping its buttons.
+          <div data-bench-actions className="flex min-w-0 max-w-full gap-2 overflow-x-auto [&>*]:flex-none [&_a]:whitespace-nowrap [&_button]:whitespace-nowrap">
+            {/* Priority Leads (FUB score tiers) left the nav; it opens from here. */}
+            {!assistant && biz !== 'mpg' && (
+              <Link to="/bayway/priority-leads" className={buttonClass({ variant: 'secondary' })}>
+                Priority Leads
+              </Link>
+            )}
+            {!assistant && (
+              <Button
+                data-wrap-open
+                variant={wrapDue(lists, now) && !day.saved?.closed_at ? 'primary' : 'secondary'}
+                onClick={() => setWrapping(true)}
+              >
+                {day.saved?.closed_at ? 'Day closed' : 'Wrap up the day'}
+              </Button>
+            )}
+            <VoiceTask defaultBook={biz === 'mpg' ? 'mpg' : 'bay'} onAdded={work.reload} />
+            <Button variant="secondary" onClick={() => setAdding(true)}>
+              + Work item
+            </Button>
+          </div>
+        }
+      />
 
       {booting ? (
         <Loading label="Loading your lists">
@@ -637,7 +639,7 @@ export default function Workbench() {
                   refFn={(el) => (cards.current.calls = el)}
                   action={callsDialable.length > 0 && <StartButton onClick={() => startList('calls', { items: callsDialable, start: 0 })}>Start dialer</StartButton>}
                 >
-                  {dial.error && <div className="m-3 rounded-lg border border-neg-line bg-neg-bg px-3 py-2 text-xs text-neg-ink">{dial.error}</div>}
+                  {dial.error && <div className="m-3 rounded-lg border border-neg-line bg-neg-bg px-3 py-2 text-caption text-neg-ink">{dial.error}</div>}
                   <div className="flex flex-col gap-3 p-3">
                     <CallBox>
                       <Priority embedded section hideIds={hideInCalls} buckets={['reached_out']} />
@@ -658,7 +660,7 @@ export default function Workbench() {
                 refFn={(el) => (cards.current.files = el)}
                 action={files.count > 0 && <StartButton onClick={() => { startList('files'); setOpenFile(files.items[0].key) }}>Start first file</StartButton>}
               >
-                {work.error && <div className="m-3 rounded-lg border border-neg-line bg-neg-bg px-3 py-2 text-xs text-neg-ink">{work.error}</div>}
+                {work.error && <div className="m-3 rounded-lg border border-neg-line bg-neg-bg px-3 py-2 text-caption text-neg-ink">{work.error}</div>}
                 <WorkLane groups={assistant ? assistantGroups : groupsShown} onChanged={work.reload} info={fileInfo} openKey={openFile} onOpenKey={setOpenFile} order={assistant ? assistantGroups[0].items : files.items} />
               </ListCard>
 

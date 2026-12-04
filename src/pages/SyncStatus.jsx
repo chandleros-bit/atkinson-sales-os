@@ -138,7 +138,7 @@ export default function SyncStatus() {
             <button
               onClick={runNow}
               disabled={running}
-              className="rounded-lg border border-line2 px-3 py-1.5 text-xs font-semibold text-muted hover:text-[color:var(--text)] disabled:opacity-50"
+              className="rounded-lg border border-line2 px-3 py-1.5 text-caption font-semibold text-muted hover:text-[color:var(--text)] disabled:opacity-50"
             >
               {running ? 'Running…' : 'Run FollowUpBoss sync now'}
             </button>
@@ -147,13 +147,13 @@ export default function SyncStatus() {
       />
 
       {isDemoMode && (
-        <div className="mt-6 rounded-card border border-line bg-panel px-6 py-8 text-center text-sm text-muted">
+        <div className="mt-6 rounded-card border border-line bg-panel px-6 py-8 text-center text-ui text-muted">
           Demo mode — connect Supabase to see live sync health here.
         </div>
       )}
 
       {!isDemoMode && error && (
-        <div className="mt-4 rounded-lg border border-neg-line bg-neg-bg px-3 py-2 text-xs text-neg-ink">
+        <div className="mt-4 rounded-lg border border-neg-line bg-neg-bg px-3 py-2 text-caption text-neg-ink">
           {error}
         </div>
       )}
@@ -180,7 +180,7 @@ export default function SyncStatus() {
                   <div className="flex items-center gap-2 text-body font-semibold">
                     {meta.label}
                     <span
-                      className="rounded px-1.5 py-px text-micro font-bold"
+                      className="rounded-md px-1.5 py-px text-micro font-bold"
                       style={{
                         color: meta.biz === 'mpg' ? 'var(--mpg)' : 'var(--bay)',
                         background: meta.biz === 'mpg' ? 'var(--mpg-soft)' : 'var(--bay-soft)',

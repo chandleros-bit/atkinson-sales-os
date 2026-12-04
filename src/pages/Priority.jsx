@@ -7,6 +7,7 @@ import { usePriorityQueue } from '../lib/usePriorityQueue'
 import { groupForDisplay } from '../lib/priorityQueue'
 import UpNextRow from '../components/UpNextRow'
 import { SECTION_HEAD, SectionTitle } from '../components/CallSection'
+import { Loading, SkeletonRows } from '../components/ui/Skeleton'
 
 // Stage tracking (contacts.stage_since) began with migration 0029; "Stuck in
 // stage" can only fire stuck_days after a lead's first observed stage change.
@@ -54,7 +55,7 @@ export default function Priority({ embedded = false, hideIds = null, buckets = n
           </div>
         )}
       </div>
-      <p className="mt-1 hidden text-sm text-muted sm:block">
+      <p className="mt-1 hidden text-ui text-muted sm:block">
         Who to call next, worst first. A lead drops off when you call, log a note, or schedule a
         follow-up.
       </p>
@@ -62,19 +63,19 @@ export default function Priority({ embedded = false, hideIds = null, buckets = n
       )}
 
       {isDemoMode && (
-        <div className={`${pad} mt-6 rounded-card border border-line bg-panel px-6 py-8 text-center text-sm text-muted`}>
+        <div className={`${pad} mt-6 rounded-card border border-line bg-panel px-6 py-8 text-center text-ui text-muted`}>
           Demo mode — connect Supabase to see your Up Next list.
         </div>
       )}
       {error && (
-        <div className={`${pad} mt-4 rounded-lg border border-neg-line bg-neg-bg px-3 py-2 text-xs text-neg-ink`}>{error}</div>
+        <div className={`${pad} mt-4 rounded-lg border border-neg-line bg-neg-bg px-3 py-2 text-caption text-neg-ink`}>{error}</div>
       )}
-      {loading && !isDemoMode && <div className={`${pad} mt-6 text-sm text-muted`}>Loading…</div>}
+      {loading && !isDemoMode && <Loading label="Loading priority leads" className={`${pad} mt-6`}><SkeletonRows rows={6} /></Loading>}
 
       {!loading && !error && !isDemoMode && queue.length === 0 && (
         <div className={`${pad} mt-6 rounded-card border border-line bg-panel px-6 py-10 text-center`}>
           <div className="text-lead font-bold">Nobody slipping. Nice work.</div>
-          <div className="mt-1 text-sm text-muted">{touchedToday} touched today</div>
+          <div className="mt-1 text-ui text-muted">{touchedToday} touched today</div>
         </div>
       )}
 

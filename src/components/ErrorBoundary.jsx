@@ -8,6 +8,7 @@
 import { Component } from 'react'
 import { friendlyError } from '../lib/friendlyError'
 import { reportError } from '../lib/reportError'
+import Button from './ui/Button'
 
 export default class ErrorBoundary extends Component {
   constructor(props) {
@@ -40,13 +41,7 @@ export default class ErrorBoundary extends Component {
           {app ? 'Reload to try again. If it keeps happening, sign out and back in.' : 'The rest of the app still works. Reload, or pick another page.'}
         </p>
         <div className="mt-5 flex justify-center gap-3">
-          <button
-            type="button"
-            onClick={() => window.location.reload()}
-            className="btn-primary min-h-[40px] rounded-lg px-4 text-body font-semibold"
-          >
-            Reload
-          </button>
+          <Button onClick={() => window.location.reload()}>Reload</Button>
           <a href="/" className="flex min-h-[40px] items-center rounded-lg border border-line2 px-4 text-body font-semibold text-ink2">
             Go to Overview
           </a>

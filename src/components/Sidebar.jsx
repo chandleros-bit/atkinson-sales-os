@@ -155,7 +155,7 @@ export default function Sidebar({ onNavigate }) {
           <div className="flex items-center gap-1 text-caption text-dim">
             <span className="truncate">{roleLabel(role)}</span>
             {!isDemoMode && (
-              <button onClick={signOut} className="flex-none rounded px-1 text-caption text-dim hover:text-[color:var(--text)]">
+              <button onClick={signOut} className="flex-none rounded-md px-1 text-caption text-dim hover:text-[color:var(--text)]">
                 Sign out
               </button>
             )}
