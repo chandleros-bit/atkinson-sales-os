@@ -14,9 +14,13 @@ Phase 1 delivers: app shell, design system, grouped sidebar, global All / MPG / 
 
 ## Run locally
 
+Node 24 (`.nvmrc`; the same as Vercel and CI).
+
 ```bash
 npm install
 npm run dev
+npm run lint   # ESLint, including the React hook rules; CI fails on any error
+npm test
 ```
 
 With no `.env` file the app runs in **demo mode**: no login required, a banner notes that Supabase is not connected. This lets you preview the shell immediately.

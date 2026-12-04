@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 // Ready to Push: exact fields per row, edit, approve one or many, skip, retry.
-import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { createRoot } from 'react-dom/client'
 import { act } from 'react'

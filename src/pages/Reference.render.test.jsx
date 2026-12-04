@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 // Reference page: tabs in the URL, calculators update as you type (spec 2026-11-05).
-import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { createRoot } from 'react-dom/client'
 import { act } from 'react'

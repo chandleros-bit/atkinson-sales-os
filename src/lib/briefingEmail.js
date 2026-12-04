@@ -299,7 +299,7 @@ export function renderAssistantBriefing(m, { appUrl }) {
 // narrow space Intl puts before AM/PM) become plain characters; names keep
 // their accents. HTML: every non-ASCII character becomes a numeric entity.
 function plainSeparators(s) {
-  return s.replace(/·/g, '|').replace(/—/g, '-').replace(/[  ]/g, ' ')
+  return s.replace(/·/g, '|').replace(/—/g, '-').replace(/[\u202f\u00a0]/g, ' ')
 }
 function asciiHtml(s) {
   return Array.from(s, (c) => (c.codePointAt(0) > 0x7e ? `&#${c.codePointAt(0)};` : c)).join('')

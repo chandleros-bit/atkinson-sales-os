@@ -114,9 +114,9 @@ describe('renderOwnerBriefing', () => {
     const m = model()
     m.callFirst.replied.top[0] = { name: 'José Núñez', detail: 'Called back' }
     const { text, html } = renderOwnerBriefing(m, { appUrl: 'https://x.app' })
-    expect(text).not.toMatch(/[·— ]/)
+    expect(text).not.toMatch(/[·—\u202f]/)
     expect(text).toContain('José Núñez - Called back')
-    expect(/^[\x09\x0a\x0d\x20-\x7e]*$/.test(html)).toBe(true)
+    expect(/^[\t\n\r\x20-\x7e]*$/.test(html)).toBe(true)
     expect(html).toContain('Jos&#233; N&#250;&#241;ez')
   })
   it('writes closing dates like Nov 6', () => {
@@ -162,7 +162,7 @@ describe('renderAssistantBriefing', () => {
     const { html } = renderAssistantBriefing(amodel(), { appUrl: 'https://x.app' })
     expect(html).toMatch(/<tr style="color:#b42318">(?:(?!<\/tr>).)*Due Dan(?:(?!<\/tr>).)*DUE(?:(?!<\/tr>).)*<\/tr>/)
     expect(html).toContain('href="https://x.app/pipeline"')
-    expect(/^[\x09\x0a\x0d\x20-\x7e]*$/.test(html)).toBe(true)
+    expect(/^[\t\n\r\x20-\x7e]*$/.test(html)).toBe(true)
   })
   it('says the files are quiet when nothing is listed', () => {
     const empty = { count: 0, top: [] }
@@ -216,7 +216,7 @@ describe('owner briefing tables', () => {
     expect(rowWith(html, '>Ray Doc<', 'Docs aging', 'Bank statements, 12 days')).toBeTruthy()
   })
   it('stays ASCII', () => {
-    expect(/^[\x09\x0a\x0d\x20-\x7e]*$/.test(renderOwnerBriefing(m(), { appUrl: 'https://x.app' }).html)).toBe(true)
+    expect(/^[\t\n\r\x20-\x7e]*$/.test(renderOwnerBriefing(m(), { appUrl: 'https://x.app' }).html)).toBe(true)
   })
 })
 

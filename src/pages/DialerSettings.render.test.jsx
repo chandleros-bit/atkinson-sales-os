@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 // Power Dialer settings: per-business script, templates, retry rule, hours
 // guard (Bayway), and the shared DNC list.
-import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { createRoot } from 'react-dom/client'
 import { act } from 'react'

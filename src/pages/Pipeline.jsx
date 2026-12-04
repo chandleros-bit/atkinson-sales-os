@@ -195,7 +195,7 @@ function DocsCell({ r }) {
   )
 }
 
-function StageCell({ r, biz }) {
+function StageCell({ r }) {
   return (
     <div className="min-w-0">
       <div className="truncate text-ui">{r.stage || '—'}</div>

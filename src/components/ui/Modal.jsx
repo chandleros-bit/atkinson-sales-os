@@ -132,7 +132,7 @@ export default function Modal({
       if (node?.isConnected) return
       if (opener && typeof opener.focus === 'function' && document.contains(opener)) opener.focus({ preventScroll: true })
     }
-  }, [])
+  }, [opener]) // opener is fixed at first render, so this still runs once per mount
 
   const onBackdrop = () => {
     if (canDismiss.current) close.current?.()

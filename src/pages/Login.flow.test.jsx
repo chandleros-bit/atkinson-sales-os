@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 // Sign-in sends you back where you were headed, and /login steps aside when
 // you're already signed in.
-import React from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { createRoot } from 'react-dom/client'
 import { act } from 'react'

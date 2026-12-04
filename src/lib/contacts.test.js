@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { filterContacts, sortContacts, NURTURE } from './contacts'
+import { filterContacts, sortContacts } from './contacts'
 
 const rows = [
   { id: 1, name: 'Alice Adams', email: 'alice@x.com', phone: '281-000-0001', stage: 'Pre-Approved', last_touch_at: '2026-07-10T00:00:00Z' },

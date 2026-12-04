@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 // Forgot password emails a link that lands on /accept-invite.
-import React from 'react'
 import { describe, it, expect, vi } from 'vitest'
 import { createRoot } from 'react-dom/client'
 import { act } from 'react'

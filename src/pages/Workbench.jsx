@@ -445,7 +445,8 @@ export default function Workbench() {
   const slipping = SLIP_BUCKETS.map((b) => ({ id: b, label: BUCKET_LABEL[b], count: queue.filter((r) => r.bucket === b && !listIds.has(r.id)).length }))
 
   const assistantLoans = useAssistantHardDateLoans(assistant)
-  const loans = assistant ? assistantLoans : forecast.loans || []
+  // Memoized: `|| []` alone is a new array each render, which rebuilt both maps below every time.
+  const loans = useMemo(() => (assistant ? assistantLoans : forecast.loans || []), [assistant, assistantLoans, forecast.loans])
   const loansById = useMemo(() => new Map(loans.map((l) => [l.id, l])), [loans])
   const hard = biz === 'mpg' ? [] : hardDates(loans, now)
   const index = useMemo(() => valueIndex(forecast), [forecast])

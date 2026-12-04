@@ -21,10 +21,15 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          # Same Node as Vercel (project setting 24.x) and package.json engines.
+          node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      # Hook rules (exhaustive-deps, rules-of-hooks) and unused code: errors fail CI.
+      - run: npm run lint
       # No Supabase variables here: the build is the demo-mode bundle, which
       # checks that everything compiles. Only Vercel production refuses that.
       - run: npm run build
+      # Includes src/lib/briefingBundle.test.js, which fails when the committed
+      # daily-briefing bundle no longer matches src/lib (npm run build:briefing).
       - run: npm test

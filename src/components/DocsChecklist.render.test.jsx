@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 // The Docs editor on the Person sheet's Loan tab (spec 2026-11-05).
-import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { createRoot } from 'react-dom/client'
 import { act } from 'react'
