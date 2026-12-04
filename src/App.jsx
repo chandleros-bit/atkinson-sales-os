@@ -5,31 +5,35 @@ import Layout from './components/Layout'
 import Login from './pages/Login'
 import AcceptInvite from './pages/AcceptInvite'
 import Overview from './pages/Overview'
-import Workbench from './pages/Workbench'
-import SyncStatus from './pages/SyncStatus'
-import Pipeline from './pages/Pipeline'
-import Contacts from './pages/Contacts'
-import Calendar from './pages/Calendar'
-import Activity from './pages/Activity'
-import PriorityLeads from './pages/PriorityLeads'
-import Reports from './pages/Reports'
-import Reference from './pages/Reference'
-import Analytics from './pages/Analytics'
-import Tasks from './pages/Tasks'
-import RateLeads from './pages/RateLeads'
-import Settings from './pages/Settings'
-import Loans from './pages/Loans'
-import Opportunities from './pages/Opportunities'
-import Partners from './pages/Partners'
-import Drafts from './pages/Drafts'
-import TuneUp from './pages/TuneUp'
-import PowerDialer from './pages/PowerDialer'
-import DialScreen from './pages/DialScreen'
-import PushQueue from './pages/PushQueue'
-import DialerSettings from './pages/DialerSettings'
 import BookPage from './components/BookPage'
 import SectionTabs from './components/SectionTabs'
 import { canVisit, homeFor } from './lib/roles'
+import { lazyPage } from './lib/lazyPage'
+
+// Every page but the sign-in screens and Overview (the landing page) is its own
+// file, fetched the first time it's opened. Layout shows the loading line.
+const Workbench = lazyPage(() => import('./pages/Workbench'))
+const SyncStatus = lazyPage(() => import('./pages/SyncStatus'))
+const Pipeline = lazyPage(() => import('./pages/Pipeline'))
+const Contacts = lazyPage(() => import('./pages/Contacts'))
+const Calendar = lazyPage(() => import('./pages/Calendar'))
+const Activity = lazyPage(() => import('./pages/Activity'))
+const PriorityLeads = lazyPage(() => import('./pages/PriorityLeads'))
+const Reports = lazyPage(() => import('./pages/Reports'))
+const Reference = lazyPage(() => import('./pages/Reference'))
+const Analytics = lazyPage(() => import('./pages/Analytics'))
+const Tasks = lazyPage(() => import('./pages/Tasks'))
+const RateLeads = lazyPage(() => import('./pages/RateLeads'))
+const Settings = lazyPage(() => import('./pages/Settings'))
+const Loans = lazyPage(() => import('./pages/Loans'))
+const Opportunities = lazyPage(() => import('./pages/Opportunities'))
+const Partners = lazyPage(() => import('./pages/Partners'))
+const Drafts = lazyPage(() => import('./pages/Drafts'))
+const TuneUp = lazyPage(() => import('./pages/TuneUp'))
+const PowerDialer = lazyPage(() => import('./pages/PowerDialer'))
+const DialScreen = lazyPage(() => import('./pages/DialScreen'))
+const PushQueue = lazyPage(() => import('./pages/PushQueue'))
+const DialerSettings = lazyPage(() => import('./pages/DialerSettings'))
 
 const REPORT_TABS = [
   ['/reports', 'Scoreboard'],

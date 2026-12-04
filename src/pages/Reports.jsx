@@ -515,7 +515,6 @@ function demoReportsData() {
     sprint: sprintDemo,
     series: [...series, ...month, ...sprintDemo],
     savedTargets: {},
-    savedTargets: {},
     callRows: [
       { occurred_at: new Date().toISOString(), business_id: 'bay' },
       { occurred_at: new Date().toISOString(), business_id: 'bay' },
