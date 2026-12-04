@@ -281,7 +281,7 @@ describe('LogVisitDialog: Add to Zoho as Open', () => {
     await click(button('Warm'))
     await click(button('Save visit'))
     await wait(50)
-    await act(async () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })))
+    await act(async () => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 
@@ -335,7 +335,7 @@ describe('LogVisitDialog: Escape', () => {
     const parent = vi.fn()
     window.addEventListener('keydown', parent)
     await render(React.createElement(LogVisitDialog, { onClose }))
-    await act(async () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })))
+    await act(async () => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
     window.removeEventListener('keydown', parent)
     expect(onClose).toHaveBeenCalledTimes(1)
     expect(parent).not.toHaveBeenCalled()

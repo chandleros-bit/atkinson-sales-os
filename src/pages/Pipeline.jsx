@@ -28,6 +28,7 @@ import { PAGE_SIZE, pageSlice } from '../lib/paging'
 import Pager from '../components/Pager'
 import { useAuth } from '../context/AuthContext'
 import { friendlyError } from '../lib/friendlyError'
+import Modal from '../components/ui/Modal'
 
 function BizHeader({ biz, note }) {
   const isMpg = biz === 'mpg'
@@ -727,24 +728,8 @@ const PIPELINE = {
 // A small pick-one sheet: which tag was sent (Application/Estimate Sent holds
 // Smart Lists 04 / 05), or why a lead is lost.
 function PickSheet({ title, subtitle, note, options, onPick, onCancel }) {
-  useEffect(() => {
-    const onKey = (e) => e.key === 'Escape' && onCancel()
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onCancel])
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center sm:p-4"
-      onClick={onCancel}
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-        className="w-full rounded-t-2xl border border-line bg-panel p-5 sm:max-w-sm sm:rounded-card"
-        style={{ borderTop: '3px solid var(--bay)' }}
-        onClick={(e) => e.stopPropagation()}
-      >
+    <Modal variant="sheet" label={title} onClose={onCancel} width="sm" style={{ borderTop: '3px solid var(--bay)' }}>
         <div className="text-ui font-bold">{title}</div>
         <div className="mt-0.5 text-caption text-muted">{subtitle}</div>
         {note && <div className="mt-2 text-caption font-semibold" style={{ color: 'var(--bay-gold)' }}>{note}</div>}
@@ -763,8 +748,7 @@ function PickSheet({ title, subtitle, note, options, onPick, onCancel }) {
             Cancel
           </button>
         </div>
-      </div>
-    </div>
+    </Modal>
   )
 }
 

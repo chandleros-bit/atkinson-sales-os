@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import { Sheet } from './QuickActions'
+import { askConfirm } from './ui/ConfirmDialog'
 import { sourceTable } from '../lib/analytics'
 import { aliasMap, isFree, labelFor, lastMonths, sheetLabels, spendCells, spendChanges, mergeRows, freeRows } from '../lib/roi'
 import { saveSpend, saveAliases, removeAliases } from '../lib/roiData'
@@ -89,9 +90,9 @@ export default function SpendSheet({ biz, leads, aliases, spend, onClose, onSave
   }
 
   // Backdrop, Escape and ✕: ignored mid-save; unsaved edits ask first.
-  const close = () => {
+  const close = async () => {
     if (busyRef.current) return
-    if (BOOK_IDS.some(pending) && !window.confirm('Discard unsaved spend?')) return
+    if (BOOK_IDS.some(pending) && !(await askConfirm('Discard unsaved spend?', { confirmLabel: 'Discard', danger: true }))) return
     onClose()
   }
 
@@ -99,12 +100,13 @@ export default function SpendSheet({ biz, leads, aliases, spend, onClose, onSave
   // this book's edits are dropped (after asking) rather than saved against the
   // new grid.
   const clearEdits = (b) => setEdits((e) => ({ ...e, [b]: {} }))
-  const okToDiscard = () => !pending(book) || window.confirm('Discard unsaved spend for this book?')
+  const okToDiscard = async () =>
+    !pending(book) || askConfirm('Discard unsaved spend for this book?', { confirmLabel: 'Discard', danger: true })
 
-  const merge = () => {
+  const merge = async () => {
     if (picked.length < 2) return setProblem('Pick two or more sources to merge.')
     if (!mergeLabel.trim()) return setProblem('Enter a label for the merged sources.')
-    if (!okToDiscard()) return
+    if (!(await okToDiscard())) return
     const b = book
     return run(() => saveAliases(mergeRows(b, picked, mergeLabel, isFree(mergeLabel.trim(), b, map))), {
       done: () => {
@@ -115,8 +117,8 @@ export default function SpendSheet({ biz, leads, aliases, spend, onClose, onSave
     })
   }
 
-  const unmerge = (rows) => {
-    if (!okToDiscard()) return
+  const unmerge = async (rows) => {
+    if (!(await okToDiscard())) return
     const b = book
     return run(() => removeAliases(rows.map((r) => r.id)), { done: () => clearEdits(b) })
   }

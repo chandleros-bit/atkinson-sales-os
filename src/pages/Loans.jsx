@@ -18,6 +18,8 @@ import PageHeader from '../components/PageHeader'
 import Pager from '../components/Pager'
 import PersonLink from '../components/PersonLink'
 import LoanImport from '../components/LoanImport'
+import Button from '../components/ui/Button'
+import Modal from '../components/ui/Modal'
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const ROLES = [['all', 'All'], ['primary', 'Mine'], ['assisted', 'Assisted']]
@@ -332,19 +334,17 @@ function RatesEditor({ rates, onSave, onClose }) {
     </label>
   )
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4" onClick={(e) => { if (e.target === e.currentTarget && !busy) onClose() }}>
-      <div role="dialog" aria-modal="true" aria-label="Commission rates" className="w-full max-w-[360px] space-y-3 rounded-card border border-line bg-panel p-5">
+    <Modal variant="dialog" label="Commission rates" onClose={onClose} dismissible={!busy} width="sm" className="space-y-3">
         <div className="text-ui font-semibold">Commission rates</div>
         {field('lo_name', 'Your name as loan officer in Arive', true)}
         {field('primary_pct', 'Your loans: % of loan amount')}
         {field('assisted_pct', 'Assisted loans: % of loan amount')}
         {error && <div role="alert" className="rounded-lg border border-neg-line bg-neg-bg px-3 py-2 text-xs text-neg-ink">{error}</div>}
         <div className="flex justify-end gap-2">
-          <button type="button" onClick={onClose} disabled={busy} className="min-h-[32px] rounded-lg border border-line2 px-3 text-body font-semibold disabled:opacity-40">Cancel</button>
-          <button type="button" onClick={save} disabled={busy} className="min-h-[32px] rounded-lg bg-[color:var(--text)] px-3 text-body font-semibold text-white disabled:opacity-40">{busy ? 'Saving…' : 'Save'}</button>
+          <Button variant="secondary" size="sm" onClick={onClose} disabled={busy}>Cancel</Button>
+          <Button size="sm" onClick={save} disabled={busy}>{busy ? 'Saving…' : 'Save'}</Button>
         </div>
-      </div>
-    </div>
+    </Modal>
   )
 }
 

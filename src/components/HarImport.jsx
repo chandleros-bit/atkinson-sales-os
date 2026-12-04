@@ -4,6 +4,8 @@
 import { useState } from 'react'
 import { parseCsv } from '../lib/csv'
 import { buildHarPreview, saveHarImport, templateCsv } from '../lib/harImport'
+import Button from './ui/Button'
+import Modal from './ui/Modal'
 
 export default function HarImport({ partners, onClose, onImported }) {
   const [preview, setPreview] = useState(null)
@@ -38,8 +40,7 @@ export default function HarImport({ partners, onClose, onImported }) {
   const templateHref = `data:text/csv;charset=utf-8,${encodeURIComponent(templateCsv())}`
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4" onClick={(e) => { if (e.target === e.currentTarget && !busy) onClose() }}>
-      <div role="dialog" aria-modal="true" aria-label="Import HAR agents" className="w-full max-w-[480px] rounded-card border border-line bg-panel p-5">
+    <Modal variant="dialog" label="Import HAR agents" onClose={onClose} dismissible={!busy}>
         <div className="text-ui font-semibold">Import HAR agents</div>
         <p className="mt-1 text-body text-muted">
           One row per agent from their HAR.com profile: closings and volume for the last 12 months, average price, buyer-side share, areas and any preferred lender.{' '}
@@ -55,13 +56,11 @@ export default function HarImport({ partners, onClose, onImported }) {
           </ul>
         )}
         <div className="mt-5 flex justify-end gap-2">
-          <button type="button" onClick={onClose} disabled={busy} className="min-h-[32px] rounded-lg border border-line2 px-3 text-body font-semibold disabled:opacity-40">Cancel</button>
-          <button type="button" onClick={confirm} disabled={!preview || busy || !preview.counts.total}
-            className="min-h-[32px] rounded-lg bg-[color:var(--text)] px-3 text-body font-semibold text-white disabled:opacity-40">
+          <Button variant="secondary" size="sm" onClick={onClose} disabled={busy}>Cancel</Button>
+          <Button size="sm" onClick={confirm} disabled={!preview || busy || !preview.counts.total}>
             {busy ? 'Importing…' : `Import ${preview ? preview.counts.total : ''} agents`}
-          </button>
+          </Button>
         </div>
-      </div>
-    </div>
+    </Modal>
   )
 }

@@ -3,13 +3,15 @@
 // and a new interested business can be promoted to Zoho as an Open lead (the
 // ZohoPromote step replaces the form after Save).
 // Spec: docs/superpowers/specs/2026-11-05-mpg-tracker-touch-log-design.md
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { buildVisit, zohoVisitNote, promotionDefault, OUTCOMES, TEMPERATURES } from '../lib/mpgTracker'
 import { searchMpgBusinesses, saveVisit, updateTouch, deleteTouch, notifyTouchesChanged } from '../lib/mpgTouches'
 import { localDateKey, buildActionRequest } from '../lib/crmActions'
 import { useWritebackFlags, useSettingFlags, invokeCrmAction } from '../lib/writeback'
 import { showToast } from './Toaster'
 import ZohoPromote from './ZohoPromote'
+import Modal from './ui/Modal'
+import { askConfirm } from './ui/ConfirmDialog'
 
 const INPUT = 'w-full rounded-lg border border-line2 bg-panel px-3 py-2 text-lead sm:text-body text-[color:var(--text)]'
 const LABEL = 'mb-1 block text-caption font-semibold text-muted'
@@ -71,20 +73,7 @@ export default function LogVisitDialog({ onClose, preset = null, touch = null })
   const [saving, setSaving] = useState(false)
   const [zohoChoice, setZohoChoice] = useState(null) // null = follow the default
   const [promoting, setPromoting] = useState(null) // the saved touch, while ZohoPromote runs
-  const downOnBackdrop = useRef(false)
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }))
-
-  useEffect(() => {
-    // Capture phase + stopPropagation: Esc closes only this dialog, not the
-    // person sheet underneath (its Escape listener is bubble-phase).
-    const onKey = (e) => {
-      if (e.key !== 'Escape') return
-      e.stopPropagation()
-      onClose()
-    }
-    window.addEventListener('keydown', onKey, true)
-    return () => window.removeEventListener('keydown', onKey, true)
-  }, [onClose])
 
   useEffect(() => {
     if (business) return undefined
@@ -152,7 +141,7 @@ export default function LogVisitDialog({ onClose, preset = null, touch = null })
   }
 
   async function remove() {
-    if (!window.confirm('Delete this visit?')) return
+    if (!(await askConfirm('Delete this visit?', { confirmLabel: 'Delete', danger: true }))) return
     const { error } = await deleteTouch(touch.id)
     if (error) return setProblem(error.message)
     notifyTouchesChanged()
@@ -161,23 +150,13 @@ export default function LogVisitDialog({ onClose, preset = null, touch = null })
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center sm:p-4" 
-      onMouseDown={(e) => { downOnBackdrop.current = e.target === e.currentTarget }}
-      onClick={(e) => { if (downOnBackdrop.current && e.target === e.currentTarget) onClose() }}
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={touch ? 'Edit visit' : 'Log visit'}
-        onClick={(e) => e.stopPropagation()}
-        className="max-h-[90vh] w-full overflow-y-auto rounded-t-2xl border border-line bg-panel p-5 sm:max-w-md sm:rounded-card"
-      >
+    <Modal variant="sheet" label={touch ? 'Edit visit' : 'Log visit'} onClose={onClose}>
         {/* Pinned: the title and close stay in view while a long form scrolls.
             Sticky offsets count from inside the panel padding, so -top-5 cancels
             the p-5; top-0 would push the header 20px down over the content. */}
         <div className="sticky -top-5 z-10 -mx-5 -mt-5 mb-3 flex items-start justify-between gap-3 bg-panel px-5 pb-2 pt-5">
           <div className="text-ui font-bold">{touch ? 'Edit visit' : 'Log visit'}</div>
-          <button type="button" onClick={onClose} aria-label="Close" className="grid h-10 w-10 place-items-center rounded-lg text-muted hover:bg-hoverbg">✕</button>
+          <button type="button" onClick={onClose} aria-label="Close" className="grid h-10 w-10 place-items-center rounded-lg text-muted transition-colors duration-fast hover:bg-hoverbg">✕</button>
         </div>
 
         {promoting ? (
@@ -284,7 +263,6 @@ export default function LogVisitDialog({ onClose, preset = null, touch = null })
           </button>
         </div>
         </>)}
-      </div>
-    </div>
+    </Modal>
   )
 }

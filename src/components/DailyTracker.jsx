@@ -2,6 +2,7 @@
 // workbook, copied to the clipboard and pasted into "Chandler Visits" (A–M).
 // Later slices add the Follow-ups and ISV blocks and the cold-calls line.
 import { useCallback, useEffect, useRef, useState } from 'react'
+import Modal from './ui/Modal'
 import { visitRow, toTsv, newSinceCopy, readCopied, writeCopied, OUTCOMES } from '../lib/mpgTracker'
 import { fetchTouchesForDay, onTouchesChanged } from '../lib/mpgTouches'
 import { localDateKey } from '../lib/crmActions'
@@ -24,20 +25,7 @@ export default function DailyTracker({ initialDay }) {
   const [fallback, setFallback] = useState(null)
   const [editing, setEditing] = useState(null)
   const [retrying, setRetrying] = useState(null) // the touch whose Zoho promotion is being retried
-  const downOnBackdrop = useRef(false)
   const closeRetry = useCallback(() => setRetrying(null), [])
-
-  useEffect(() => {
-    if (!retrying) return undefined
-    // Capture phase + stopPropagation, like LogVisitDialog: Esc closes only this modal.
-    const onKey = (e) => {
-      if (e.key !== 'Escape') return
-      e.stopPropagation()
-      closeRetry()
-    }
-    window.addEventListener('keydown', onKey, true)
-    return () => window.removeEventListener('keydown', onKey, true)
-  }, [retrying, closeRetry])
 
   const requestId = useRef(0)
   const load = useCallback(async () => {
@@ -145,16 +133,13 @@ export default function DailyTracker({ initialDay }) {
         {fallback && <textarea readOnly rows={4} value={fallback} className="mt-3 w-full rounded-lg border border-line2 bg-panel p-2 font-mono text-micro" onFocus={(e) => e.target.select()} />}
       </div>
       {retrying && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center sm:p-4" onMouseDown={(e) => { downOnBackdrop.current = e.target === e.currentTarget }}
-          onClick={(e) => { if (downOnBackdrop.current && e.target === e.currentTarget) closeRetry() }}>
-          <div role="dialog" aria-modal="true" aria-label="Add to Zoho" className="max-h-[90vh] w-full overflow-y-auto rounded-t-2xl border border-line bg-panel p-5 sm:max-w-md sm:rounded-card">
-            <div className="mb-3 flex items-start justify-between gap-3">
-              <div className="text-ui font-bold">Add to Zoho</div>
-              <button type="button" onClick={closeRetry} aria-label="Close" className="grid h-10 w-10 place-items-center rounded-lg text-muted hover:bg-hoverbg">✕</button>
-            </div>
-            <ZohoPromote prospectId={retrying.prospect_id} touch={retrying} onDone={closeRetry} />
+        <Modal variant="sheet" label="Add to Zoho" onClose={closeRetry}>
+          <div className="mb-3 flex items-start justify-between gap-3">
+            <div className="text-ui font-bold">Add to Zoho</div>
+            <button type="button" onClick={closeRetry} aria-label="Close" className="grid h-10 w-10 place-items-center rounded-lg text-muted transition-colors duration-fast hover:bg-hoverbg">✕</button>
           </div>
-        </div>
+          <ZohoPromote prospectId={retrying.prospect_id} touch={retrying} onDone={closeRetry} />
+        </Modal>
       )}
       {editing && <LogVisitDialog touch={editing} onClose={() => setEditing(null)} />}
     </section>

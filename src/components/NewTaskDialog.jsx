@@ -6,6 +6,7 @@ import { supabase } from '../lib/supabase'
 import { useWritebackFlags } from '../lib/writeback'
 import { FollowUpForm, quickActionTone } from './QuickActions'
 import { showToast } from './Toaster'
+import Modal from './ui/Modal'
 
 // PostgREST filter syntax uses , ( ) and ilike uses % _ as wildcards.
 const cleanQuery = (q) => q.replace(/[%_,()*\\]/g, ' ').trim()
@@ -17,12 +18,6 @@ export default function NewTaskDialog({ onClose }) {
   const [results, setResults] = useState([])
   const [searching, setSearching] = useState(false)
   const [contact, setContact] = useState(null)
-
-  useEffect(() => {
-    const onKey = (e) => e.key === 'Escape' && onClose()
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
 
   const booksKey = books.join(',')
   useEffect(() => {
@@ -54,15 +49,7 @@ export default function NewTaskDialog({ onClose }) {
   const t = contact ? quickActionTone(contact.business_id) : null
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center sm:p-4" onClick={onClose}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="New task"
-        className="max-h-[90vh] w-full overflow-y-auto rounded-t-2xl border border-line bg-panel p-5 sm:max-w-md sm:rounded-card"
-        style={t ? { borderTop: `3px solid ${t.accent}` } : undefined}
-        onClick={(e) => e.stopPropagation()}
-      >
+    <Modal variant="sheet" label="New task" onClose={onClose} style={t ? { borderTop: `3px solid ${t.accent}` } : undefined}>
         <div className="mb-3 flex items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="text-ui font-bold">New task</div>
@@ -72,7 +59,7 @@ export default function NewTaskDialog({ onClose }) {
               </div>
             )}
           </div>
-          <button type="button" onClick={onClose} aria-label="Close" className="grid h-10 w-10 place-items-center rounded-lg text-muted hover:bg-hoverbg">
+          <button type="button" onClick={onClose} aria-label="Close" className="grid h-10 w-10 place-items-center rounded-lg text-muted transition-colors duration-fast hover:bg-hoverbg">
             ✕
           </button>
         </div>
@@ -133,7 +120,6 @@ export default function NewTaskDialog({ onClose }) {
             </button>
           </>
         )}
-      </div>
-    </div>
+    </Modal>
   )
 }

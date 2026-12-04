@@ -4,6 +4,7 @@ import { Sheet } from '../QuickActions'
 import Field from './Field'
 import { parseAmount } from '../../lib/calc/parse'
 import { formatPhone } from '../../lib/phone'
+import { askConfirm } from '../ui/ConfirmDialog'
 import { safeHref, normalizeWebUrl } from '../../lib/safeUrl'
 
 // Reference > Lenders (spec section 6): one AE directory for Chandler and
@@ -77,7 +78,7 @@ function LenderForm({ initial, onSave, onDelete, onClose, error }) {
           Save
         </button>
         {initial && (
-          <button type="button" aria-label="Delete lender" onClick={() => window.confirm(`Delete ${initial.lender}?`) && onDelete(initial.id)} className="ml-auto text-body text-neg-ink">
+          <button type="button" aria-label="Delete lender" onClick={async () => (await askConfirm(`Delete ${initial.lender}?`, { confirmLabel: 'Delete', danger: true })) && onDelete(initial.id)} className="ml-auto text-body text-neg-ink">
             Delete
           </button>
         )}

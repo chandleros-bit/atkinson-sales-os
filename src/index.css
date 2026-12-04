@@ -46,6 +46,15 @@
   /* Card chrome */
   --card-shadow: 0 1px 2px rgba(16, 24, 40, 0.05);
 
+  /* Motion. Hover and press use fast; dialogs and toasts base; sheets and the
+     phone menu slow. Reduced motion zeroes all three (below). */
+  --dur-fast: 120ms;
+  --dur-base: 180ms;
+  --dur-slow: 220ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* The one backdrop behind every sheet, dialog and the phone menu. */
+  --backdrop: rgba(16, 24, 40, 0.4);
+
   /* Active accent - defaults to blue; BusinessContext swaps these */
   --accent: #26ABE0;
   --accent-soft: #E8F6FC;
@@ -101,6 +110,10 @@ body {
 .btn-primary {
   background: var(--chrome);
   color: #FFFFFF;
+  transition: background-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+}
+.btn-primary:active:not(:disabled) {
+  transform: scale(0.98);
 }
 .btn-primary:hover {
   background: #18214A;
@@ -109,4 +122,69 @@ body {
 :focus-visible {
   outline: 2px solid var(--chrome);
   outline-offset: 2px;
+}
+
+/* Overlay entrances (components/ui/Modal.jsx). Each panel plays one on mount. */
+@keyframes os-fade-in {
+  from { opacity: 0; }
+}
+@keyframes os-dialog-in {
+  from { opacity: 0; transform: translateY(4px) scale(0.98); }
+}
+@keyframes os-sheet-up {
+  from { opacity: 0.6; transform: translateY(24px); }
+}
+@keyframes os-drawer-in {
+  from { transform: translateX(-100%); }
+}
+@keyframes os-toast-in {
+  from { opacity: 0; transform: translateY(8px); }
+}
+@keyframes os-shimmer {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+}
+.os-backdrop {
+  background: var(--backdrop);
+  animation: os-fade-in var(--dur-base) var(--ease-out);
+}
+.os-dialog-in {
+  animation: os-dialog-in var(--dur-base) var(--ease-out);
+}
+/* Bottom sheet on phones, centred dialog from 640px. */
+.os-sheet-in {
+  animation: os-sheet-up var(--dur-slow) var(--ease-out);
+}
+@media (min-width: 640px) {
+  .os-sheet-in {
+    animation-name: os-dialog-in;
+    animation-duration: var(--dur-base);
+  }
+}
+.os-drawer-in {
+  animation: os-drawer-in var(--dur-slow) var(--ease-out);
+}
+.os-toast-in {
+  animation: os-toast-in var(--dur-base) var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-fast: 0ms;
+    --dur-base: 0ms;
+    --dur-slow: 0ms;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+  /* A busy spinner still has to read as busy: keep it turning, slowly. */
+  .animate-spin {
+    animation-duration: 1.5s !important;
+    animation-iteration-count: infinite !important;
+  }
 }

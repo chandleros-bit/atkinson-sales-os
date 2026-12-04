@@ -121,7 +121,7 @@ describe('ScheduleButton', () => {
     await click(button(dialog, 'Schedule call'))
     await act(async () => {})
     expect(inserted).toHaveLength(1)
-    const toast = document.querySelector('[role="status"]')
+    const toast = document.querySelector('[data-toast="partial"], [data-toast="error"]')
     expect(toast.textContent).toContain('Scheduled — note not added in Zoho')
     expect(button(toast, 'Retry')).toBeTruthy()
   })

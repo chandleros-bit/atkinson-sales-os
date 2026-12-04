@@ -3,6 +3,7 @@ import { useReferenceLinks } from '../../lib/useReferenceLinks'
 import { groupLinks, lookupUrls, isHttpUrl, GROUP_ORDER } from '../../lib/referenceLinks'
 import { Sheet } from '../QuickActions'
 import Field, { copyText } from './Field'
+import { askConfirm } from '../ui/ConfirmDialog'
 
 // Reference > Links (spec section 7): an address lookup (HAR, Maps, Zillow in
 // the link; copy for sites that need a login or have no search link) and
@@ -123,7 +124,7 @@ export default function LinksTab({ initialAddress = '' }) {
                   <button type="button" aria-label={`Move ${l.title} down`} onClick={() => move(l, links, 1)} className="text-dim">
                     ↓
                   </button>
-                  <button type="button" aria-label={`Delete ${l.title}`} onClick={() => window.confirm(`Delete ${l.title}?`) && remove(l.id)} className="text-neg-ink">
+                  <button type="button" aria-label={`Delete ${l.title}`} onClick={async () => (await askConfirm(`Delete ${l.title}?`, { confirmLabel: 'Delete', danger: true })) && remove(l.id)} className="text-neg-ink">
                     ×
                   </button>
                 </span>

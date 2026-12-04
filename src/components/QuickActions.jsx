@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useWritebackFlags, invokeCrmAction } from '../lib/writeback'
 import { showToast } from './Toaster'
+import Modal from './ui/Modal'
 import { STAGE_TARGETS } from '../../supabase/functions/_shared/bay-stages.ts'
 import { MPG_STAGE_TARGETS } from '../../supabase/functions/_shared/mpg-stages.ts'
 import { dueLabel } from '../lib/tasks'
@@ -89,41 +90,25 @@ function IconButton({ name, label, onClick, disabled, title, t, small }) {
   )
 }
 
-// Desktop: a small centered panel. Under 640px: a bottom sheet.
+// Desktop: a small centered panel. Under 640px: a bottom sheet. Escape,
+// focus, scroll lock and motion come from Modal.
 export function Sheet({ title, subtitle, t, onClose, children }) {
-  useEffect(() => {
-    const onKey = (e) => e.key === 'Escape' && onClose()
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center sm:p-4"
-      onClick={onClose}
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-        className="max-h-[90vh] w-full overflow-y-auto rounded-t-2xl border border-line bg-panel p-5 sm:max-w-md sm:rounded-card"
-        style={{ borderTop: `3px solid ${t.accent}` }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Pinned: the title and close stay in view while a long form scrolls.
-            Sticky offsets count from inside the panel padding, so -top-5 cancels
-            the p-5; top-0 would push the header 20px down over the content. */}
-        <div className="sticky -top-5 z-10 -mx-5 -mt-5 mb-3 flex items-start justify-between gap-3 bg-panel px-5 pb-2 pt-5">
-          <div className="min-w-0">
-            <div className="text-ui font-bold">{title}</div>
-            {subtitle && <div className="truncate text-caption text-muted">{subtitle}</div>}
-          </div>
-          <button type="button" onClick={onClose} aria-label="Close" className="grid h-10 w-10 place-items-center rounded-lg text-muted hover:bg-hoverbg">
-            ✕
-          </button>
+    <Modal variant="sheet" label={title} onClose={onClose} style={{ borderTop: `3px solid ${t.accent}` }}>
+      {/* Pinned: the title and close stay in view while a long form scrolls.
+          Sticky offsets count from inside the panel padding, so -top-5 cancels
+          the p-5; top-0 would push the header 20px down over the content. */}
+      <div className="sticky -top-5 z-10 -mx-5 -mt-5 mb-3 flex items-start justify-between gap-3 bg-panel px-5 pb-2 pt-5">
+        <div className="min-w-0">
+          <div className="text-ui font-bold">{title}</div>
+          {subtitle && <div className="truncate text-caption text-muted">{subtitle}</div>}
         </div>
-        {children}
+        <button type="button" onClick={onClose} aria-label="Close" className="grid h-10 w-10 place-items-center rounded-lg text-muted transition-colors duration-fast hover:bg-hoverbg">
+          ✕
+        </button>
       </div>
-    </div>
+      {children}
+    </Modal>
   )
 }
 

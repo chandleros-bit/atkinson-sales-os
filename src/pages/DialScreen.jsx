@@ -14,6 +14,7 @@ import { targetsFor } from '../lib/reports'
 import { canDial } from '../lib/dialerCompliance'
 import { offersFollowUp, followUpLinks, followUpHint, callbackWorkItem } from '../lib/dialerFollowUp'
 import { useNow } from '../lib/useNow'
+import Modal from '../components/ui/Modal'
 
 const quiet = 'min-h-[48px] rounded-lg border border-line2 bg-panel px-4 text-body font-semibold text-ink2 disabled:opacity-40'
 
@@ -362,15 +363,13 @@ export default function DialScreen() {
       )}
 
       {scriptOpen && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/30 sm:items-center" onClick={(e) => { if (e.target === e.currentTarget) setScriptOpen(false) }}>
-          <div role="dialog" aria-modal="true" aria-label="Call script" className="max-h-[80vh] w-full max-w-[560px] overflow-y-auto rounded-t-card border border-line bg-panel p-4 pb-[calc(16px+env(safe-area-inset-bottom))] sm:rounded-card">
+        <Modal variant="sheet" label="Call script" onClose={() => setScriptOpen(false)} width="lg">
             <div className="mb-2 flex items-center justify-between">
               <span className="text-ui font-semibold">Call script</span>
               <button type="button" onClick={() => setScriptOpen(false)} className="min-h-[36px] px-2 text-body font-semibold text-muted">Close</button>
             </div>
             {script?.body ? <Script body={script.body} /> : <p className="text-body text-muted">No script yet. Scripts are edited in Power Dialer settings.</p>}
-          </div>
-        </div>
+        </Modal>
       )}
     </div>
   )
