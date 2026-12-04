@@ -96,12 +96,12 @@ export default function RateLeads() {
     <div>
       <PageHeader title="Rate leads" subtitle="One pass over leads you've called: H Hot, W Warm, C Cold, S skip, Enter for the suggestion." />
       {errors.map((m) => (
-        <div key={m} className="mt-4 text-sm text-neg-ink">{m}</div>
+        <div key={m} className="mt-4 text-ui text-neg-ink">{m}</div>
       ))}
-      {isDemoMode && <div className="mt-6 text-sm text-muted">Not available in demo mode.</div>}
-      {!isDemoMode && !failed && (loading || list === null) && <div className="mt-6 text-sm text-muted">Loading…</div>}
+      {isDemoMode && <div className="mt-6 text-ui text-muted">Not available in demo mode.</div>}
+      {!isDemoMode && !failed && (loading || list === null) && <div className="mt-6 text-ui text-muted">Loading…</div>}
       {!isDemoMode && !failed && list && !lead && (
-        <div className="mt-6 rounded-card border border-line bg-panel px-6 py-10 text-center text-sm text-muted">
+        <div className="mt-6 rounded-card border border-line bg-panel px-6 py-10 text-center text-ui text-muted">
           All rated. <Link to="/" className="font-semibold">Back to Overview</Link>
         </div>
       )}

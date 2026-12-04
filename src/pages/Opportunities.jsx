@@ -29,11 +29,11 @@ const money = (n) => (n == null ? null : `$${Math.round(Number(n) / 1000).toLoca
 const nameOf = (c) => c?.name || [c?.raw?.firstName, c?.raw?.lastName].filter(Boolean).join(' ') || 'Unknown'
 
 function Chips({ codes }) {
-  if (!codes?.length) return <span className="rounded-full border border-line2 px-2 py-0.5 text-xs text-muted">Check-in</span>
+  if (!codes?.length) return <span className="rounded-full border border-line2 px-2 py-0.5 text-caption text-muted">Check-in</span>
   return (
     <span className="flex flex-wrap gap-1">
       {codes.map((c) => (
-        <span key={c} className="rounded-full border border-line2 px-2 py-0.5 text-xs text-muted">{REASON_LABEL[c] || c}</span>
+        <span key={c} className="rounded-full border border-line2 px-2 py-0.5 text-caption text-muted">{REASON_LABEL[c] || c}</span>
       ))}
     </span>
   )
@@ -43,7 +43,7 @@ function List({ title, items }) {
   if (!items?.length) return null
   return (
     <div>
-      <div className="text-xs font-semibold uppercase tracking-wide text-dim">{title}</div>
+      <div className="text-caption font-semibold uppercase tracking-wide text-dim">{title}</div>
       <ul className="mt-1 list-disc pl-5 text-body">
         {items.map((x, i) => <li key={i}>{x}</li>)}
       </ul>
@@ -54,7 +54,7 @@ function List({ title, items }) {
 function Estimates({ info }) {
   const e = info?.estimate
   const p = info?.property
-  if (!e && !p) return <p className="text-xs text-muted">No property matched yet.</p>
+  if (!e && !p) return <p className="text-caption text-muted">No property matched yet.</p>
   const src = p?.source ? SOURCE_LABEL[p.source] || p.source : 'Arive'
   const asOf = e?.computed_at ? new Date(e.computed_at).toLocaleDateString() : null
   const rows = [
@@ -66,7 +66,7 @@ function Estimates({ info }) {
     e?.years_owned != null && ['Owned', `${Number(e.years_owned).toFixed(1)} years`],
   ].filter(Boolean)
   return (
-    <div className="rounded-lg bg-[color:var(--chrome-soft)] p-3 text-xs">
+    <div className="rounded-lg bg-[color:var(--chrome-soft)] p-3 text-caption">
       <div className="mb-1 font-semibold text-dim">Estimate · {src}{asOf ? ` · ${asOf}` : ''}</div>
       <dl className="grid grid-cols-2 gap-x-3 gap-y-0.5">
         {rows.map(([k, v]) => (
@@ -103,7 +103,7 @@ function PickCard({ pick, info, onLogged }) {
     <article className="rounded-card border border-line bg-panel p-4" data-pick={pick.id}>
       <header className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <div className="text-xs text-dim">#{pick.rank} · {pick.kind === 'check_in' ? 'Relationship check-in' : 'Mortgage review'}{n.fallback ? ' · template note' : ''}</div>
+          <div className="text-caption text-dim">#{pick.rank} · {pick.kind === 'check_in' ? 'Relationship check-in' : 'Mortgage review'}{n.fallback ? ' · template note' : ''}</div>
           <h3 className="text-ui font-semibold">
             <PersonLink id={pick.contact_id}>{nameOf(pick.contacts)}</PersonLink>
           </h3>
@@ -118,11 +118,11 @@ function PickCard({ pick, info, onLogged }) {
           <List title="Find out" items={n.unknown} />
           {n.opener && (
             <div>
-              <div className="text-xs font-semibold uppercase tracking-wide text-dim">Opener</div>
+              <div className="text-caption font-semibold uppercase tracking-wide text-dim">Opener</div>
               <p className="text-body italic">{n.opener}</p>
             </div>
           )}
-          {n.channel && <p className="text-xs text-muted">Channel: {n.channel}</p>}
+          {n.channel && <p className="text-caption text-muted">Channel: {n.channel}</p>}
           <List title="Don't say" items={n.do_not_say} />
         </div>
         <Estimates info={info} />
@@ -163,7 +163,7 @@ function HistoryTab({ picks }) {
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-body">
-        <thead><tr className="text-left text-xs text-dim"><th className="py-1 pr-3">Date</th><th className="pr-3">Name</th><th className="pr-3">Why</th><th className="pr-3">Outcome</th><th>Note</th></tr></thead>
+        <thead><tr className="text-left text-caption text-dim"><th className="py-1 pr-3">Date</th><th className="pr-3">Name</th><th className="pr-3">Why</th><th className="pr-3">Outcome</th><th>Note</th></tr></thead>
         <tbody>
           {picks.map((p) => (
             <tr key={p.id} className="border-t border-line align-top">
@@ -209,7 +209,7 @@ function ImportBox({ onDone }) {
         <input type="file" accept=".csv,text/csv" className="hidden" disabled={busy}
           onChange={(e) => { run(e.target.files?.[0]); e.target.value = '' }} />
       </label>
-      <span className="text-xs text-muted">Sure matches are saved; possible ones show up below.</span>
+      <span className="text-caption text-muted">Sure matches are saved; possible ones show up below.</span>
     </div>
   )
 }
@@ -240,7 +240,7 @@ function ReviewTab() {
   return (
     <div className="flex flex-col gap-2">
       <ImportBox onDone={load} />
-      <p className="text-xs text-muted">{rows.length} possible matches. Accept saves the property; reject drops it.</p>
+      <p className="text-caption text-muted">{rows.length} possible matches. Accept saves the property; reject drops it.</p>
       {rows.map((r) => {
         const c = r.candidate || {}
         return (
@@ -248,7 +248,7 @@ function ReviewTab() {
             <div className="text-body">
               <PersonLink id={r.contact_id}>{nameOf(r.contacts)}</PersonLink>
               <div className="text-muted">{[c.address, c.city, c.zip].filter(Boolean).join(', ')}{c.recording_date ? ` · bought ${c.recording_date}` : ''}{c.market_value ? ` · ${money(c.market_value)}` : ''}</div>
-              {c.note && <div className="text-xs text-dim">{c.note}</div>}
+              {c.note && <div className="text-caption text-dim">{c.note}</div>}
             </div>
             <div className="flex gap-2">
               <button type="button" disabled={busy === r.id} onClick={() => decide(r, 'accept')} className="min-h-[36px] rounded-lg border border-line2 px-3 font-medium hover:bg-hoverbg disabled:opacity-50">Accept</button>

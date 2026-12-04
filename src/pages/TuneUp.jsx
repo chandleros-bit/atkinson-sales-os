@@ -31,7 +31,7 @@ function Proposal({ c, onDone }) {
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-semibold">{botLabel(c.bot)}</span>
         <span className="text-muted">· {c.kind === 'lesson' ? 'New lesson' : 'Instruction edit'} · {c.file_path}</span>
-        {c.status === 'failed' && <span className="rounded-full border border-neg-line px-2 text-xs text-neg-ink">Failed: {c.error}</span>}
+        {c.status === 'failed' && <span className="rounded-full border border-neg-line px-2 text-caption text-neg-ink">Failed: {c.error}</span>}
       </div>
       <div className="font-medium">{c.summary}</div>
       {c.kind === 'lesson' ? (
@@ -95,7 +95,7 @@ export default function TuneUp() {
             <div className="overflow-x-auto">
               <table className="w-full text-body">
                 <thead>
-                  <tr className="text-left text-xs text-dim">
+                  <tr className="text-left text-caption text-dim">
                     <th className="py-1 pr-3">Bot</th>
                     {rates.weeks.map((w) => <th key={w} className="pr-3 text-right">{w.slice(5)}</th>)}
                   </tr>
@@ -103,8 +103,8 @@ export default function TuneUp() {
                 <tbody>
                   {rates.bots.map((b) => (
                     <tr key={b.bot} data-rate-bot={b.bot} className="border-t border-line">
-                      <td className="py-1.5 pr-3">{botLabel(b.bot)}{b.dropped && <span data-dropped className="ml-2 text-xs text-warn-ink">dropped</span>}</td>
-                      {b.cells.map((c, i) => <td key={i} className="num pr-3 text-right">{c ? (c.rate == null ? '' : `${c.rate}%`) : ''}{c && <div className="text-xs text-dim">{c.decided} drafts</div>}</td>)}
+                      <td className="py-1.5 pr-3">{botLabel(b.bot)}{b.dropped && <span data-dropped className="ml-2 text-caption text-warn-ink">dropped</span>}</td>
+                      {b.cells.map((c, i) => <td key={i} className="num pr-3 text-right">{c ? (c.rate == null ? '' : `${c.rate}%`) : ''}{c && <div className="text-caption text-dim">{c.decided} drafts</div>}</td>)}
                     </tr>
                   ))}
                 </tbody>

@@ -92,12 +92,12 @@ function Row({ p, rank, onSaved }) {
     <tr data-partner={p.id} className="border-t border-line align-top">
       <td className="py-1.5 pr-3">
         <PersonLink id={p.contact_id} url={fubUrl(p.fub_id)}>{p.name}</PersonLink>
-        <div className="text-xs text-dim">{SOURCE_LABEL[p.source] || p.source}</div>
+        <div className="text-caption text-dim">{SOURCE_LABEL[p.source] || p.source}</div>
       </td>
       <td className="pr-3 text-muted">{p.brokerage || ''}</td>
       <td data-score className="num pr-3 text-right">
         {p.score != null ? Number(p.score).toFixed(1) : ''}
-        {tierFor(rank) && <div className="text-xs text-dim">{tierFor(rank)} #{rank}</div>}
+        {tierFor(rank) && <div className="text-caption text-dim">{tierFor(rank)} #{rank}</div>}
       </td>
       <td className="num pr-3 text-right">{p.closings_12mo ?? ''}</td>
       <td className="pr-3">
@@ -196,7 +196,7 @@ export default function Partners() {
             <div className="overflow-x-auto">
               <table className="w-full text-body">
                 <thead>
-                  <tr className="text-left text-xs text-dim">
+                  <tr className="text-left text-caption text-dim">
                     <th className="py-1 pr-3">Name</th><th className="pr-3">Brokerage</th><th className="pr-3 text-right">Score</th><th className="pr-3 text-right">12-mo closings</th><th className="pr-3">Type</th>
                     <th className="pr-3">Stage</th><th className="pr-3">Last touch</th><th className="pr-3">Next touch</th>
                     <th className="text-right">Loans</th>
@@ -210,7 +210,7 @@ export default function Partners() {
             <HarImport partners={rows} onClose={() => setImporting(false)}
               onImported={(c) => { setImporting(false); setSortBy('score'); showToast({ tone: 'ok', text: `${c.new} added, ${c.updated} updated from HAR` }); reload() }} />
           )}
-          <p className="text-xs text-dim">{shown.length} of {rows.length} shown. {STAGE_LABEL.dream_20} and {STAGE_LABEL.top_partner} start from your FUB tags.</p>
+          <p className="text-caption text-dim">{shown.length} of {rows.length} shown. {STAGE_LABEL.dream_20} and {STAGE_LABEL.top_partner} start from your FUB tags.</p>
         </>
       )}
     </div>

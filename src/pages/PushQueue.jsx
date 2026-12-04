@@ -183,7 +183,7 @@ export default function PushQueue() {
       )}
 
       {rows && !shown.length && (
-        <div className="rounded-card border border-line bg-panel px-6 py-10 text-center text-sm text-muted">Nothing waiting. Confirmed leads from the dialer show up here.</div>
+        <div className="rounded-card border border-line bg-panel px-6 py-10 text-center text-ui text-muted">Nothing waiting. Confirmed leads from the dialer show up here.</div>
       )}
 
       {shown.length > 0 && (

@@ -88,7 +88,7 @@ export default function DailyTracker({ initialDay }) {
         Day
         <input type="date" value={day} onChange={(e) => e.target.value && setDay(e.target.value)} className="rounded-lg border border-line2 bg-panel px-3 py-1.5 text-body" />
       </label>
-      {error && <div className="mb-3 rounded-lg border border-neg-line bg-neg-bg px-3 py-2 text-xs text-neg-ink">{error}</div>}
+      {error && <div className="mb-3 rounded-lg border border-neg-line bg-neg-bg px-3 py-2 text-caption text-neg-ink">{error}</div>}
 
       <div className="rounded-card border border-line bg-panel p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">

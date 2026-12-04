@@ -101,13 +101,13 @@ export default function TodayAgenda({ className = '', bare = false }) {
       )}
 
       {error && (
-        <div className="m-4 rounded-lg border border-neg-line bg-neg-bg px-3 py-2 text-xs text-neg-ink">
+        <div className="m-4 rounded-lg border border-neg-line bg-neg-bg px-3 py-2 text-caption text-neg-ink">
           {error}
         </div>
       )}
-      {loading && <div className={bare ? 'py-3 text-sm text-muted' : 'px-5 py-8 text-center text-sm text-muted'}>Loading agenda…</div>}
+      {loading && <div className={bare ? 'py-3 text-ui text-muted' : 'px-5 py-8 text-center text-ui text-muted'}>Loading agenda…</div>}
       {!loading && !error && agenda.length === 0 && (
-        <div className={bare ? 'py-3 text-sm text-muted' : 'px-5 py-8 text-center text-sm text-muted'}>Nothing on the calendar today.</div>
+        <div className={bare ? 'py-3 text-ui text-muted' : 'px-5 py-8 text-center text-ui text-muted'}>Nothing on the calendar today.</div>
       )}
 
       {!loading && !error && agenda.length > 0 && (

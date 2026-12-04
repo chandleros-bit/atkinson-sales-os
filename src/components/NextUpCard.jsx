@@ -41,7 +41,7 @@ export default function NextUpCard({ pick, model, value, logging, onDone, onLogg
   if (!pick || !model) {
     // All clear is good news, not an alert: a calm green row, not the dark card.
     return (
-      <section aria-label="Next up" data-next-up-empty className="flex items-center gap-3 rounded-2xl border border-pos-line bg-pos-bg px-5 py-4">
+      <section aria-label="Next up" data-next-up-empty className="flex items-center gap-3 rounded-card border border-pos-line bg-pos-bg px-5 py-4">
         <span aria-hidden="true" className="grid h-8 w-8 flex-none place-items-center rounded-full bg-pos-ink">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" className="text-white" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
             <path d="M6 12.5l4 4 8-9" />
@@ -58,7 +58,7 @@ export default function NextUpCard({ pick, model, value, logging, onDone, onLogg
   const tel = telHref(model.phone)
   const agentTel = telHref(model.agent?.phone)
   return (
-    <section aria-label="Next up" data-next-up={model.key} className="flex flex-col gap-3.5 rounded-2xl bg-night px-6 py-5 text-white">
+    <section aria-label="Next up" data-next-up={model.key} className="flex flex-col gap-3.5 rounded-card bg-night px-6 py-5 text-white">
       <div className="flex flex-wrap items-center gap-2.5 text-body text-night-soft">
         <span className="rounded-md bg-night-raised px-2.5 py-1 font-semibold text-white">Next up · {pick.label}</span>
         <span>
@@ -68,13 +68,13 @@ export default function NextUpCard({ pick, model, value, logging, onDone, onLogg
         {value && (
           <span className="ml-auto flex items-baseline gap-2">
             <span>{value.exact ? 'Commission in Arive' : 'Est. value'}</span>
-            <span className="num text-[20px] font-bold text-white">{value.text}</span>
+            <span className="num text-lead font-bold text-white">{value.text}</span>
           </span>
         )}
       </div>
 
       <div>
-        <h2 className="text-[26px] font-bold tracking-[-0.4px]">{model.name}</h2>
+        <h2 className="text-title font-bold tracking-[-0.4px]">{model.name}</h2>
         {model.why && <p className="mt-1 text-ui text-night-text">{model.why}</p>}
       </div>
 

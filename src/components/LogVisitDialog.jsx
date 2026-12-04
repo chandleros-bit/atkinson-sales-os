@@ -251,7 +251,7 @@ export default function LogVisitDialog({ onClose, preset = null, touch = null })
           </div>
         )}
 
-        {problem && <div role="alert" className="mt-3 rounded-lg border border-neg-line bg-neg-bg px-3 py-2 text-xs text-neg-ink">{problem}</div>}
+        {problem && <div role="alert" className="mt-3 rounded-lg border border-neg-line bg-neg-bg px-3 py-2 text-caption text-neg-ink">{problem}</div>}
 
         {/* Pinned: Save is always reachable without scrolling the whole form. */}
         <div className="sticky -bottom-5 -mx-5 -mb-5 mt-4 flex gap-2 border-t border-line bg-panel px-5 pb-5 pt-3">

@@ -186,7 +186,7 @@ export function ScheduleEventForm({ businessId, contactId, contactName, t, onSav
 // Marks a call or meeting scheduled in the app (contact_events), not Outlook.
 export function OsTag({ done }) {
   return (
-    <span className="ml-1.5 rounded border border-line2 px-1 py-px align-middle text-micro font-bold uppercase tracking-wide text-dim">
+    <span className="ml-1.5 rounded-md border border-line2 px-1 py-px align-middle text-micro font-bold uppercase tracking-wide text-dim">
       {done ? 'Done' : 'OS'}
     </span>
   )

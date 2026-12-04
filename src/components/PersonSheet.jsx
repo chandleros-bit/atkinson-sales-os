@@ -137,7 +137,7 @@ function ActivityTab({ rows, loading }) {
               const m = TYPE_META[r.type] || { label: r.type, color: 'var(--muted)', border: 'var(--line)' }
               return (
                 <li key={r.id} data-card-activity={r.type} className="flex gap-2.5 rounded-lg border border-line px-3 py-2">
-                  <span className="h-fit flex-none rounded px-1.5 py-0.5 text-micro font-semibold uppercase" style={{ color: m.color, border: `1px solid ${m.border}` }}>
+                  <span className="h-fit flex-none rounded-md px-1.5 py-0.5 text-micro font-semibold uppercase" style={{ color: m.color, border: `1px solid ${m.border}` }}>
                     {m.label}
                   </span>
                   <div className="min-w-0 flex-1">

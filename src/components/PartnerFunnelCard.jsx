@@ -44,9 +44,9 @@ export default function PartnerFunnelCard() {
         <ol className="grid grid-cols-2 gap-3 px-5 py-4 sm:grid-cols-5">
           {steps.map((s) => (
             <li key={s.key} data-funnel={s.key} className="flex flex-col">
-              <span className="num text-[22px] font-semibold">{s.n}</span>
+              <span className="num text-lead font-semibold">{s.n}</span>
               <span className="text-body">{s.label}</span>
-              {s.pct != null && <span className="text-xs text-dim">{s.pct}% of previous</span>}
+              {s.pct != null && <span className="text-caption text-dim">{s.pct}% of previous</span>}
             </li>
           ))}
         </ol>

@@ -2,6 +2,31 @@
 export default {
   content: ['./index.html', './src/**/*.{js,jsx}'],
   theme: {
+    // Locked (not under extend), so Tailwind's stock sizes and radii don't
+    // exist: text-sm, rounded-xl and friends no longer compile.
+    // src/designSystem.test.js fails if one is written anyway.
+    //
+    // The type scale: seven steps, nothing under 11px. Not text-[Npx].
+    fontSize: {
+      micro: '11px', // uppercase badges and tags only
+      caption: '12px', // timestamps, footnotes, axis labels
+      body: '13px', // lists, tables, card body
+      ui: '14px', // controls, emphasized body, subtitles
+      lead: '17px', // card stat values, section heads
+      title: '24px', // page titles (phone), big stats
+      display: '32px', // page titles (desktop)
+    },
+    // Three radii: md for chips and tags, lg for controls, card for cards.
+    // mark is for data marks only (chart bars, legend swatches), full for
+    // pills, dots and avatars.
+    borderRadius: {
+      none: '0',
+      mark: '2px',
+      md: '6px',
+      lg: '10px',
+      card: '16px',
+      full: '9999px',
+    },
     extend: {
       // Keep in step with the :root tokens in src/index.css.
       colors: {
@@ -25,22 +50,6 @@ export default {
       },
       fontFamily: {
         sans: ['Inter', 'system-ui', 'sans-serif'],
-      },
-      // The type scale. Use these, not text-[Npx]: seven steps, nothing under 11px.
-      fontSize: {
-        micro: '11px', // uppercase badges and tags only
-        caption: '12px', // timestamps, footnotes, axis labels
-        body: '13px', // lists, tables, card body
-        ui: '14px', // controls, emphasized body, subtitles
-        lead: '17px', // card stat values, section heads
-        title: '24px', // page titles (phone), big stats
-        display: '32px', // page titles (desktop)
-      },
-      // Three radii: md for chips and tags, lg for controls, card for cards.
-      borderRadius: {
-        md: '6px',
-        lg: '10px',
-        card: '16px',
       },
       // Layers, bottom to top. Overlays come from components/ui/Modal.jsx.
       zIndex: {

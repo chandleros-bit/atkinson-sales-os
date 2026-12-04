@@ -87,7 +87,7 @@ function NewLeadBanner({ lead, now, onCall }) {
     <section
       aria-label="New lead"
       data-new-lead={lead.id}
-      className="flex flex-wrap items-center gap-3 rounded-xl border px-4 py-3"
+      className="flex flex-wrap items-center gap-3 rounded-lg border px-4 py-3"
       style={{ borderColor: 'var(--warn-line)', background: 'var(--warn-bg)' }}
     >
       <span className="rounded-md px-2 py-1 text-caption font-bold text-white" style={{ background: 'var(--warn-ink)' }}>
@@ -232,7 +232,7 @@ function NewSinceStrip({ items, setAt, onPullIn }) {
   if (!items.length) return null
   const names = items.slice(0, 4).map((n) => itemName(n.item))
   return (
-    <section aria-label="New since" data-new-since className="flex flex-wrap items-center gap-3 rounded-xl border border-dashed border-line2 bg-panel px-4 py-3">
+    <section aria-label="New since" data-new-since className="flex flex-wrap items-center gap-3 rounded-lg border border-dashed border-line2 bg-panel px-4 py-3">
       <span className="text-ui font-semibold">
         New since {clock(setAt)} · {items.length}
       </span>
@@ -256,7 +256,7 @@ function ParkedStrip({ waiting, cold }) {
   if (!total) return null
   const parts = [...[...by].map(([who, n]) => `waiting on ${who.toLowerCase()} ${n}`), cold && `cold leads ${cold}`].filter(Boolean)
   return (
-    <section aria-label="Parked" data-parked className="flex flex-wrap items-center gap-2.5 rounded-xl bg-panel2 px-4 py-3">
+    <section aria-label="Parked" data-parked className="flex flex-wrap items-center gap-2.5 rounded-lg bg-panel2 px-4 py-3">
       <span className="text-ui font-semibold">Parked · {total}</span>
       <span className="text-body text-muted">{parts.join(' · ')} · each returns on its check-back day</span>
     </section>
@@ -637,7 +637,7 @@ export default function Workbench() {
                   refFn={(el) => (cards.current.calls = el)}
                   action={callsDialable.length > 0 && <StartButton onClick={() => startList('calls', { items: callsDialable, start: 0 })}>Start dialer</StartButton>}
                 >
-                  {dial.error && <div className="m-3 rounded-lg border border-neg-line bg-neg-bg px-3 py-2 text-xs text-neg-ink">{dial.error}</div>}
+                  {dial.error && <div className="m-3 rounded-lg border border-neg-line bg-neg-bg px-3 py-2 text-caption text-neg-ink">{dial.error}</div>}
                   <div className="flex flex-col gap-3 p-3">
                     <CallBox>
                       <Priority embedded section hideIds={hideInCalls} buckets={['reached_out']} />
@@ -658,7 +658,7 @@ export default function Workbench() {
                 refFn={(el) => (cards.current.files = el)}
                 action={files.count > 0 && <StartButton onClick={() => { startList('files'); setOpenFile(files.items[0].key) }}>Start first file</StartButton>}
               >
-                {work.error && <div className="m-3 rounded-lg border border-neg-line bg-neg-bg px-3 py-2 text-xs text-neg-ink">{work.error}</div>}
+                {work.error && <div className="m-3 rounded-lg border border-neg-line bg-neg-bg px-3 py-2 text-caption text-neg-ink">{work.error}</div>}
                 <WorkLane groups={assistant ? assistantGroups : groupsShown} onChanged={work.reload} info={fileInfo} openKey={openFile} onOpenKey={setOpenFile} order={assistant ? assistantGroups[0].items : files.items} />
               </ListCard>
 

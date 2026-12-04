@@ -57,7 +57,7 @@ function DraftCard({ d, onDone }) {
             {d.contact_id ? <PersonLink id={d.contact_id}>{d.to_name || d.to_email}</PersonLink> : d.to_name || d.to_email}
           </span>
         )}
-        {edited && <span data-edited className="rounded-full border border-line2 px-2 text-xs text-muted">Edited</span>}
+        {edited && <span data-edited className="rounded-full border border-line2 px-2 text-caption text-muted">Edited</span>}
       </div>
       {d.draft_type !== 'gbp_post' && (
         <input aria-label="Subject" value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Subject" className={FIELD} />
@@ -155,7 +155,7 @@ export default function Drafts() {
         rows.length ? (
           <div className="overflow-x-auto">
             <table className="w-full text-body">
-              <thead><tr className="text-left text-xs text-dim"><th className="py-1 pr-3">Bot</th><th className="pr-3">To</th><th className="pr-3">Subject</th><th className="pr-3">Decision</th><th>Outcome</th></tr></thead>
+              <thead><tr className="text-left text-caption text-dim"><th className="py-1 pr-3">Bot</th><th className="pr-3">To</th><th className="pr-3">Subject</th><th className="pr-3">Decision</th><th>Outcome</th></tr></thead>
               <tbody>{rows.map((d) => <DecidedRow key={d.id} d={d} onSaved={patched} />)}</tbody>
             </table>
           </div>

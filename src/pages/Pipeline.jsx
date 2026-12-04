@@ -467,7 +467,7 @@ function Card({ r, lost, biz, onDone, onPrompt, drag, health }) {
       data-card-id={r.id}
     >
       <span
-        className="absolute bottom-2 left-0 top-2 w-[3px] rounded-sm"
+        className="absolute bottom-2 left-0 top-2 w-[3px] rounded-mark"
         style={{ background: lost ? 'var(--dim)' : health?.stuck ? 'var(--neg-ink)' : accent }}
       />
       {r.moving && (
@@ -928,7 +928,7 @@ export default function Pipeline({ biz }) {
       />
 
       {error && (
-        <div className="mt-4 rounded-lg border border-neg-line bg-neg-bg px-3 py-2 text-xs text-neg-ink">
+        <div className="mt-4 rounded-lg border border-neg-line bg-neg-bg px-3 py-2 text-caption text-neg-ink">
           {error}
         </div>
       )}
@@ -943,7 +943,7 @@ export default function Pipeline({ biz }) {
       )}
 
       {!loading && !error && rows.length === 0 && (
-        <div className="mt-6 rounded-card border border-line bg-panel px-6 py-10 text-center text-sm text-muted">
+        <div className="mt-6 rounded-card border border-line bg-panel px-6 py-10 text-center text-ui text-muted">
           {cfg.empty}
         </div>
       )}
@@ -953,7 +953,7 @@ export default function Pipeline({ biz }) {
           <KpiCards kpis={kpis} biz={biz} />
           <Toolbar view={view} onView={pickView} sort={sort} onSort={setSort} temp={temp} onTemp={setTemp} query={query} onQuery={setQuery} />
           {shown.length === 0 ? (
-            <div className="mt-5 rounded-card border border-line bg-panel px-6 py-10 text-center text-sm text-muted">
+            <div className="mt-5 rounded-card border border-line bg-panel px-6 py-10 text-center text-ui text-muted">
               {query.trim() ? `No leads match “${query.trim()}”.` : 'No leads with that temperature.'}
             </div>
           ) : view === 'list' ? (

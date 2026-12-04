@@ -18,7 +18,7 @@ function Shell({ subtitle, children }) {
           <LogoMark size={40} />
           <div>
             <div className="text-ui font-semibold">Atkinson Sales OS</div>
-            <div className="text-xs text-muted">{subtitle}</div>
+            <div className="text-caption text-muted">{subtitle}</div>
           </div>
         </div>
         {children}
@@ -28,10 +28,10 @@ function Shell({ subtitle, children }) {
 }
 
 function Problem({ children }) {
-  return <div className="mb-4 rounded-lg border border-neg-line bg-neg-bg px-3 py-2 text-xs text-neg-ink">{children}</div>
+  return <div className="mb-4 rounded-lg border border-neg-line bg-neg-bg px-3 py-2 text-caption text-neg-ink">{children}</div>
 }
 
-const INPUT = 'mb-4 w-full rounded-lg border border-line2 bg-panel2 px-3 py-2.5 text-sm outline-none'
+const INPUT = 'mb-4 w-full rounded-lg border border-line2 bg-panel2 px-3 py-2.5 text-ui outline-none'
 
 export default function AcceptInvite() {
   const { session, loading } = useAuth()
@@ -76,7 +76,7 @@ export default function AcceptInvite() {
   if (verified || (session && !link.tokenHash)) {
     return (
       <Shell subtitle={isReset ? 'Choose a new password' : 'Welcome. Choose your password'}>
-        <label className="mb-1 block text-xs font-medium text-muted" htmlFor="new-password">
+        <label className="mb-1 block text-caption font-medium text-muted" htmlFor="new-password">
           New password
         </label>
         <input
@@ -87,7 +87,7 @@ export default function AcceptInvite() {
           className={INPUT}
           autoComplete="new-password"
         />
-        <label className="mb-1 block text-xs font-medium text-muted" htmlFor="confirm-password">
+        <label className="mb-1 block text-caption font-medium text-muted" htmlFor="confirm-password">
           Type it again
         </label>
         <input
@@ -100,7 +100,7 @@ export default function AcceptInvite() {
           autoComplete="new-password"
         />
         {error && <Problem>{error}</Problem>}
-        <button onClick={save} disabled={busy} className="btn-primary w-full rounded-lg py-3 text-sm font-semibold disabled:opacity-50">
+        <button onClick={save} disabled={busy} className="btn-primary w-full rounded-lg py-3 text-ui font-semibold disabled:opacity-50">
           {busy ? 'Saving…' : 'Save password'}
         </button>
       </Shell>
@@ -111,10 +111,10 @@ export default function AcceptInvite() {
   if (link.tokenHash && !error) {
     return (
       <Shell subtitle={isReset ? 'Reset your password' : 'You have been invited'}>
-        <p className="mb-5 text-sm text-muted">
+        <p className="mb-5 text-ui text-muted">
           {isReset ? 'Press the button to choose a new password.' : 'Press the button to accept and choose your password.'}
         </p>
-        <button onClick={accept} disabled={busy} className="btn-primary w-full rounded-lg py-3 text-sm font-semibold disabled:opacity-50">
+        <button onClick={accept} disabled={busy} className="btn-primary w-full rounded-lg py-3 text-ui font-semibold disabled:opacity-50">
           {busy ? 'Checking…' : isReset ? 'Continue to reset password' : 'Accept invite'}
         </button>
       </Shell>
@@ -125,12 +125,12 @@ export default function AcceptInvite() {
   return (
     <Shell subtitle={isReset ? 'Reset your password' : 'Invite'}>
       <Problem>{error || USED_UP}</Problem>
-      <p className="mb-5 text-sm text-muted">
+      <p className="mb-5 text-ui text-muted">
         {isReset
           ? 'Request a new reset link from the sign-in page.'
           : 'Ask whoever invited you to send a new invite, or use Forgot password on the sign-in page if you already accepted one.'}
       </p>
-      <Link to="/login" className="btn-primary block w-full rounded-lg py-3 text-center text-sm font-semibold">
+      <Link to="/login" className="btn-primary block w-full rounded-lg py-3 text-center text-ui font-semibold">
         Go to sign in
       </Link>
     </Shell>

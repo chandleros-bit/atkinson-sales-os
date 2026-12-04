@@ -117,7 +117,7 @@ function PipelineStatus({ loans, hasDates }) {
               <span className="whitespace-normal leading-tight text-muted">{r.stage}</span>
               <span className="num text-right">{r.count}</span>
               <span className="num text-right text-muted">{fmtMoney(r.amount)}</span>
-              <span className="h-2 rounded-sm" style={{ width: `${(r.count / max) * 100}%`, background: r.count ? 'var(--bay)' : 'transparent' }} />
+              <span className="h-2 rounded-mark" style={{ width: `${(r.count / max) * 100}%`, background: r.count ? 'var(--bay)' : 'transparent' }} />
             </div>
           ))}
         </div>
@@ -174,7 +174,7 @@ function LenderSpread({ loans }) {
             {s.rows.map((r, i) => (
               <div key={r.lender} className="min-w-0">
                 <div className="flex items-center gap-1.5 text-caption uppercase tracking-wide text-muted">
-                  <span aria-hidden="true" className="inline-block h-2 w-2 shrink-0 rounded-sm" style={{ background: RING_COLORS[i % RING_COLORS.length] }} />
+                  <span aria-hidden="true" className="inline-block h-2 w-2 shrink-0 rounded-mark" style={{ background: RING_COLORS[i % RING_COLORS.length] }} />
                   <span className="truncate">{r.lender}</span>
                 </div>
                 <div className="num text-title font-light">{r.count}</div>
@@ -207,7 +207,7 @@ function LoansFunded({ loans }) {
       <div className="mt-4 flex h-[110px] items-end gap-1">
         {f.months.map((m) => (
           <div key={m.month} className="flex flex-1 flex-col items-center gap-1" title={`${MONTHS[m.month]}: ${m.count} · ${money(m.volume)}`}>
-            <div className="w-full rounded-t-sm" style={{ height: `${(m.volume / max) * 90}px`, background: m.volume ? 'var(--bay)' : 'transparent' }} />
+            <div className="w-full rounded-t-mark" style={{ height: `${(m.volume / max) * 90}px`, background: m.volume ? 'var(--bay)' : 'transparent' }} />
             <span className="text-micro text-muted">{MONTHS[m.month]}</span>
           </div>
         ))}
@@ -246,7 +246,7 @@ function CompCell({ loan, rates, onSave }) {
     <input
       autoFocus
       aria-label={`Commission for ${loan.borrower_name}`}
-      className="num w-[90px] rounded border border-line2 px-1 text-right"
+      className="num w-[90px] rounded-md border border-line2 px-1 text-right"
       value={draft}
       placeholder="auto"
       onChange={(e) => setDraft(e.target.value)}
@@ -291,7 +291,7 @@ function CloseDateCell({ loan, onSave }) {
         type="date"
         autoFocus
         aria-label={`Closing date for ${loan.borrower_name}`}
-        className="num rounded border border-line2 px-1"
+        className="num rounded-md border border-line2 px-1"
         defaultValue={loan.firm_closing_on ? String(loan.firm_closing_on).slice(0, 10) : ''}
         onBlur={(e) => save(e.target.value)}
         onKeyDown={(e) => { if (e.key === 'Enter') save(e.currentTarget.value); if (e.key === 'Escape') close() }}
@@ -331,7 +331,7 @@ function RatesEditor({ rates, onSave, onClose }) {
   const field = (k, label, autoFocus) => (
     <label className="block text-caption text-muted">
       {label}
-      <input autoFocus={autoFocus} disabled={busy} className="mt-1 block w-full rounded border border-line2 px-2 py-1 text-body text-[color:var(--text)]" value={d[k]} onChange={(e) => setD({ ...d, [k]: e.target.value })} />
+      <input autoFocus={autoFocus} disabled={busy} className="mt-1 block w-full rounded-md border border-line2 px-2 py-1 text-body text-[color:var(--text)]" value={d[k]} onChange={(e) => setD({ ...d, [k]: e.target.value })} />
     </label>
   )
   return (
@@ -340,7 +340,7 @@ function RatesEditor({ rates, onSave, onClose }) {
         {field('lo_name', 'Your name as loan officer in Arive', true)}
         {field('primary_pct', 'Your loans: % of loan amount')}
         {field('assisted_pct', 'Assisted loans: % of loan amount')}
-        {error && <div role="alert" className="rounded-lg border border-neg-line bg-neg-bg px-3 py-2 text-xs text-neg-ink">{error}</div>}
+        {error && <div role="alert" className="rounded-lg border border-neg-line bg-neg-bg px-3 py-2 text-caption text-neg-ink">{error}</div>}
         <div className="flex justify-end gap-2">
           <Button variant="secondary" size="sm" onClick={onClose} disabled={busy}>Cancel</Button>
           <Button size="sm" onClick={save} disabled={busy}>{busy ? 'Saving…' : 'Save'}</Button>
@@ -431,7 +431,7 @@ export default function Loans() {
         }
       />
 
-      {error && <div className="mt-4 rounded-lg border border-neg-line bg-neg-bg px-3 py-2 text-xs text-neg-ink">{error}</div>}
+      {error && <div className="mt-4 rounded-lg border border-neg-line bg-neg-bg px-3 py-2 text-caption text-neg-ink">{error}</div>}
       {!bundle && !error && (
         <Loading label="Loading loans" className="mt-4">
           <Bone className="h-8 w-64 rounded-lg" />
@@ -464,7 +464,7 @@ export default function Loans() {
                   <tr key={l.id} data-loan={l.arive_loan_id} className="border-t border-line">
                     <td className="px-3 py-2">
                       {l.contact_id ? <PersonLink id={l.contact_id}>{l.borrower_name}</PersonLink> : l.borrower_name}
-                      {notInLatest(l, lastImportAt) && <span className="ml-2 whitespace-nowrap rounded px-1 text-micro font-semibold text-dim" style={{ background: 'var(--hover)' }}>NOT IN LATEST EXPORT</span>}
+                      {notInLatest(l, lastImportAt) && <span className="ml-2 whitespace-nowrap rounded-md px-1 text-micro font-semibold text-dim" style={{ background: 'var(--hover)' }}>NOT IN LATEST EXPORT</span>}
                     </td>
                     <td className="px-3 py-2">{l.stage}</td>
                     <td className="num px-3 py-2">{money(l.amount)}</td>
