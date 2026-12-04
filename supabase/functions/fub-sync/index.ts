@@ -21,8 +21,9 @@ import {
   mapDeal,
   shouldFullPeopleRefresh,
 } from '../_shared/fub.ts'
+import { serveMonitored } from '../_shared/monitor.ts'
 
-Deno.serve(withCors(async (req) => {
+serveMonitored('fub-sync', withCors(async (req) => {
   const db = serviceClient()
   // pg_cron (x-cron-secret) or Chandler's "Run sync now" button.
   const denied = await denyUnlessCron(req, { db, allowOwner: true })

@@ -12,6 +12,7 @@
 import { serviceClient } from '../_shared/db.ts'
 import { run } from './run.ts'
 import { fubAdapter, zohoAdapter } from './crm.ts'
+import { serveMonitored } from '../_shared/monitor.ts'
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -22,7 +23,7 @@ const CORS = {
 const json = (status, body) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } })
 
-Deno.serve(async (req) => {
+serveMonitored('crm-action', async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
   if (req.method !== 'POST') return json(405, { error: 'POST only' })
 

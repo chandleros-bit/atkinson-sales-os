@@ -10,10 +10,11 @@ import { serviceClient, logSync, fetchAll } from '../_shared/db.ts'
 import { denyUnlessCron } from '../_shared/cron-auth.ts'
 import { getAccessToken } from '../_shared/zoho.ts'
 import { fetchCalls, mapActivity } from '../_shared/zoho-activity.ts'
+import { serveMonitored } from '../_shared/monitor.ts'
 
 const NINETY_DAYS_MS = 90 * 86_400_000
 
-Deno.serve(async (req) => {
+serveMonitored('zoho-activity-sync', async (req) => {
   const denied = await denyUnlessCron(req)
   if (denied) return denied
   const db = serviceClient()

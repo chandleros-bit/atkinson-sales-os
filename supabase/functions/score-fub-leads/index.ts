@@ -8,11 +8,12 @@
 import { serviceClient, logSync, fetchAll } from '../_shared/db.ts'
 import { denyUnlessCron } from '../_shared/cron-auth.ts'
 import { scoreContact, assignTier } from '../_shared/scoring.ts'
+import { serveMonitored } from '../_shared/monitor.ts'
 
 const SIX_MONTHS_MS = 182 * 86_400_000
 const SCORING_TYPES = ['call', 'note', 'appointment', 'email']
 
-Deno.serve(async (req) => {
+serveMonitored('score-fub-leads', async (req) => {
   const denied = await denyUnlessCron(req)
   if (denied) return denied
   const db = serviceClient()

@@ -14,6 +14,7 @@
 import { serviceClient, logSync, fetchAll } from '../_shared/db.ts'
 import { denyUnlessCron } from '../_shared/cron-auth.ts'
 import { buildAlerts, planMessages, inSendWindow, NEW_LEAD_HOURS, type Book } from '../_shared/slack-alerts.ts'
+import { serveMonitored } from '../_shared/monitor.ts'
 
 const APP_URL = 'https://atkinson-sales-os.vercel.app'
 const WEBHOOK: Record<Book, string | undefined> = {
@@ -31,7 +32,7 @@ async function post(url: string, text: string) {
   if (!res.ok) throw new Error(`Slack ${res.status}: ${(await res.text()).slice(0, 200)}`)
 }
 
-Deno.serve(async (req) => {
+serveMonitored('slack-alerts', async (req) => {
   const denied = await denyUnlessCron(req)
   if (denied) return denied
   const db = serviceClient()

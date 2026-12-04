@@ -9,12 +9,13 @@ import { serviceClient, logSync, fetchAll } from '../_shared/db.ts'
 import { denyUnlessCron } from '../_shared/cron-auth.ts'
 import { getAccessToken } from '../_shared/zoho.ts'
 import { fetchTasks, mapTask } from '../_shared/zoho-tasks.ts'
+import { serveMonitored } from '../_shared/monitor.ts'
 
 // Same constants and rationale as fub-task-sync.
 const OVERLAP_MS = 10 * 60_000
 const BATCH = 500
 
-Deno.serve(async (req) => {
+serveMonitored('zoho-task-sync', async (req) => {
   const denied = await denyUnlessCron(req)
   if (denied) return denied
   const db = serviceClient()

@@ -22,6 +22,7 @@ import { buildZohoNote, zohoCreatedId } from '../_shared/zoho-write.ts'
 import { buildFubNote } from '../_shared/fub-write.ts'
 import { zohoDupQueries, matchZohoRows, wantMap, tenDigits } from '../_shared/dialer-crm.ts'
 import { pushFields, buildZohoDialerLead, buildFubDialerPerson, fubTagsForExisting, callHistoryNote, FUB_SOURCE } from '../_shared/dialer-push.ts'
+import { serveMonitored } from '../_shared/monitor.ts'
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -91,7 +92,7 @@ async function slackFailure(business, text) {
   }
 }
 
-Deno.serve(async (req) => {
+serveMonitored('dialer-crm-push', async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
   if (req.method !== 'POST') return json(405, { error: 'POST only' })
 

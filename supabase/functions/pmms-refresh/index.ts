@@ -8,8 +8,9 @@
 import { serviceClient, logSync } from '../_shared/db.ts'
 import { denyUnlessCron } from '../_shared/cron-auth.ts'
 import { FRED_PMMS_URL, parseFredPmms } from '../_shared/pmms.ts'
+import { serveMonitored } from '../_shared/monitor.ts'
 
-Deno.serve(async (req) => {
+serveMonitored('pmms-refresh', async (req) => {
   const denied = await denyUnlessCron(req)
   if (denied) return denied
   const db = serviceClient()

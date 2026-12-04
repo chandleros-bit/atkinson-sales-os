@@ -1,22 +1,30 @@
-# Deploys Supabase Edge Functions when their code changes on main, or by hand
-# (Actions > Deploy Supabase functions > Run workflow). Needs one repo secret:
-# SUPABASE_ACCESS_TOKEN (supabase.com/dashboard/account/tokens).
+# Deploys Supabase Edge Functions from main, so what runs is what was merged.
+#   Push to main: the functions whose folders changed, or every function when
+#   _shared/, deploy.json or this workflow changed.
+#   By hand (Actions > Deploy Supabase functions > Run workflow): the names you
+#   give, space-separated, or "all".
+# Whether the gateway checks for a signed-in user (verify_jwt) comes from
+# supabase/functions/deploy.json, never from a flag typed here.
+# Needs one repo secret: SUPABASE_ACCESS_TOKEN (supabase.com/dashboard/account/tokens).
 name: Deploy Supabase functions
 
 on:
   workflow_dispatch:
     inputs:
       functions:
-        description: 'Function names, space-separated (blank = daily-briefing slack-alerts)'
-        required: false
-        default: ''
+        description: 'Function names, space-separated, or "all"'
+        required: true
+        default: 'all'
   push:
     branches: [main]
     paths:
-      - 'supabase/functions/daily-briefing/**'
-      - 'supabase/functions/slack-alerts/**'
-      - 'supabase/functions/_shared/slack-alerts.ts'
+      - 'supabase/functions/**'
       - '.github/workflows/deploy-functions.yml'
+
+# One deploy at a time; a newer push waits rather than racing the older one.
+concurrency:
+  group: deploy-functions
+  cancel-in-progress: false
 
 jobs:
   deploy:
@@ -26,14 +34,49 @@ jobs:
       PROJECT_REF: cnmipfxwqnbtkohfixkf
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: supabase/setup-cli@v1
         with:
           version: latest
-      - name: Deploy
+      - name: Pick functions
+        id: pick
+        env:
+          EVENT: ${{ github.event_name }}
+          INPUT: ${{ github.event.inputs.functions }}
+          BEFORE: ${{ github.event.before }}
         run: |
-          names="${{ github.event.inputs.functions }}"
-          [ -z "$names" ] && names="daily-briefing slack-alerts"
-          for fn in $names; do
-            # Cron-called functions run without a user JWT.
-            supabase functions deploy "$fn" --remote="$PROJECT_REF" --no-verify-jwt --yes
+          all=$(jq -r '.functions | keys[]' supabase/functions/deploy.json | tr '\n' ' ')
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            names="$INPUT"
+            [ "$names" = "all" ] && names="$all"
+          elif [ -z "$BEFORE" ] || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            # First push of a branch, or history rewritten: deploy everything.
+            names="$all"
+          else
+            changed=$(git diff --name-only "$BEFORE" "$GITHUB_SHA")
+            if echo "$changed" | grep -qE '^supabase/functions/(_shared/|deploy\.json$)|^\.github/workflows/deploy-functions\.yml$'; then
+              names="$all"
+            else
+              names=$(echo "$changed" | sed -nE 's#^supabase/functions/([^/_][^/]*)/.*#\1#p' | sort -u | tr '\n' ' ')
+            fi
+          fi
+          echo "names=$names" >> "$GITHUB_OUTPUT"
+          echo "Deploying: ${names:-nothing}"
+      - name: Deploy
+        if: steps.pick.outputs.names != ''
+        env:
+          NAMES: ${{ steps.pick.outputs.names }}
+        run: |
+          set -euo pipefail
+          for fn in $NAMES; do
+            jwt=$(jq -r --arg fn "$fn" '.functions[$fn].verifyJwt | if . == null then "missing" else tostring end' supabase/functions/deploy.json)
+            case "$jwt" in
+              true) flag="" ;;
+              false) flag="--no-verify-jwt" ;;
+              *) echo "::error::$fn is not in supabase/functions/deploy.json"; exit 1 ;;
+            esac
+            echo "::group::$fn (verify_jwt=$jwt)"
+            supabase functions deploy "$fn" --project-ref "$PROJECT_REF" $flag --yes
+            echo "::endgroup::"
           done

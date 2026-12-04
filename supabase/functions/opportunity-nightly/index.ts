@@ -14,6 +14,7 @@ import { denyUnlessCron } from '../_shared/cron-auth.ts'
 import { estimate, type PmmsWeek } from '../_shared/opportunity-estimates.ts'
 import { selectPicks, picksForDate, type Candidate } from '../_shared/opportunity-scoring.ts'
 import { makeNote, type NoteFacts } from '../_shared/opportunity-note.ts'
+import { serveMonitored } from '../_shared/monitor.ts'
 
 const ACTIVE_LOAN = ['prospect', 'processing', 'closing']
 const DNC = /do\s*not\s*(call|contact)|\bdnc\b/i
@@ -44,7 +45,7 @@ function anthropicAsk(apiKey: string, model: string) {
   }
 }
 
-Deno.serve(async (req) => {
+serveMonitored('opportunity-nightly', async (req) => {
   // It calls the paid Anthropic API: only pg_cron (x-cron-secret) gets in.
   const denied = await denyUnlessCron(req)
   if (denied) return denied
