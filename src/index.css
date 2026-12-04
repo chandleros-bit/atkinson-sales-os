@@ -11,8 +11,24 @@
   --line: #EAECF0;
   --line2: #DDE1E7;
   --text: #101828;
+  --ink2: #344054; /* secondary button and control text */
   --muted: #475467;
   --dim: #667085;
+
+  /* The dark focus card (Workbench "Next up", "Tomorrow"). */
+  --night: #14171F;
+  --night-raised: #2B3140; /* tag fill, divider */
+  --night-line: #3A4152; /* chip outline */
+  --night-edge: #4A5263; /* outlined button */
+  --night-text: #DDE1E8;
+  --night-soft: #B9BFCC; /* secondary text, quiet buttons */
+  --night-dim: #8E95A4; /* labels, dates */
+
+  /* Sync health dot (PageHeader, Sidebar). */
+  --sync-ok: #12B76A;
+  --sync-stale: #F79009;
+  --sync-error: #D92D20;
+  --sync-unknown: #98A2B3;
 
   /* Buttons and selected states: navy, so no control reads as one book. */
   --chrome: #1F2A5C;
@@ -30,6 +46,8 @@
   --bay-deep: #0B5E42;
   --bay-soft: #F1F7E9;
   --bay-line: #CFE3B6;
+  --bay-mid: #A4C97A; /* chart steps between soft and ink */
+  --bay-pale: #D9E8C4;
   --bay-gold: #B54708; /* aging docs / stale touch: the warn ink */
 
   /* Status: good / due / late, as outlined pills and deltas */

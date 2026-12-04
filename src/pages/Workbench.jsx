@@ -339,9 +339,9 @@ function WrapSheet({ model, closedAt, canClose, onClose, onCloseDay }) {
           {model.rolled.length > 8 && <div className="pt-1 text-caption text-muted">+{model.rolled.length - 8} more</div>}
         </section>
 
-        <section aria-label="Tomorrow" className="rounded-lg bg-[#14171F] px-4 py-3 text-white">
+        <section aria-label="Tomorrow" className="rounded-lg bg-night px-4 py-3 text-white">
           <div className="text-ui font-bold">{model.tomorrow.weekday || 'Tomorrow'}</div>
-          <div className="mt-1 text-body text-[#DDE1E8]">
+          <div className="mt-1 text-body text-night-text">
             {model.tomorrow.theme ? `${model.tomorrow.theme} day. ` : ''}
             {model.tomorrow.rolled ? `${model.tomorrow.rolled} rolled over` : 'Nothing rolled over'}
             {model.tomorrow.first.length ? `; first up: ${model.tomorrow.first.join(', then ')}.` : '.'}

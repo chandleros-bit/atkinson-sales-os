@@ -252,7 +252,7 @@ export default function Calendar() {
                       style={{
                         background: c.key === tKey ? 'var(--accent)' : 'transparent',
                         color:
-                          c.key === tKey ? '#fff'
+                          c.key === tKey ? 'var(--panel)'
                           : c.key === selected ? 'var(--accent-ink)'
                           : 'var(--muted)',
                         fontWeight: c.key === tKey || c.key === selected ? 800 : 600,

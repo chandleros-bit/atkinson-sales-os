@@ -190,7 +190,7 @@ function NoteOnly({ call, texted, t, onClose, children }) {
       />
       <div className="mt-4">{children}</div>
       {error && (
-        <div role="alert" className="mt-3 rounded-lg border px-3 py-2 text-body" style={{ borderColor: '#f2b8b4', background: 'var(--neg-bg)', color: 'var(--neg-ink)' }}>
+        <div role="alert" className="mt-3 rounded-lg border px-3 py-2 text-body" style={{ borderColor: 'var(--neg-line)', background: 'var(--neg-bg)', color: 'var(--neg-ink)' }}>
           {error}
         </div>
       )}

@@ -45,7 +45,7 @@ function Steps({ step, color }) {
   return (
     <div role="img" aria-label={`${LOAN_STEPS[step - 1]}, step ${step} of 5`} className="flex gap-1">
       {LOAN_STEPS.map((s, i) => (
-        <span key={s} className="h-1.5 w-5 rounded-full" style={{ background: i < step ? color : 'var(--hoverbg, #F2F4F7)' }} />
+        <span key={s} className="h-1.5 w-5 rounded-full" style={{ background: i < step ? color : 'var(--hover)' }} />
       ))}
     </div>
   )
@@ -204,7 +204,7 @@ export function RateWatch({ model }) {
 
 // ---- A9. Source pull-through --------------------------------------------------------
 
-const STEP_COLORS = { bay: ['var(--bay-soft)', '#A4C97A', 'var(--bay-ink)'], mpg: ['var(--mpg-soft)', 'var(--mpg-line)', 'var(--mpg-ink)'] }
+const STEP_COLORS = { bay: ['var(--bay-soft)', 'var(--bay-mid)', 'var(--bay-ink)'], mpg: ['var(--mpg-soft)', 'var(--mpg-line)', 'var(--mpg-ink)'] }
 
 // books: [{ book, rows }] from pullThrough.
 export function PullThrough({ books }) {

@@ -157,7 +157,7 @@ export function MonthGoals({ model, now = Date.now(), className = '' }) {
 
 // ---- A4. Forecast, both books --------------------------------------------------
 
-const BAR = { funded: 'var(--chrome)', closing: 'var(--bay-ink)', low: '#A4C97A', high: '#D9E8C4' }
+const BAR = { funded: 'var(--chrome)', closing: 'var(--bay-ink)', low: 'var(--bay-mid)', high: 'var(--bay-pale)' }
 
 function BayHalf({ f, goal }) {
   const top = Math.max(goal || 0, f.high, 1)
@@ -226,7 +226,7 @@ function MpgHalf({ f, goal }) {
       </div>
       <div role="img" aria-label={`${m.activated} activated, ${m.approved} approved, ${acct(m.low)} to ${acct(m.high)} expected`} className="mt-3 flex h-4 gap-1">
         {Array.from({ length: Math.max(goal || 0, Math.ceil(m.high), 1) }, (_, i) => {
-          const fill = i < m.activated ? 'var(--mpg-ink)' : i < m.activated + m.approved ? 'var(--mpg)' : i < Math.ceil(m.high) ? 'var(--mpg-line)' : 'var(--hoverbg, #F2F4F7)'
+          const fill = i < m.activated ? 'var(--mpg-ink)' : i < m.activated + m.approved ? 'var(--mpg)' : i < Math.ceil(m.high) ? 'var(--mpg-line)' : 'var(--hover)'
           return <div key={i} className="flex-1 rounded" style={{ background: fill }} />
         })}
       </div>

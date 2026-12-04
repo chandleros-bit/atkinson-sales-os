@@ -176,7 +176,7 @@ function Touch({ r }) {
   const d = daysSince(r.last_touch_at)
   const stale = d === null || d >= STALE_TOUCH_DAYS
   return (
-    <span className={`num text-ui ${stale ? 'font-semibold' : ''}`} style={{ color: stale ? 'var(--warn-ink)' : '#344054' }}>
+    <span className={`num text-ui ${stale ? 'font-semibold' : ''}`} style={{ color: stale ? 'var(--warn-ink)' : 'var(--ink2)' }}>
       {r.last_touch_at ? lastTouchLabel(r.last_touch_at) : 'No contact yet'}
     </span>
   )
@@ -189,7 +189,7 @@ function DocsCell({ r }) {
   const aging = isDocAging(r.docs_oldest_requested_at)
   const days = daysSince(r.docs_oldest_requested_at)
   return (
-    <span className="text-body font-semibold" style={{ color: aging ? 'var(--warn-ink)' : '#344054' }} title={docSummary(r.docs_outstanding)}>
+    <span className="text-body font-semibold" style={{ color: aging ? 'var(--warn-ink)' : 'var(--ink2)' }} title={docSummary(r.docs_outstanding)}>
       {r.docs_outstanding_count} missing{days !== null ? ` · ${days}d` : ''}
     </span>
   )

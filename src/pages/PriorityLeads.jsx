@@ -85,7 +85,7 @@ function Row({ r, onDone }) {
             {hot && (
               <span
                 className="flex-none rounded px-1 py-0.5 text-micro font-bold tracking-wide"
-                style={{ color: '#ff5c5c', background: 'rgba(255,92,92,0.14)' }}
+                style={{ color: 'var(--neg-ink)', background: 'var(--neg-bg)' }}
                 title="Tagged HOT in FollowUpBoss"
               >
                 HOT TAG

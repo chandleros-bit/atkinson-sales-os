@@ -92,7 +92,7 @@ export default function Dialer({ items, start = 0, onClose, skipToday, agents = 
       </div>
 
       {error && (
-        <div role="alert" className="mt-3 rounded-lg border px-3 py-2 text-body" style={{ borderColor: '#f2b8b4', background: 'var(--neg-bg)', color: 'var(--neg-ink)' }}>
+        <div role="alert" className="mt-3 rounded-lg border px-3 py-2 text-body" style={{ borderColor: 'var(--neg-line)', background: 'var(--neg-bg)', color: 'var(--neg-ink)' }}>
           {error.text}
           <button type="button" onClick={error.retry} className="ml-2 font-semibold underline">Retry</button>
         </div>

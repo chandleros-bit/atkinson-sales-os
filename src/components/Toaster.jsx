@@ -33,7 +33,7 @@ function Toast({ toast, onDismiss }) {
       role={bad ? 'alert' : 'status'}
       data-toast={toast.tone}
       className="os-toast-in pointer-events-auto flex max-w-[92vw] items-center gap-3 rounded-lg px-4 py-3 text-body font-semibold shadow-lg"
-      style={{ background: bad ? 'var(--neg-ink)' : 'var(--text)', color: '#fff' }}
+      style={{ background: bad ? 'var(--neg-ink)' : 'var(--text)', color: 'var(--panel)' }}
     >
       <span>{toast.text}</span>
       {bad && toast.retry && (

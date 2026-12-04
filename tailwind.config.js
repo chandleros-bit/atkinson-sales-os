@@ -16,6 +16,7 @@ export default {
         chrome: '#1F2A5C',
         ink2: '#344054', // secondary button and control text
         link: '#1D4ED8',
+        night: { DEFAULT: '#14171F', raised: '#2B3140', line: '#3A4152', edge: '#4A5263', text: '#DDE1E8', soft: '#B9BFCC', dim: '#8E95A4' },
         pos: { bg: '#ECFDF3', ink: '#067647', line: '#ABEFC6' },
         neg: { bg: '#FEF3F2', ink: '#B42318', line: '#FECDCA' },
         warn: { bg: '#FFFAEB', ink: '#B54708', line: '#FEDF89' },

@@ -106,13 +106,13 @@ export default function LoanCalc({ mode, v, setV }) {
 
       {d && (
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          <Out k="ratio" label={`DSCR (minimum ${v.minDscr || '1.00'})`} tone={d.pass === null ? undefined : d.pass ? '#067647' : '#b42318'}>
+          <Out k="ratio" label={`DSCR (minimum ${v.minDscr || '1.00'})`} tone={d.pass === null ? undefined : d.pass ? 'var(--pos-ink)' : 'var(--neg-ink)'}>
             {d.ratio === null ? '-' : d.ratio.toFixed(2)}
           </Out>
           <Out k="maxLoan" label="Largest loan at the minimum">
             {d.uncovered ? 'Rent does not cover taxes, insurance and HOA at this minimum' : `${money(d.maxLoan)}${d.maxLtv !== null ? ` · ${pct(d.maxLtv)} LTV` : ''}`}
           </Out>
-          <Out k="cashFlow" label="Cash flow per month" tone={flow === null ? undefined : flow >= 0 ? '#067647' : '#b42318'}>
+          <Out k="cashFlow" label="Cash flow per month" tone={flow === null ? undefined : flow >= 0 ? 'var(--pos-ink)' : 'var(--neg-ink)'}>
             {flow === null ? '-' : money(flow, true)}
           </Out>
           <Out k="band" label="Pricing band">
