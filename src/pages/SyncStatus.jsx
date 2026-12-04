@@ -6,6 +6,7 @@ import { timeAgo } from '../lib/syncHealth'
 import { refreshSyncHealth } from '../lib/useSyncHealth'
 import { useNow } from '../lib/useNow'
 import PageHeader from '../components/PageHeader'
+import { Loading, SkeletonRows } from '../components/ui/Skeleton'
 
 const SOURCE_LABELS = {
   fub: { label: 'FollowUpBoss (Bayway)', biz: 'bay' },
@@ -212,7 +213,9 @@ export default function SyncStatus() {
       {!isDemoMode && !loading && writeback && <WritebackRow wb={writeback} />}
 
       {!isDemoMode && loading && (
-        <div className="mt-6 text-sm text-muted">Loading sync history…</div>
+        <Loading label="Loading sync history" className="mt-5">
+          <SkeletonRows rows={6} />
+        </Loading>
       )}
     </div>
   )

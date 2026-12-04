@@ -15,6 +15,7 @@ import {
 import { pageSlice } from '../lib/paging'
 import { fmtMoney } from '../lib/overviewDash'
 import PageHeader from '../components/PageHeader'
+import { Bone, Loading, SkeletonTable } from '../components/ui/Skeleton'
 import Pager from '../components/Pager'
 import PersonLink from '../components/PersonLink'
 import LoanImport from '../components/LoanImport'
@@ -431,7 +432,12 @@ export default function Loans() {
       />
 
       {error && <div className="mt-4 rounded-lg border border-neg-line bg-neg-bg px-3 py-2 text-xs text-neg-ink">{error}</div>}
-      {!bundle && !error && <div className="mt-6 text-sm text-muted">Loading loans…</div>}
+      {!bundle && !error && (
+        <Loading label="Loading loans" className="mt-4">
+          <Bone className="h-8 w-64 rounded-lg" />
+          <SkeletonTable rows={10} cols={8} className="mt-4" />
+        </Loading>
+      )}
 
       {bundle && (
         <>

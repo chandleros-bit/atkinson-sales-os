@@ -55,7 +55,9 @@ function query(table) {
     }
     return { data: null, error: null }
   }
-  q.then = (resolve) =>
+  // DATA.gate holds work_items reads open, to see the page while it loads.
+  q.then = (resolve) => (table === 'work_items' && DATA.gate ? DATA.gate.then(() => answer(resolve)) : answer(resolve))
+  const answer = (resolve) =>
     resolve({
       data:
         table === 'v_lead_signals' ? DATA.signals
@@ -110,6 +112,7 @@ beforeEach(() => {
   DATA.day = null
   DATA.docs = null
   DATA.hard = []
+  DATA.gate = null
   globalThis.__role = 'owner'
   window.webkitSpeechRecognition = FakeSpeech
   FakeSpeech.last = null
@@ -181,6 +184,32 @@ describe('Workbench', () => {
     expect(host.querySelector('[data-today-count="files"]').textContent).toContain('0 / 3')
     // The gap card links to the forecast on Overview.
     expect(host.querySelector('[data-gap]').getAttribute('href')).toBe('/#forecast')
+  })
+
+  it('shows grey cards until the lists first arrive, and keeps the lists on screen through a reload', async () => {
+    mobile = false
+    let release
+    DATA.gate = new Promise((r) => (release = r))
+    const host = await render()
+    const loading = host.querySelector('[data-loading]')
+    expect(loading.getAttribute('role')).toBe('status')
+    expect(loading.textContent).toBe('Loading your lists…')
+    expect(host.querySelector('[data-list]')).toBe(null)
+    // The header and its buttons don't wait.
+    expect(host.querySelector('header h1').textContent).toBe('Workbench')
+
+    await act(async () => release())
+    await act(async () => {})
+    expect(host.querySelector('[data-loading]')).toBe(null)
+    expect(host.querySelector('[aria-label="Files"]').textContent).toContain('Gil Estimate')
+
+    // A snooze reloads the files; the lists stay put while it does. (The
+    // hooks don't flip loading back on today; the latch keeps it so if one does.)
+    DATA.gate = new Promise(() => {})
+    await act(async () => button(host, 'Start first file').click())
+    await act(async () => host.querySelector('[data-next-snooze]').click())
+    expect(host.querySelector('[data-loading]')).toBe(null)
+    expect(host.querySelectorAll('[data-list]').length).toBe(3)
   })
 
   it('shows Next up: the first call, then the next list when J passes it over', async () => {

@@ -21,6 +21,7 @@ import WorkLane from '../components/WorkLane'
 import AddWorkItem from '../components/AddWorkItem'
 import VoiceTask from '../components/VoiceTask'
 import { SyncDot } from '../components/PageHeader'
+import { Loading, SkeletonCard, SkeletonRows } from '../components/ui/Skeleton'
 import Priority from './Priority'
 import { useDialList } from '../lib/useDialList'
 import { useLoanAgents } from '../lib/loanAgents'
@@ -410,6 +411,14 @@ export default function Workbench() {
   const gap = biz === 'mpg' || forecast.loading ? null : target - (layers.funded + layers.closing + layers.leadsLow)
   // Wait for the forecast too, so the morning gap is saved with the order.
   const ready = !dial.loading && !work.loading && !queueLoading && !forecast.loading && !dial.error && !work.error
+  // Grey cards until the lists first arrive, instead of empty lists that fill
+  // in. Latched: a reload after a done or a snooze keeps the lists on screen.
+  const settled = !dial.loading && !work.loading && !queueLoading
+  const [booted, setBooted] = useState(settled)
+  useEffect(() => {
+    if (settled) setBooted(true)
+  }, [settled])
+  const booting = !booted && !settled
   const day = useWorkbenchDay({ lists: built, ready, create: !assistant, morning: gap != null ? { gap } : null })
   const { lists, newSince } = applyDayOrder(built, day.saved)
   const [calls, files, partners] = lists
@@ -535,7 +544,8 @@ export default function Workbench() {
     if (['calls', 'files', 'partners'].includes(wanted)) setActiveList(wanted)
     const el = wanted && cards.current[wanted]
     if (el?.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  }, [wanted])
+    // Again once the lists replace the skeleton: the cards exist only then.
+  }, [wanted, booting])
   // Starting a list makes it the one Next up works through.
   const startList = (key, run) => {
     setActiveList(key)
@@ -586,85 +596,100 @@ export default function Workbench() {
         </div>
       </header>
 
-      <NewLeadBanner lead={lead} now={now} onCall={() => setDialRun({ items: [lead], start: 0 })} />
-      <HardDates items={hard} loansById={loansById} assistant={assistant} />
+      {booting ? (
+        <Loading label="Loading your lists">
+          <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(300px,1fr)]">
+            <div className="flex min-w-0 flex-col gap-4">
+              {!assistant && <SkeletonCard lines={2} tall />}
+              <SkeletonRows rows={5} />
+              <SkeletonRows rows={3} />
+            </div>
+            {!assistant && <SkeletonCard lines={4} />}
+          </div>
+        </Loading>
+      ) : (
+        <>
+          <NewLeadBanner lead={lead} now={now} onCall={() => setDialRun({ items: [lead], start: 0 })} />
+          <HardDates items={hard} loansById={loansById} assistant={assistant} />
 
-      <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(300px,1fr)]">
-        <div className="flex min-w-0 flex-col gap-4">
-          {!assistant && (
-            <NextUpCard
-              pick={pick}
-              model={model}
-              value={value}
-              logging={logging}
-              onDone={nextDone}
-              onLogged={() => model && pass(model.key)}
-              onLogClose={() => setLogging(false)}
-              onSnooze={nextSnooze}
-              onNext={nextPass}
-              onUndo={undoLast}
-              canUndo={undo.length > 0}
-            />
-          )}
-          {!assistant && (
-            <ListCard
-              list={calls}
-              refFn={(el) => (cards.current.calls = el)}
-              action={callsDialable.length > 0 && <StartButton onClick={() => startList('calls', { items: callsDialable, start: 0 })}>Start dialer</StartButton>}
-            >
-              {dial.error && <div className="m-3 rounded-lg border border-neg-line bg-neg-bg px-3 py-2 text-xs text-neg-ink">{dial.error}</div>}
-              <div className="flex flex-col gap-3 p-3">
-                <CallBox>
-                  <Priority embedded section hideIds={hideInCalls} buckets={['reached_out']} />
-                </CallBox>
-                {!themeInPartners && themeBox}
-                <CallBox>
-                  <Priority embedded section hideIds={hideInCalls} buckets={['overdue']} />
-                </CallBox>
-                <CallBox>
-                  <DialList dueNow={dialShown.dueNow} laterToday={dialShown.laterToday} now={now} onDial={(i) => setDialRun({ items: dialDrawn, start: i })} />
-                </CallBox>
-              </div>
-            </ListCard>
-          )}
+          <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(300px,1fr)]">
+            <div className="flex min-w-0 flex-col gap-4">
+              {!assistant && (
+                <NextUpCard
+                  pick={pick}
+                  model={model}
+                  value={value}
+                  logging={logging}
+                  onDone={nextDone}
+                  onLogged={() => model && pass(model.key)}
+                  onLogClose={() => setLogging(false)}
+                  onSnooze={nextSnooze}
+                  onNext={nextPass}
+                  onUndo={undoLast}
+                  canUndo={undo.length > 0}
+                />
+              )}
+              {!assistant && (
+                <ListCard
+                  list={calls}
+                  refFn={(el) => (cards.current.calls = el)}
+                  action={callsDialable.length > 0 && <StartButton onClick={() => startList('calls', { items: callsDialable, start: 0 })}>Start dialer</StartButton>}
+                >
+                  {dial.error && <div className="m-3 rounded-lg border border-neg-line bg-neg-bg px-3 py-2 text-xs text-neg-ink">{dial.error}</div>}
+                  <div className="flex flex-col gap-3 p-3">
+                    <CallBox>
+                      <Priority embedded section hideIds={hideInCalls} buckets={['reached_out']} />
+                    </CallBox>
+                    {!themeInPartners && themeBox}
+                    <CallBox>
+                      <Priority embedded section hideIds={hideInCalls} buckets={['overdue']} />
+                    </CallBox>
+                    <CallBox>
+                      <DialList dueNow={dialShown.dueNow} laterToday={dialShown.laterToday} now={now} onDial={(i) => setDialRun({ items: dialDrawn, start: i })} />
+                    </CallBox>
+                  </div>
+                </ListCard>
+              )}
 
-          <ListCard
-            list={files}
-            refFn={(el) => (cards.current.files = el)}
-            action={files.count > 0 && <StartButton onClick={() => { startList('files'); setOpenFile(files.items[0].key) }}>Start first file</StartButton>}
-          >
-            {work.error && <div className="m-3 rounded-lg border border-neg-line bg-neg-bg px-3 py-2 text-xs text-neg-ink">{work.error}</div>}
-            <WorkLane groups={assistant ? assistantGroups : groupsShown} onChanged={work.reload} info={fileInfo} openKey={openFile} onOpenKey={setOpenFile} order={assistant ? assistantGroups[0].items : files.items} />
-          </ListCard>
+              <ListCard
+                list={files}
+                refFn={(el) => (cards.current.files = el)}
+                action={files.count > 0 && <StartButton onClick={() => { startList('files'); setOpenFile(files.items[0].key) }}>Start first file</StartButton>}
+              >
+                {work.error && <div className="m-3 rounded-lg border border-neg-line bg-neg-bg px-3 py-2 text-xs text-neg-ink">{work.error}</div>}
+                <WorkLane groups={assistant ? assistantGroups : groupsShown} onChanged={work.reload} info={fileInfo} openKey={openFile} onOpenKey={setOpenFile} order={assistant ? assistantGroups[0].items : files.items} />
+              </ListCard>
 
-          {!assistant && (
-            <ListCard
-              list={partners}
-              refFn={(el) => (cards.current.partners = el)}
-              action={themeInPartners && themeDrawn.items.length > 0 && <StartButton onClick={() => startList('partners', { items: themeDrawn.items, start: 0 })}>Start dialer</StartButton>}
-            >
-              {themeInPartners ? <div className="p-3">{themeBox}</div> : <div className="px-4 py-4 text-body text-muted">{partners.sub}</div>}
-            </ListCard>
-          )}
+              {!assistant && (
+                <ListCard
+                  list={partners}
+                  refFn={(el) => (cards.current.partners = el)}
+                  action={themeInPartners && themeDrawn.items.length > 0 && <StartButton onClick={() => startList('partners', { items: themeDrawn.items, start: 0 })}>Start dialer</StartButton>}
+                >
+                  {themeInPartners ? <div className="p-3">{themeBox}</div> : <div className="px-4 py-4 text-body text-muted">{partners.sub}</div>}
+                </ListCard>
+              )}
 
-          {!assistant && day.saved && <NewSinceStrip items={newSince} setAt={day.saved.set_at} onPullIn={() => day.pullIn(newSince.map((n) => n.key))} />}
-          {!assistant && <ParkedStrip waiting={groups.find((g) => g.id === 'waiting')?.items || []} cold={coldLeads} />}
-          {!assistant && <SlippingStrip alerts={alerts} slipping={slipping} showBook={biz === 'all'} hideIds={listIds} />}
-        </div>
+              {!assistant && day.saved && <NewSinceStrip items={newSince} setAt={day.saved.set_at} onPullIn={() => day.pullIn(newSince.map((n) => n.key))} />}
+              {!assistant && <ParkedStrip waiting={groups.find((g) => g.id === 'waiting')?.items || []} cold={coldLeads} />}
+              {!assistant && <SlippingStrip alerts={alerts} slipping={slipping} showBook={biz === 'all'} hideIds={listIds} />}
+            </div>
 
-        {!assistant && (
-          <SidePanel
-            gap={gap}
-            monthLabel={MONTHS[d.getMonth()]}
-            risk={risk}
-            counts={[
-              { key: 'calls', label: 'Calls', value: `${touchedToday} / ${cap}` },
-              { key: 'files', label: 'Files', value: `${progress.done} / ${progress.total}` },
-              { key: 'partners', label: 'Partners', value: themeInPartners || partners.count ? `${partners.count} left` : '—' },
-            ]}
-          />
-        )}
-      </div>
+            {!assistant && (
+              <SidePanel
+                gap={gap}
+                monthLabel={MONTHS[d.getMonth()]}
+                risk={risk}
+                counts={[
+                  { key: 'calls', label: 'Calls', value: `${touchedToday} / ${cap}` },
+                  { key: 'files', label: 'Files', value: `${progress.done} / ${progress.total}` },
+                  { key: 'partners', label: 'Partners', value: themeInPartners || partners.count ? `${partners.count} left` : '—' },
+                ]}
+              />
+            )}
+          </div>
+        </>
+      )}
 
       {dialRun && (
         <Dialer

@@ -12,6 +12,7 @@ import { buildActionRequest, summarizeResult, needsNextStepPrompt, LOST_REASONS,
 import { docsState, docSummary, isDocAging } from '../lib/borrowerDocs'
 import PersonLink from '../components/PersonLink'
 import PageHeader from '../components/PageHeader'
+import { Bone, Loading, SkeletonRows, SkeletonTiles } from '../components/ui/Skeleton'
 import HealthPills from '../components/HealthPills'
 import StageProgress from '../components/StageProgress'
 import QuickActions, { NextStepPrompt } from '../components/QuickActions'
@@ -932,7 +933,14 @@ export default function Pipeline({ biz }) {
         </div>
       )}
 
-      {loading && <div className="mt-6 text-sm text-muted">Loading pipeline…</div>}
+      {loading && (
+        // KPI tiles, the toolbar, then rows: the loaded page's outline.
+        <Loading label="Loading pipeline">
+          <SkeletonTiles className="mt-6" />
+          <Bone className="mt-5 h-9 w-full max-w-lg rounded-lg" />
+          <SkeletonRows rows={6} className="mt-5" />
+        </Loading>
+      )}
 
       {!loading && !error && rows.length === 0 && (
         <div className="mt-6 rounded-card border border-line bg-panel px-6 py-10 text-center text-sm text-muted">
