@@ -227,7 +227,7 @@ export default function DialScreen() {
         <Link to="/dialer" className="text-body font-semibold text-muted">‹ Lists</Link>
         <span className="min-w-0 flex-1 truncate text-ui font-semibold">{data.list.name}</span>
         <BizBadge biz={business} />
-        <button type="button" onClick={() => setScriptOpen(true)} className="min-h-[36px] rounded-lg border border-line2 px-3 text-body font-semibold">Script</button>
+        <button type="button" onClick={() => setScriptOpen(true)} className="min-h-[36px] rounded-full border border-line2 px-3 text-body font-semibold">Script</button>
       </div>
 
       <div aria-label="Numbers" className="grid grid-cols-3 gap-2 rounded-card sm:grid-cols-5 border border-line bg-panel px-3 py-2">

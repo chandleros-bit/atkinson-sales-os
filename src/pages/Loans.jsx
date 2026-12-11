@@ -407,7 +407,7 @@ export default function Loans() {
   }
 
   const lastImportAt = bundle?.lastImport?.ran_at || null
-  const btn = 'min-h-[32px] rounded-lg border border-line2 bg-panel px-3 text-body font-semibold'
+  const btn = 'min-h-[32px] rounded-full border border-line2 bg-panel px-3 text-body font-semibold'
 
   return (
     <div>

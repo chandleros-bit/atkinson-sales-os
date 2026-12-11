@@ -56,7 +56,7 @@ export default function DialList({ dueNow, laterToday, now = Date.now(), onDial 
         <SectionTitle icon="phone" count={dueNow.length}>Lead cadence</SectionTitle>
         {laterToday.length > 0 && <span className="flex-none text-body font-semibold text-muted">{laterToday.length} later today</span>}
         {all.length > 0 && (
-          <button type="button" data-start-dialing onClick={() => onDial(0)} className="ml-auto min-h-[34px] flex-none rounded-lg px-3 text-body font-bold text-white" style={{ background: 'var(--chrome)' }}>
+          <button type="button" data-start-dialing onClick={() => onDial(0)} className="ml-auto min-h-[34px] flex-none rounded-full px-3.5 text-body font-semibold text-white" style={{ background: 'var(--chrome)' }}>
             Start dialing
           </button>
         )}

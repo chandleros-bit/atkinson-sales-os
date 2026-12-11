@@ -76,7 +76,7 @@ export default function TemperaturePicker({ contactId, businessId, rating, onSav
             disabled={busy}
             aria-pressed={rating?.temperature === k}
             onClick={() => tap(k)}
-            className={`min-h-[36px] rounded-lg border px-3 text-body font-semibold ${
+            className={`min-h-[36px] rounded-full border px-3 text-body font-semibold ${
               rating?.temperature === k ? 'border-[color:var(--text)] text-[color:var(--text)]' : 'border-line2 text-muted'
             }`}
           >
@@ -105,7 +105,7 @@ export default function TemperaturePicker({ contactId, businessId, rating, onSav
               </option>
             ))}
           </select>
-          <button type="button" disabled={busy} onClick={saveFields} className="rounded-lg border border-line2 px-3 py-1.5 font-semibold">
+          <button type="button" disabled={busy} onClick={saveFields} className="rounded-full border border-line2 px-3 py-1.5 font-semibold">
             Save
           </button>
         </div>

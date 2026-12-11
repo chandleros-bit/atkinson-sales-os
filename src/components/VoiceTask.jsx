@@ -54,7 +54,7 @@ export default function VoiceTask({ defaultBook = 'bay', onAdded }) {
                 Done talking
               </button>
             ) : (
-              <button type="button" onClick={speech.start} className="min-h-[44px] rounded-lg border border-line2 text-body font-semibold">
+              <button type="button" onClick={speech.start} className="min-h-[44px] rounded-full border border-line2 text-body font-semibold">
                 Try again
               </button>
             )}

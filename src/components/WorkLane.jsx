@@ -301,10 +301,10 @@ function FileSheet({ item, info, canReview, assistant, onFinish, onClose, onSave
 
         {error && <div className="text-caption text-[color:var(--neg-ink)]">{error}</div>}
         <div className="flex flex-wrap gap-2">
-          <button type="button" disabled={busy} onClick={save} className="min-h-[44px] flex-1 rounded-lg border border-line2 px-3 text-body font-semibold disabled:opacity-50">
+          <button type="button" disabled={busy} onClick={save} className="min-h-[44px] flex-1 rounded-full border border-line2 px-3 text-body font-semibold disabled:opacity-50">
             Save
           </button>
-          <button type="button" disabled={!choice} onClick={() => finish(false)} className="min-h-[44px] flex-1 rounded-lg border border-line2 px-3 text-body font-semibold disabled:opacity-50">
+          <button type="button" disabled={!choice} onClick={() => finish(false)} className="min-h-[44px] flex-1 rounded-full border border-line2 px-3 text-body font-semibold disabled:opacity-50">
             Done
           </button>
           {hasNext && (
@@ -371,7 +371,7 @@ function WorkItemRow({ it, showBook, canDone, busy, onOpen, onUpdate, onFinish }
         </div>
       </div>
       <div className="flex flex-none gap-1.5">
-        <button type="button" onClick={onUpdate} className="min-h-[32px] rounded-lg border border-line2 px-2.5 text-body font-semibold text-ink2">
+        <button type="button" onClick={onUpdate} className="min-h-[32px] rounded-full border border-line2 px-2.5 text-body font-semibold text-ink2">
           Open
         </button>
         {finish && (
@@ -379,7 +379,7 @@ function WorkItemRow({ it, showBook, canDone, busy, onOpen, onUpdate, onFinish }
             type="button"
             disabled={busy}
             onClick={onFinish}
-            className="min-h-[32px] rounded-lg px-2.5 text-body font-semibold text-white disabled:opacity-50"
+            className="min-h-[32px] rounded-full px-3 text-body font-semibold text-white disabled:opacity-50"
             style={{ background: 'var(--chrome)' }}
           >
             {finish}

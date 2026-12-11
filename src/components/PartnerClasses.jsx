@@ -9,7 +9,7 @@ import { STAGE_LABEL } from '../lib/partners'
 import { Loading, SkeletonLines } from './ui/Skeleton'
 
 const SEL = 'rounded-lg border border-line2 bg-transparent px-2 py-1 text-body'
-const BTN = 'min-h-[36px] rounded-lg border border-line2 px-3 font-medium hover:bg-hoverbg disabled:opacity-50'
+const BTN = 'min-h-[36px] rounded-full border border-line2 px-3 font-medium hover:bg-hoverbg disabled:opacity-50'
 
 function NewClass({ onAdded }) {
   const [f, setF] = useState({ class_date: '', topic: '', host_brokerage: '', location: '' })

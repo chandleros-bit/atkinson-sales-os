@@ -195,7 +195,7 @@ export default function SpendSheet({ biz, leads, aliases, spend, onClose, onSave
         </div>
         <div className="mt-2 flex items-center gap-2">
           <input aria-label="Merged label" placeholder="Self-sourced" value={mergeLabel} onChange={(e) => setMergeLabel(e.target.value)} className="flex-1 rounded-lg border border-line2 bg-panel2 px-2.5 py-1.5 text-body outline-none" />
-          <button type="button" aria-label="Merge sources" disabled={busy} onClick={merge} className="rounded-lg border border-line2 px-3 py-1.5 font-semibold">
+          <button type="button" aria-label="Merge sources" disabled={busy} onClick={merge} className="rounded-full border border-line2 px-3 py-1.5 font-semibold">
             Merge
           </button>
         </div>

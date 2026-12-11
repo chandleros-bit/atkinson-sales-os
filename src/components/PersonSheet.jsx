@@ -112,7 +112,7 @@ function Notes({ notes, crm }) {
         ))}
       </ol>
       {notes.more && (
-        <button type="button" onClick={notes.showMore} className="mt-2 min-h-[36px] w-full rounded-lg border border-line2 text-body font-semibold text-muted">
+        <button type="button" onClick={notes.showMore} className="mt-2 min-h-[36px] w-full rounded-full border border-line2 text-body font-semibold text-muted">
           Show older notes
         </button>
       )}
@@ -277,7 +277,7 @@ export default function PersonSheet({ id, initial = null, onClose }) {
       {!person && failed && (
         <div data-load-failed className="flex flex-col items-start gap-2 text-body text-muted">
           {failed}
-          <button type="button" onClick={load} className="rounded-lg border border-line2 px-3 py-1.5 font-semibold text-ink2 hover:bg-hoverbg">
+          <button type="button" onClick={load} className="rounded-full border border-line2 px-3 py-1.5 font-semibold text-ink2 hover:bg-hoverbg">
             Try again
           </button>
         </div>

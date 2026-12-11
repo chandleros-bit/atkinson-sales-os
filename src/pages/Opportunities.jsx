@@ -252,8 +252,8 @@ function ReviewTab() {
               {c.note && <div className="text-caption text-dim">{c.note}</div>}
             </div>
             <div className="flex gap-2">
-              <button type="button" disabled={busy === r.id} onClick={() => decide(r, 'accept')} className="min-h-[36px] rounded-lg border border-line2 px-3 font-medium hover:bg-hoverbg disabled:opacity-50">Accept</button>
-              <button type="button" disabled={busy === r.id} onClick={() => decide(r, 'reject')} className="min-h-[36px] rounded-lg border border-line2 px-3 text-muted hover:bg-hoverbg disabled:opacity-50">Reject</button>
+              <button type="button" disabled={busy === r.id} onClick={() => decide(r, 'accept')} className="min-h-[36px] rounded-full border border-line2 px-3 font-medium hover:bg-hoverbg disabled:opacity-50">Accept</button>
+              <button type="button" disabled={busy === r.id} onClick={() => decide(r, 'reject')} className="min-h-[36px] rounded-full border border-line2 px-3 text-muted hover:bg-hoverbg disabled:opacity-50">Reject</button>
             </div>
           </div>
         )

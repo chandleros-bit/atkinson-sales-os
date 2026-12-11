@@ -23,7 +23,7 @@ export default function BusinessFilter({ compact = false, books = false }) {
     <div
       role="tablist"
       aria-label={books ? 'Book' : 'Business filter'}
-      className="flex rounded-lg border border-line2 bg-panel p-[3px]"
+      className="flex rounded-full border border-line2 bg-panel p-[3px]"
     >
       {shown.map((o) => {
         const active = current === o.key
@@ -33,9 +33,9 @@ export default function BusinessFilter({ compact = false, books = false }) {
             role="tab"
             aria-selected={active}
             onClick={() => pick(o.key)}
-            className={`flex min-h-[34px] flex-1 items-center justify-center gap-1.5 rounded-lg transition-colors ${
+            className={`flex min-h-[34px] flex-1 items-center justify-center gap-1.5 rounded-full transition-colors ${
               compact ? 'px-1.5 text-body' : 'px-3 text-ui'
-            } ${active ? 'btn-primary font-semibold' : 'font-medium text-muted hover:text-[color:var(--text)]'}`}
+            } ${active ? 'bg-[color:var(--heading)] font-semibold text-white' : 'font-medium text-muted hover:text-[color:var(--text)]'}`}
           >
             {o.dot && !compact && <span aria-hidden="true" className="h-2 w-2 flex-none rounded-full" style={{ background: o.dot }} />}
             {/* The smallest phones: a book's dot stands in for its name, so the page title still fits. */}

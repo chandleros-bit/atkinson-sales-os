@@ -160,7 +160,7 @@ export default function ReminderHost() {
             role="alertdialog"
             aria-label={`Reminder: ${kindLabel(e.kind)} with ${nameOf(e)}`}
             data-reminder={e.id}
-            className="rounded-lg border border-line bg-panel p-3.5 shadow-lg"
+            className="rounded-lg border border-line bg-panel p-3.5 shadow-float"
             style={{ borderLeft: `4px solid ${color}` }}
           >
             <div className="flex items-start justify-between gap-2">

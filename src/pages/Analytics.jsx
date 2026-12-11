@@ -343,7 +343,7 @@ export default function Analytics() {
                   </button>
                 ))}
               </div>
-              <button type="button" aria-label="Spend" onClick={() => setSpendOpen(true)} className="min-h-[34px] rounded-lg border border-line2 px-3 text-body font-semibold">
+              <button type="button" aria-label="Spend" onClick={() => setSpendOpen(true)} className="min-h-[34px] rounded-full border border-line2 px-3 text-body font-semibold">
                 Spend
               </button>
             </div>

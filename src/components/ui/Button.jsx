@@ -1,5 +1,5 @@
-// The app's buttons in one place: four looks, three heights.
-//   primary    navy, the one main action on a screen
+// The app's buttons in one place: four looks, three heights, all pills.
+//   primary    Royal Signal blue, the one main action on a screen
 //   secondary  outlined, the other choices next to it
 //   ghost      text only, low-key actions (Cancel in a toolbar, Close)
 //   danger     red, for the confirm step of something that can't be undone
@@ -18,7 +18,7 @@ const SIZE = {
   lg: 'min-h-[48px] px-5 text-ui',
 }
 const BASE =
-  'inline-flex items-center justify-center gap-2 rounded-lg font-semibold transition-[color,background-color,border-color,transform] duration-fast ease-out active:enabled:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50'
+  'inline-flex items-center justify-center gap-2 rounded-full font-semibold transition-[color,background-color,border-color,transform] duration-fast ease-out active:enabled:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50'
 
 export const buttonClass = ({ variant = 'primary', size = 'md', block = false } = {}) =>
   `${BASE} ${VARIANT[variant]} ${SIZE[size]}${block ? ' w-full' : ''}`

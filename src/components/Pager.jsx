@@ -2,7 +2,7 @@
 // Hidden when everything fits on one page.
 export default function Pager({ slice, total, onPage, label = 'Pages', className = '' }) {
   if (slice.pageCount <= 1) return null
-  const btn = 'min-h-[32px] rounded-lg border border-line2 bg-panel px-3 text-body font-semibold text-ink2 disabled:opacity-40'
+  const btn = 'min-h-[32px] rounded-full border border-line2 bg-panel px-3 text-body font-semibold text-ink2 disabled:opacity-40'
   return (
     <nav aria-label={label} data-pager className={`flex items-center justify-end gap-2 text-body text-muted ${className}`}>
       <span className="num mr-1">

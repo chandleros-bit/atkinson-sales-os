@@ -108,7 +108,7 @@ export default function Settings() {
       <section className="mt-4 max-w-xl rounded-card border border-line bg-panel p-5 text-body">
         <h3 className="text-ui font-semibold">Lead temperature</h3>
         <p className="mt-1 text-muted">Rate the leads you've already called, one at a time.</p>
-        <Link to="/rate" className="mt-3 inline-flex min-h-[38px] items-center rounded-lg border border-line2 px-3.5 text-body font-semibold text-ink2 hover:bg-hoverbg">
+        <Link to="/rate" className="mt-3 inline-flex min-h-[38px] items-center rounded-full border border-line2 px-3.5 text-body font-semibold text-ink2 hover:bg-hoverbg">
           Open Rate leads
         </Link>
       </section>

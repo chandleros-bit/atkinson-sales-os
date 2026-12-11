@@ -118,7 +118,7 @@ export default function RateLeads() {
           {suggested && <div className="mt-2 text-body font-semibold">Suggested: {TEMP_LABEL[suggested]}</div>}
           <div className="mt-4 flex gap-2">
             {TEMPERATURES.map((k) => (
-              <button key={k} type="button" disabled={busy} onClick={() => rate(k)} className="min-h-[44px] flex-1 rounded-lg border border-line2 font-semibold">
+              <button key={k} type="button" disabled={busy} onClick={() => rate(k)} className="min-h-[44px] flex-1 rounded-full border border-line2 font-semibold">
                 {TEMP_LABEL[k]}
               </button>
             ))}

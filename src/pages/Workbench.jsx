@@ -148,7 +148,7 @@ function HardDates({ items, loansById, assistant = false }) {
               <b className="font-semibold">{h.name}</b> · {assistant ? hardDateTask(h, Date.now(), ownerFirst) : HARD_TEXT[h.kind](h)}
             </span>
             {contactId && (
-              <button type="button" onClick={() => openPerson(contactId)} className="min-h-[36px] flex-none rounded-lg border border-line2 px-3 text-body font-semibold">
+              <button type="button" onClick={() => openPerson(contactId)} className="min-h-[36px] flex-none rounded-full border border-line2 px-3 text-body font-semibold">
                 Open
               </button>
             )}
@@ -180,7 +180,7 @@ function ListCard({ list, action, children, refFn, empty }) {
 
 function StartButton({ onClick, children }) {
   return (
-    <button type="button" data-list-start onClick={onClick} className="min-h-[38px] flex-none rounded-lg px-3.5 text-body font-semibold text-white" style={{ background: 'var(--chrome)' }}>
+    <button type="button" data-list-start onClick={onClick} className="min-h-[38px] flex-none rounded-full px-3.5 text-body font-semibold text-white" style={{ background: 'var(--chrome)' }}>
       {children}
     </button>
   )
@@ -242,7 +242,7 @@ function NewSinceStrip({ items, setAt, onPullIn }) {
         {names.join(' · ')}
         {items.length > names.length && ` · +${items.length - names.length} more`}. They wait here until you pull them in.
       </span>
-      <button type="button" onClick={onPullIn} className="ml-auto min-h-[38px] rounded-lg border border-line2 bg-panel px-3 text-body font-semibold hover:bg-hoverbg">
+      <button type="button" onClick={onPullIn} className="ml-auto min-h-[38px] rounded-full border border-line2 bg-panel px-3 text-body font-semibold hover:bg-hoverbg">
         Pull in
       </button>
     </section>
@@ -350,7 +350,7 @@ function WrapSheet({ model, closedAt, canClose, onClose, onCloseDay }) {
         </section>
 
         <div className="flex gap-2">
-          <button type="button" onClick={onClose} className="min-h-[44px] flex-1 rounded-lg border border-line2 text-body font-semibold">
+          <button type="button" onClick={onClose} className="min-h-[44px] flex-1 rounded-full border border-line2 text-body font-semibold">
             Back to Workbench
           </button>
           <button

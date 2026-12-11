@@ -6,7 +6,7 @@
 export default function Segmented({ label, options, value, onChange, size = 'md', className = '' }) {
   const sm = size === 'sm'
   return (
-    <div role="group" aria-label={label} className={`inline-flex max-w-full flex-none overflow-x-auto rounded-lg bg-panel2 p-[3px] ${className}`}>
+    <div role="group" aria-label={label} className={`inline-flex max-w-full flex-none overflow-x-auto rounded-full bg-panel2 p-[3px] ${className}`}>
       {options.map(([k, text]) => {
         const on = value === k
         return (
@@ -15,7 +15,7 @@ export default function Segmented({ label, options, value, onChange, size = 'md'
             type="button"
             aria-pressed={on}
             onClick={() => onChange(k)}
-            className={`flex-none whitespace-nowrap rounded-md ${sm ? 'min-h-[26px] px-2.5 text-caption' : 'min-h-[32px] px-3 text-body'} ${
+            className={`flex-none whitespace-nowrap rounded-full ${sm ? 'min-h-[26px] px-2.5 text-caption' : 'min-h-[32px] px-3 text-body'} ${
               on ? 'bg-panel font-semibold text-[color:var(--text)] shadow-sm' : 'font-medium text-muted hover:text-[color:var(--text)]'
             }`}
           >

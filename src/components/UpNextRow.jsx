@@ -187,7 +187,7 @@ function ActionsSheet({ row, onClose }) {
                 Open in CRM ↗
               </CrmLink>
             </div>
-            <button type="button" onClick={() => setSnoozing(true)} className="min-h-[44px] rounded-lg border border-line2 text-body font-semibold text-muted">
+            <button type="button" onClick={() => setSnoozing(true)} className="min-h-[44px] rounded-full border border-line2 text-body font-semibold text-muted">
               Snooze…
             </button>
           </div>
@@ -331,7 +331,7 @@ function LeadPeek({ row, rect, anchor, onClose }) {
       ) : (
         <div className="mt-4 flex flex-wrap items-center gap-2">
           {tel && (
-            <a href={tel} {...callAttrs({ id: row.id, book: row.business_id, name: row.name })} className="flex min-h-[36px] items-center rounded-lg bg-[color:var(--chrome)] px-3.5 text-body font-semibold text-white hover:opacity-90">
+            <a href={tel} {...callAttrs({ id: row.id, book: row.business_id, name: row.name })} className="flex min-h-[36px] items-center rounded-full bg-[color:var(--chrome)] px-3.5 text-body font-semibold text-white hover:opacity-90">
               Call
             </a>
           )}
@@ -345,7 +345,7 @@ function LeadPeek({ row, rect, anchor, onClose }) {
           >
             Open contact card
           </button>
-          <button type="button" onClick={() => setSnoozing(true)} className="min-h-[36px] rounded-lg border border-line2 px-3.5 text-body font-semibold text-muted">
+          <button type="button" onClick={() => setSnoozing(true)} className="min-h-[36px] rounded-full border border-line2 px-3.5 text-body font-semibold text-muted">
             Snooze…
           </button>
           <CrmLink url={row.crm_profile_url} className="ml-auto px-1 text-body font-semibold text-muted">
@@ -434,7 +434,7 @@ function DenseRow({ row }) {
       {/* Actions stacked: a tall Call (dial) beside Log call, note, follow-up and stage, two to a row. */}
       <div className="flex flex-none items-stretch gap-[3px]" onClick={stop}>
         {tel ? (
-          <a href={tel} {...callAttrs({ id: row.id, book: row.business_id, name: row.name })} title={`Call ${phone}`} aria-label={`Call ${row.name || 'lead'}`} className="grid min-h-[47px] w-10 place-items-center rounded-lg bg-[color:var(--chrome)] text-white hover:opacity-90">
+          <a href={tel} {...callAttrs({ id: row.id, book: row.business_id, name: row.name })} title={`Call ${phone}`} aria-label={`Call ${row.name || 'lead'}`} className="grid min-h-[47px] w-10 place-items-center rounded-full bg-[color:var(--chrome)] text-white hover:opacity-90">
             <Icon name="phone" size={17} strokeWidth={1.9} />
           </a>
         ) : (

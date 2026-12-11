@@ -369,7 +369,7 @@ export default function Overview() {
         actions={
           // PageHeader already shows the sync status; don't repeat it here.
           <span className="flex items-center gap-3">
-            <Link to="/workbench" className="inline-flex min-h-[40px] items-center rounded-lg bg-[color:var(--chrome)] px-4 text-body font-semibold text-white hover:opacity-90">
+            <Link to="/workbench" className="inline-flex min-h-[40px] items-center rounded-full bg-[color:var(--chrome)] px-4 text-body font-semibold text-white hover:opacity-90">
               Open Workbench →
             </Link>
           </span>

@@ -60,7 +60,7 @@ export default function DocsChecklist({ contactId, onChange }) {
       <div>
         <div className={LABEL}>Docs</div>
         <div className="mb-2 text-body text-muted">Docs not set up.</div>
-        <button type="button" aria-label="Set up docs" disabled={busy} onClick={() => run(d.setup)} className="rounded-lg border border-line2 px-3 py-1.5 text-body font-semibold">
+        <button type="button" aria-label="Set up docs" disabled={busy} onClick={() => run(d.setup)} className="rounded-full border border-line2 px-3 py-1.5 text-body font-semibold">
           Set up docs
         </button>
         {d.error && <div className="mt-2 text-caption text-neg-ink">{d.error}</div>}
@@ -116,7 +116,7 @@ export default function DocsChecklist({ contactId, onChange }) {
           onKeyDown={(e) => e.key === 'Enter' && add()}
           className="min-w-0 flex-1 rounded-lg border border-line2 bg-panel2 px-2.5 py-1.5 text-body outline-none"
         />
-        <button type="button" aria-label="Add doc" disabled={busy} onClick={add} className="flex-none rounded-lg border border-line2 px-3 text-body font-semibold">
+        <button type="button" aria-label="Add doc" disabled={busy} onClick={add} className="flex-none rounded-full border border-line2 px-3 text-body font-semibold">
           Add
         </button>
       </div>

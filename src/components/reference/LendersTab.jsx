@@ -105,7 +105,7 @@ export default function LendersTab() {
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
         <input aria-label="Search lenders" placeholder="Search lender, AE or notes" value={q} onChange={(e) => setQ(e.target.value)} className="min-w-[200px] flex-1 rounded-lg border border-line2 bg-panel2 px-2.5 py-1.5 text-body outline-none" />
-        <button type="button" aria-label="Add lender" onClick={() => setEditing(null)} className="rounded-lg border border-line2 px-3 py-1.5 text-body font-semibold">
+        <button type="button" aria-label="Add lender" onClick={() => setEditing(null)} className="rounded-full border border-line2 px-3 py-1.5 text-body font-semibold">
           + Add lender
         </button>
       </div>

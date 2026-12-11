@@ -22,7 +22,7 @@ export default function ThemeList({ list, pickedDay = null, onPickDay, onDial, a
       <div className={SECTION_HEAD}>
         <SectionTitle icon="calendar" count={total}>{title}</SectionTitle>
         {items.length > 0 && (
-          <button type="button" data-theme-start onClick={() => onDial(0)} className="ml-auto min-h-[34px] flex-none rounded-lg px-3 text-body font-bold text-white" style={{ background: 'var(--chrome)' }}>
+          <button type="button" data-theme-start onClick={() => onDial(0)} className="ml-auto min-h-[34px] flex-none rounded-full px-3.5 text-body font-semibold text-white" style={{ background: 'var(--chrome)' }}>
             Start dialing
           </button>
         )}

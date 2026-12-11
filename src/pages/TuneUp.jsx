@@ -10,7 +10,7 @@ import { friendlyError } from '../lib/friendlyError'
 import { loadChanges, loadApprovalRows, approvalTable, decideChange, syncRepo, commitUrl, botLabel } from '../lib/tuneUp'
 import { Loading, SkeletonRows } from '../components/ui/Skeleton'
 
-const BTN = 'min-h-[36px] rounded-lg border border-line2 px-3 font-medium hover:bg-hoverbg disabled:opacity-50'
+const BTN = 'min-h-[36px] rounded-full border border-line2 px-3 font-medium hover:bg-hoverbg disabled:opacity-50'
 
 function Proposal({ c, onDone }) {
   const [busy, setBusy] = useState(false)

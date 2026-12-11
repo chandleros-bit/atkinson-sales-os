@@ -253,7 +253,7 @@ function Spark({ values }) {
   const pts = values.map((v, i) => `${n > 1 ? (i / (n - 1)) * 260 : 0},${44 - (v / max) * 40}`).join(' ')
   return (
     <svg viewBox="0 0 260 48" preserveAspectRatio="none" className="mt-2 block h-12 w-full" role="img" aria-label="Touchpoints by day, last 30 days">
-      <polyline points={pts} fill="none" stroke="var(--chrome)" strokeWidth="2" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+      <polyline points={pts} fill="none" stroke="var(--heading)" strokeWidth="2" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
     </svg>
   )
 }
