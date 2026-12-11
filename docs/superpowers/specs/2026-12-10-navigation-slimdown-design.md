@@ -1,10 +1,11 @@
 # Navigation slim-down: Design
 
 **Date:** 2026-12-10
-**Status:** Design approved 2026-12-10. Nothing built.
+**Status:** Design approved 2026-12-10; visual notes added 2026-12-11 for the Relate restyle. Nothing built.
 **Mockups:** [Sales OS borrower panel canvas](https://claude.ai/artifact/3rQv7jYnZcYeM3aXHtd21H) (every artboard uses the new five-link sidebar; the phone artboards show the bottom tabs). Names and numbers in the mockups are samples.
 **Build order:** 1 of 6. The other five specs from 2026-12-10 assume this one has shipped:
 `2026-12-10-pipeline-quiet-limits-design.md`, `2026-12-10-record-page-design.md`, `2026-12-10-today-queue-design.md`, `2026-12-10-replies-design.md`, `2026-12-10-duet-bot-drafts-design.md`.
+**Visual style:** follows `2026-12-11-relate-restyle-design.md` (merge that branch first). The mockups on the canvas predate the restyle: take layout and content from them, colors and shapes from the visual notes below.
 
 ---
 
@@ -66,10 +67,20 @@ The All / MPG / Bayway switch stays in the top bar on every page.
 
 `canVisit()` in `src/lib/roles.js` keeps working by route. The assistant role sees Today (her Files view, per the Workbench v2 spec section 13), Pipeline and the Tasks list under More. Update the role tests for the new routes and redirects.
 
+## Visual notes
+
+- **Sidebar:** white (`bg-panel`) with a hairline right border, on the wash page background. Main links are 32px rows, `rounded-lg`. The active link is `--chrome-soft` fill with `--chrome` text and icon, weight 600; the others are `--muted`, hover `--hover`.
+- **Today count:** a small `--heading` pill with white text (neutral, not royal, because it counts both books).
+- **Saved lists:** group label in `micro` uppercase `--dim`; each list is a 32px row with its count right-aligned in `--dim`. Going quiet's count is `--neg-ink` when above zero.
+- **More:** a plain row at the bottom that opens a menu with `shadow-float`.
+- **Business switch:** the restyled pill switch. The selected tab is `--heading` fill (not royal), per restyle rule 2.
+- **Locked chip:** `rounded-full`, `border-line2`, `bg-panel`, a 14px lock icon, the business name in that business's ink color (`--bay-ink` or `--mpg-ink`), 34px tall to match the switch.
+- **Phone bottom tabs:** white bar with `shadow-float` upward; the active tab is `--chrome` with a 20 x 3px pill indicator above the label.
+
 ## Out of scope
 
 - No page is deleted in this spec. Removing dead routes later is a separate cleanup.
-- No visual restyle beyond the sidebar, bottom tabs and the locked chip.
+- The app-wide restyle; that shipped separately in `2026-12-11-relate-restyle-design.md`.
 
 ## Testing
 

@@ -1,9 +1,10 @@
 # Today (one queue): Design
 
 **Date:** 2026-12-10
-**Status:** Design approved 2026-12-10. Nothing built.
+**Status:** Design approved 2026-12-10; visual notes added 2026-12-11 for the Relate restyle. Nothing built.
 **Mockups:** [Sales OS borrower panel canvas](https://claude.ai/artifact/3rQv7jYnZcYeM3aXHtd21H), artboards "v2 Desktop: Today as a queue you clear" and "v2 Phone: Today with swipe". The v1 Today artboards are superseded. Names and numbers are samples.
 **Build order:** 4 of 6. Needs navigation, pipeline quiet limits and the record page (all 2026-12-10).
+**Visual style:** follows `2026-12-11-relate-restyle-design.md` (merge that branch first). The mockups on the canvas predate the restyle: take layout and content from them, colors and shapes from the visual notes below.
 **Supersedes:** the page layout in `2026-11-23-workbench-v2-design.md` sections 1, 4, 5, 6, 7, 9 and 10, and Overview as the landing page (`2026-11-22-overview-workbench-redesign-design.md`).
 **Keeps from Workbench v2, unchanged:** section 2 new-lead banner, section 3 hard dates, section 11 Open file, section 12 After the call (with the outcome rules below), section 13 assistant view, section 14 end-of-day wrap, and the keyboard shortcuts in section 5.
 
@@ -121,6 +122,19 @@ Top to bottom:
 ## 10. Where Overview's cards go
 
 Overview's month and book cards move to **Reports**, in a new first tab **Month**: December goals, forecast, merchants in flight, book health, rate watch, source pull-through, touchpoints, the 90-day sprint and income. They keep their current components; only their page changes. Today shows none of them.
+
+## Visual notes
+
+- **Page:** wash background. Header title "Today" in `display` (32px, -0.03em) `--heading`; the date above it in `ui` `--dim`. **+ New** is the primary pill.
+- **Queue card:** one `cc-card`. Its header strip is `--panel2`: "{N} left" in `lead` weight 600, "{M} done today" in `--dim`, then the batch progress bar (6px, `rounded-full`, `--line` track, `--heading` fill: the queue covers both books, so it stays neutral). **Power dial the calls** is a `--chrome` text link.
+- **Group labels:** `micro` uppercase weight 600, `--dim`; **Overdue** in `--neg-ink`. "Batch 2" uses the same style.
+- **Rows:** 12 x 16px padding, hairline divider. 8px business dot, name weight 600, the reason in `--muted`, age in `--dim` (`--neg-ink` when late, `--warn-ink` for new or never touched). Row actions: Call or Reply as a small primary pill (34px), Done and Snooze as 34px round secondary icon buttons (check and clock icons, `aria-label`s).
+- **Top row (next up):** the night card inside the queue card, 12px inset, `rounded-lg`: name in white, context in `--night-soft`, Call as a white pill, Open and Done as `--night-edge` outlined pills. Only one night card on screen (restyle rule 6), so hand-offs are normal rows with the bot chip (`--chrome-soft` pill).
+- **"snoozed 3x" tag:** `micro` pill, `--warn-bg` / `--warn-ink`.
+- **Outcome sheet** (Talked, Voicemail, No answer, Bad number): the standard sheet (`shadow-float`); four large secondary pills, 48px, in a 2 x 2 grid; the chosen one fills `--chrome`. Talked then shows its follow-up choices as pills and an optional note input.
+- **Snooze menu:** popover, `rounded-lg`, `shadow-float`, four 40px rows.
+- **Right column:** each block a `cc-card`. Today's numbers bars use each business's own color, with Behind `--warn-ink` / On pace `--pos-ink`. Going quiet rows are `--neg-bg` `rounded-md` with the "6 days / limit 5" text in `--neg-ink`.
+- **Phone:** saved lists as horizontal filter pills (36px); the selected one `--heading` fill, white text. Swipe right reveals a `--pos-ink` strip with a white "Done"; swipe left a `--warn-ink` strip with "Tomorrow". The hint line is `caption` `--dim`.
 
 ## Out of scope
 

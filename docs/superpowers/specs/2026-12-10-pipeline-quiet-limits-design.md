@@ -1,9 +1,10 @@
 # Pipeline: next-action sort and quiet limits: Design
 
 **Date:** 2026-12-10
-**Status:** Design approved 2026-12-10. Nothing built.
+**Status:** Design approved 2026-12-10; visual notes added 2026-12-11 for the Relate restyle. Nothing built.
 **Mockups:** [Sales OS borrower panel canvas](https://claude.ai/artifact/3rQv7jYnZcYeM3aXHtd21H), artboard "Desktop: panel docked beside Pipeline" (Lead / In process / Closing columns, a card per deal with amount, stage and days). Names and numbers are samples.
 **Build order:** 2 of 6. Needs `2026-12-10-navigation-slimdown-design.md`. Feeds "Going quiet" in `2026-12-10-today-queue-design.md`.
+**Visual style:** follows `2026-12-11-relate-restyle-design.md` (merge that branch first). The mockups on the canvas predate the restyle: take layout and content from them, colors and shapes from the visual notes below.
 **Builds on:** `2026-07-10-phase4-pipeline-board-design.md`, `2026-10-19-tier1-pipeline-flow-design.md`, `2026-10-30-arive-loans-import-design.md`, the stuck-days rules in `src/lib/priorityQueue.js` (`DEFAULT_RULES.stuck_days_by_stage`, `stuckDaysFor`, `humanTouchAt`).
 
 ---
@@ -95,6 +96,16 @@ Clicking a card opens the record page side panel (record page spec).
 
 - the Going quiet saved list and Today's right column (Today spec);
 - the Duet follow-up drafts routine, which reads the same list through FUB (Duet spec), so the rule lives in one place.
+
+## Visual notes
+
+- **Board:** sits on the wash page background. Each **group** (Lead / In process / Closing) is a label row: name in `lead` weight 600, then count and total amount in `--heading`. Totals stay neutral ink, never royal (restyle rule 2).
+- **Columns:** `bg-panel`, `rounded-card`, `border-line`, `shadow-card`, 12px padding. Header: stage name in `ui` weight 600 and the count in `--dim`.
+- **Cards:** `bg-panel`, `rounded-lg`, `border-line`, `shadow-card`, 12 x 16px padding. The left business rail stays (2px, business color).
+- **Next-action indicator** (top right, 16px icon): overdue `--neg-ink`, due today `--pos-ink`, nothing scheduled `--warn-ink`, future `--dim` with the date in `caption`.
+- **Quiet:** card fill `--neg-bg`, border `--neg-line`, and "Quiet 6d / limit 5" in `caption` weight 600 `--neg-ink`.
+- **Phone numbers:** `tel:` links styled as body text, `--chrome` on hover and focus.
+- **Quiet limits in Settings:** a simple table inside a `cc-card`; day inputs `rounded-lg`, 64px wide; Reset to defaults is a secondary pill button.
 
 ## Out of scope
 

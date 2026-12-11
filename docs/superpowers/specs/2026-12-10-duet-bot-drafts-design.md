@@ -1,9 +1,10 @@
 # Duet routines and bot drafts through FUB: Design
 
 **Date:** 2026-12-10
-**Status:** Design approved 2026-12-10. Nothing built.
+**Status:** Design approved 2026-12-10; visual notes added 2026-12-11 for the Relate restyle. Nothing built.
 **Mockups:** [Sales OS borrower panel canvas](https://claude.ai/artifact/3rQv7jYnZcYeM3aXHtd21H), "Handed to you" on the v2 Today artboards and the bot chip on the v2 borrower page. Names and numbers are samples.
 **Build order:** 6 of 6. Needs the pipeline quiet limits and Today queue specs (2026-12-10).
+**Visual style:** follows `2026-12-11-relate-restyle-design.md` (merge that branch first). The mockups on the canvas predate the restyle: take layout and content from them, colors and shapes from the visual notes below.
 **Builds on:** migration 0072 (`bot_drafts`), `src/lib/drafts.js` (approve opens Outlook through `mailto:`, logs a FUB note through `crm-action`, learning-loop fields), the Database Opportunity Agent spec (Bayway Engine), `fub-activity-sync` (notes).
 
 ---
@@ -95,6 +96,13 @@ Set up in the Duet app by Chandler. Text to paste is in the appendix.
 2. Create the FUB custom fields: `CA Quiet Info`, `CA Enrich Status`, `CA Enrich Checked`, plus the Database Opportunity Agent fields.
 3. Ship sections 1 and 3, then run Routine 2 once by hand and check one draft end to end: note in FUB, row in `bot_drafts`, shows on Today, approve opens Outlook, FUB note logged, quiet clock not reset by the bot note.
 4. Then schedule both routines.
+
+## Visual notes
+
+- **Handed to you rows** (Today): normal queue rows, not a second night card (restyle rule 6). Each carries the bot chip: `rounded-full`, `--chrome-soft` fill, `--chrome` text, "Bot". **Review** is the small primary pill; it opens the existing Drafts review, which already picks up the restyle.
+- **Bot block** (Today right column): a `cc-card`; "Drafts waiting: N" with a `--chrome` link to the Drafts list; the enrichment line ("Last night: 25 checked, 19 matched, 6 need the title rep") in `--muted`, with an overall progress bar (6px, `--line` track, `--heading` fill: neutral, per restyle rule 2).
+- **Record page bot chip:** the same pill style; "Bot paused: you're talking to him" or "Bot is following up".
+- **Sync Status:** `quiet-publish` appears in the existing sync list with the same green / amber / red dot as the other jobs.
 
 ## Out of scope
 

@@ -1,9 +1,10 @@
 # Replies (email first, texts later): Design
 
 **Date:** 2026-12-10
-**Status:** Design approved 2026-12-10. Nothing built.
+**Status:** Design approved 2026-12-10; visual notes added 2026-12-11 for the Relate restyle. Nothing built.
 **Mockups:** [Sales OS borrower panel canvas](https://claude.ai/artifact/3rQv7jYnZcYeM3aXHtd21H), "Replied to you" group on the v2 Today artboards and the conversation bubbles on "v2 Desktop: borrower full page". The mockups show a text reply; v1 of this spec covers email only. Names and numbers are samples.
 **Build order:** 5 of 6. Needs the Today queue and record page specs (2026-12-10).
+**Visual style:** follows `2026-12-11-relate-restyle-design.md` (merge that branch first). The mockups on the canvas predate the restyle: take layout and content from them, colors and shapes from the visual notes below.
 **Builds on:** `2026-07-13-phase11-activity-feed-design.md` (FUB activity sync, including the per-contact email pass), the Zoho activity sync (`zoho-activity-sync`, calls only today), migration 0027 (`activities.direction`).
 
 ---
@@ -58,6 +59,13 @@ It leaves the group when:
 ## 4. Texts later
 
 When a business texting line exists, its texts write to `activities` with `type = 'text'` and `direction`, through whatever sync or webhook that service offers. Nothing else changes: the reply rule in section 2 already compares "most recent inbound" across emails and texts, so texts start appearing in Replied to you and in the timeline without a redesign. That work gets its own short spec when the line is chosen.
+
+## Visual notes
+
+- **Replied to you rows** (Today): same row style as the Today spec. Name weight 600, then "emailed 1 hour ago" in `--dim`; the first line of the email in `--muted`, one line, truncated with an ellipsis. **Reply** is the small primary pill; Done and Snooze the round secondary icon buttons.
+- **Timeline bubbles** (record page): inbound `--panel2`, outbound `--chrome` with white text, per the record page visual notes. The email subject sits above the bubble in `caption` weight 600.
+- **Sync Status line** for "Zoho email sync appears off": `--warn-ink` text with a `--warn` dot, not an error style.
+- **Settings, automated senders list:** a `cc-card` with one address per row and a secondary pill **Add address**; inputs `rounded-lg`.
 
 ## Out of scope
 

@@ -1,9 +1,10 @@
 # Record page (borrower and merchant): Design
 
 **Date:** 2026-12-10
-**Status:** Design approved 2026-12-10. Nothing built.
+**Status:** Design approved 2026-12-10; visual notes added 2026-12-11 for the Relate restyle. Nothing built.
 **Mockups:** [Sales OS borrower panel canvas](https://claude.ai/artifact/3rQv7jYnZcYeM3aXHtd21H). Artboards: "Desktop: panel docked beside Pipeline" (side panel), "Phone: full-screen borrower", "v2 Desktop: borrower full page, two columns". Where v1 and v2 differ, v2 wins. Names and numbers are samples.
 **Build order:** 3 of 6. Needs the navigation and pipeline specs from 2026-12-10.
+**Visual style:** follows `2026-12-11-relate-restyle-design.md` (merge that branch first). The mockups on the canvas predate the restyle: take layout and content from them, colors and shapes from the visual notes below.
 **Replaces:** `PersonSheet.jsx` (the small centered popup with Hot / Warm / Cold, Schedule and tabs).
 **Builds on:** `2026-11-23-workbench-v2-design.md` (section 11 Open file and section 12 After the call), `2026-11-05-docs-in-os-design.md`, `2026-10-18-quick-actions-writeback-design.md`, `2026-10-30-arive-loans-import-design.md`, `2026-11-03-temperature-forecast-briefings-design.md`.
 
@@ -94,6 +95,21 @@ A single input with a mic button (`useSpeech`), placeholder "Add a note, or: pus
 - Before any command runs, a one-line preview with Confirm and Cancel: "Move 'Call about rate lock' to Fri 10:00 AM. Confirm?" Enter confirms.
 - If the text could be either a note or a command, it shows the command preview with a "Save as note instead" link.
 - No sending of texts or emails from the box in v1.
+
+## Visual notes
+
+- **Side panel:** `bg-panel`, full height, `border-l border-line`, `shadow-float`, 480 to 540px wide. No backdrop, so the page behind stays usable. Expand and Close are 36px icon buttons, secondary pills.
+- **Header:** name in `title` (24px, tight tracking) and `--heading`; the one-line subtitle in `--muted`. Stage chip is a pill in the person's business colors (`--bay-soft` / `--bay-line` / `--bay-ink`, or the MPG set). Temperature uses the restyled pill `TemperaturePicker`. "Last touch" is `caption` `--warn-ink` when quiet.
+- **Actions:** **Call** is the one primary pill (`Button` primary, `--chrome`). Text, Email, Book and Move stage are secondary pills. 40px tall on desktop, 44px on phone.
+- **Next step card:** the night card (`--night` midnight navy, `rounded-card`). Call now is a white pill with `--night` text; Tomorrow and Done are outlined pills in `--night-edge`. "No next step" swaps the card for a `--warn-bg` / `--warn-line` card with an **Add one** primary pill.
+- **Stage track:** 6px segments, `rounded-full`. Passed stages in the business color, the current stage in the business ink, upcoming in `--line`.
+- **Facts:** a two- or three-column grid inside a `cc-card`; labels `caption` `--dim`, values `lead`. "From Arive, imported {date}" in `caption` `--dim`. Quick fields are inline inputs, `rounded-lg`, `border-line2`, with the `--focus` ring.
+- **Docs:** `--warn-bg` block with `--warn-line` border, `rounded-lg`; the oldest doc's age in `--warn-ink`; **Text a reminder** is a secondary pill.
+- **Where it stands:** a `--panel2` well, `rounded-lg`, label in `micro` uppercase `--dim`.
+- **Timeline:** inbound emails and texts are `--panel2` bubbles; outbound are `--chrome` bubbles with white text; both `rounded-lg` with the corner nearest the sender at 8px. Calls and notes are one-line rows inside `border-line` boxes. Tabs: active tab `--text` weight 600 with a 2px `--chrome` underline.
+- **Command box:** input `rounded-lg`, 44px, `border-line2`; mic is a secondary pill icon button; Send is the primary pill. The confirm preview is a one-line `--chrome-soft` strip with Confirm (primary pill) and Cancel (ghost).
+- **Bot chip:** `rounded-full`, `--chrome-soft` fill, `--chrome` text, `caption` weight 600.
+- **Phone:** the thumb bar (Call, Text, Note, Say it) is white with `shadow-float` upward; Call is the primary pill, the rest secondary pills, all 52px tall.
 
 ## 5. Out of scope
 
