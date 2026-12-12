@@ -36,7 +36,7 @@ function Toast({ toast, onDismiss }) {
       ref={box}
       role={bad ? 'alert' : 'status'}
       data-toast={toast.tone}
-      className="os-toast-in pointer-events-auto flex max-w-[92vw] items-center gap-3 rounded-lg px-4 py-3 text-body font-semibold shadow-lg"
+      className="os-toast-in pointer-events-auto flex max-w-[92vw] items-center gap-3 rounded-lg px-4 py-3 text-body font-semibold shadow-float"
       style={{ background: bad ? 'var(--neg-ink)' : 'var(--text)', color: 'var(--panel)' }}
     >
       <span>{toast.text}</span>

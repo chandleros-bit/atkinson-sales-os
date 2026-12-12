@@ -3,26 +3,29 @@
 @tailwind utilities;
 
 :root {
-  /* Neutral chrome (light). White pages, a pale sidebar, thin borders. */
-  --bg: #FFFFFF;
+  /* Neutral chrome (light), Relate style: a cool off-white canvas, pure
+     white cards floating on it, hairline slate borders. */
+  --bg: #F5F7FE; /* page: a pale cool wash, so white cards float on it */
   --panel: #FFFFFF;
-  --panel2: #F8F9FB; /* sidebar, card footers, inner wells */
-  --hover: #F2F4F7;
-  --line: #EAECF0;
-  --line2: #DDE1E7;
-  --text: #101828;
-  --ink2: #344054; /* secondary button and control text */
-  --muted: #475467;
-  --dim: #667085;
+  --panel2: #F6F8FC; /* sidebar, card footers, inner wells */
+  --hover: #EFF3F9;
+  --line: #E2E8F0;
+  --line2: #D3DAE5;
+  --wash: #F0F4FE; /* cool lavender band behind highlighted blocks */
+  --heading: #020520; /* page titles: near-black with a violet cast */
+  --text: #14141E;
+  --ink2: #374151; /* secondary button and control text */
+  --muted: #374151;
+  --dim: #6B7280;
 
-  /* The dark focus card (Workbench "Next up", "Tomorrow"). */
-  --night: #14171F;
-  --night-raised: #2B3140; /* tag fill, divider */
-  --night-line: #3A4152; /* chip outline */
-  --night-edge: #4A5263; /* outlined button */
-  --night-text: #DDE1E8;
-  --night-soft: #B9BFCC; /* secondary text, quiet buttons */
-  --night-dim: #8E95A4; /* labels, dates */
+  /* The dark focus card (Workbench "Next up", "Tomorrow"): midnight navy. */
+  --night: #0A0E27;
+  --night-raised: #1C2242; /* tag fill, divider */
+  --night-line: #2A3155; /* chip outline */
+  --night-edge: #3A4268; /* outlined button */
+  --night-text: #E3E7F2;
+  --night-soft: #B8C0D6; /* secondary text, quiet buttons */
+  --night-dim: #8790AB; /* labels, dates */
 
   /* Sync health dot (PageHeader, Sidebar). */
   --sync-ok: #12B76A;
@@ -30,9 +33,12 @@
   --sync-error: #D92D20;
   --sync-unknown: #98A2B3;
 
-  /* Buttons and selected states: navy, so no control reads as one book. */
-  --chrome: #1F2A5C;
-  --chrome-soft: #EDEFF3; /* active sidebar item */
+  /* Buttons, links and selected states: Royal Signal, the app's one accent.
+     A deep royal, distinct from MPG's sky blue, so no control reads as a book. */
+  --chrome: #145AFF;
+  --chrome-hover: #0F4AE0;
+  --chrome-soft: #EAF0FF; /* active sidebar item, selected rows */
+  --focus: #0099FF; /* focus ring: brighter than the accent so it reads as focus */
 
   /* MPG (blue) — brand hue unchanged */
   --mpg: #26ABE0;
@@ -61,8 +67,10 @@
   --warn-ink: #B54708;
   --warn-line: #FEDF89;
 
-  /* Card chrome */
-  --card-shadow: 0 1px 2px rgba(16, 24, 40, 0.05);
+  /* Card chrome. Cards: a hairline border plus a barely-there glow.
+     Float: three soft layers for sheets, menus and side panels. */
+  --card-shadow: 0 0 4px -2px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(2, 5, 32, 0.04);
+  --float-shadow: 0 0.36px 1.8px -1.4px rgba(0, 0, 0, 0.08), 0 1.37px 6.87px -2.8px rgba(0, 0, 0, 0.07), 0 6px 30px -4.25px rgba(0, 0, 0, 0.06);
 
   /* Motion. Hover and press use fast; dialogs and toasts base; sheets and the
      phone menu slow. Reduced motion zeroes all three (below). */
@@ -71,7 +79,7 @@
   --dur-slow: 220ms;
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
   /* The one backdrop behind every sheet, dialog and the phone menu. */
-  --backdrop: rgba(16, 24, 40, 0.4);
+  --backdrop: rgba(2, 5, 32, 0.4);
 
   /* Active accent - defaults to blue; BusinessContext swaps these */
   --accent: #26ABE0;
@@ -124,21 +132,28 @@ body {
   box-shadow: var(--card-shadow);
 }
 
-/* Primary button: navy chrome. */
+/* Primary button: a Royal Signal pill. Declared after the utilities, so the
+   pill shape wins over a rounded-lg written next to it. */
 .btn-primary {
   background: var(--chrome);
   color: #FFFFFF;
+  border-radius: 9999px;
   transition: background-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
 }
 .btn-primary:active:not(:disabled) {
   transform: scale(0.98);
 }
 .btn-primary:hover {
-  background: #18214A;
+  background: var(--chrome-hover);
+}
+
+/* Page and card headings: midnight ink, tight tracking (tailwind fontSize). */
+h1 {
+  color: var(--heading);
 }
 
 :focus-visible {
-  outline: 2px solid var(--chrome);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 

@@ -58,7 +58,7 @@ function AddBox({ onAdded }) {
     }
   }
   if (!open) return (
-    <button type="button" onClick={() => setOpen(true)} className="min-h-[36px] rounded-lg border border-line2 px-3 font-medium hover:bg-hoverbg">Add partner</button>
+    <button type="button" onClick={() => setOpen(true)} className="min-h-[36px] rounded-full border border-line2 px-3 font-medium hover:bg-hoverbg">Add partner</button>
   )
   return (
     <form onSubmit={save} className="flex flex-wrap items-center gap-2 rounded-card border border-line bg-panel p-3 text-body">
@@ -69,7 +69,7 @@ function AddBox({ onAdded }) {
       <select value={f.partner_type} onChange={set('partner_type')} className={SEL}>
         {PARTNER_TYPES.map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}
       </select>
-      <button type="submit" disabled={busy} className="min-h-[36px] rounded-lg border border-line2 px-3 font-medium hover:bg-hoverbg disabled:opacity-50">{busy ? 'Saving…' : 'Save'}</button>
+      <button type="submit" disabled={busy} className="min-h-[36px] rounded-full border border-line2 px-3 font-medium hover:bg-hoverbg disabled:opacity-50">{busy ? 'Saving…' : 'Save'}</button>
       <button type="button" onClick={() => setOpen(false)} className="min-h-[36px] px-2 text-muted">Cancel</button>
     </form>
   )
@@ -188,7 +188,7 @@ export default function Partners() {
               <option value="score">Sort: score</option>
             </select>
             <span className="flex-1" />
-            <button type="button" data-har-import onClick={() => setImporting(true)} className="min-h-[36px] rounded-lg border border-line2 px-3 font-medium hover:bg-hoverbg">Import HAR CSV</button>
+            <button type="button" data-har-import onClick={() => setImporting(true)} className="min-h-[36px] rounded-full border border-line2 px-3 font-medium hover:bg-hoverbg">Import HAR CSV</button>
             <AddBox onAdded={() => reload()} />
           </div>
           {!shown.length ? (

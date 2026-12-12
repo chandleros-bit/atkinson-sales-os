@@ -130,7 +130,7 @@ export function MonthGoals({ model, now = Date.now(), className = '' }) {
         {rows.map((g) => (
           <div key={g.id} data-goal={g.id} data-status={g.status}>
             <div className="flex items-center gap-2 text-body">
-              <span className="h-2 w-2 flex-none rounded-full" style={{ background: DOT[g.book] || 'var(--chrome)' }} />
+              <span className="h-2 w-2 flex-none rounded-full" style={{ background: DOT[g.book] || 'var(--heading)' }} />
               <span className="flex-1 font-medium">{g.label}</span>
               <span className="num text-muted">
                 {g.value.toLocaleString()} / {g.target.toLocaleString()}
@@ -140,7 +140,7 @@ export function MonthGoals({ model, now = Date.now(), className = '' }) {
               </span>
             </div>
             <div className="ml-4 mt-1.5 h-1.5 overflow-hidden rounded-full bg-hoverbg">
-              <div className="h-full rounded-full" style={{ width: `${g.pct}%`, background: DOT[g.book] || 'var(--chrome)' }} />
+              <div className="h-full rounded-full" style={{ width: `${g.pct}%`, background: DOT[g.book] || 'var(--heading)' }} />
             </div>
           </div>
         ))}
@@ -157,7 +157,7 @@ export function MonthGoals({ model, now = Date.now(), className = '' }) {
 
 // ---- A4. Forecast, both books --------------------------------------------------
 
-const BAR = { funded: 'var(--chrome)', closing: 'var(--bay-ink)', low: 'var(--bay-mid)', high: 'var(--bay-pale)' }
+const BAR = { funded: 'var(--heading)', closing: 'var(--bay-ink)', low: 'var(--bay-mid)', high: 'var(--bay-pale)' }
 
 function BayHalf({ f, goal }) {
   const top = Math.max(goal || 0, f.high, 1)

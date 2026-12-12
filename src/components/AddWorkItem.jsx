@@ -181,7 +181,7 @@ export default function AddWorkItem({ defaultBook = 'bay', initial = null, onClo
             {suggested.length > 0 && (
               <div className="mb-2 flex flex-wrap gap-2">
                 {suggested.map((p) => (
-                  <button key={p.id} type="button" onClick={() => pickLead(p)} className="min-h-[36px] rounded-lg border border-line2 px-3 text-body font-semibold">
+                  <button key={p.id} type="button" onClick={() => pickLead(p)} className="min-h-[36px] rounded-full border border-line2 px-3 text-body font-semibold">
                     Link to {personLabel(p)}?
                   </button>
                 ))}

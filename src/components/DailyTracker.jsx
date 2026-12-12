@@ -97,7 +97,7 @@ export default function DailyTracker({ initialDay }) {
           {rows.length > 0 && (
             <div className="flex flex-wrap gap-2">
               {fresh.length > 0 && (
-                <button type="button" onClick={() => copy(fresh)} className="min-h-[40px] rounded-lg border border-line2 px-3 text-body font-semibold">
+                <button type="button" onClick={() => copy(fresh)} className="min-h-[40px] rounded-full border border-line2 px-3 text-body font-semibold">
                   Copy new rows only ({fresh.length})
                 </button>
               )}

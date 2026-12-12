@@ -47,8 +47,8 @@ const CONTAINER = {
 }
 // Bottom sheets clear the iPhone home bar.
 const PANEL = {
-  sheet: 'os-sheet-in max-h-[90vh] w-full overflow-y-auto rounded-t-card border border-line bg-panel p-5 pb-[calc(20px+env(safe-area-inset-bottom))] sm:rounded-card sm:pb-5',
-  dialog: 'os-dialog-in max-h-[90vh] w-full overflow-y-auto rounded-card border border-line bg-panel p-5',
+  sheet: 'os-sheet-in max-h-[90vh] w-full overflow-y-auto rounded-t-card border border-line bg-panel shadow-float p-5 pb-[calc(20px+env(safe-area-inset-bottom))] sm:rounded-card sm:pb-5',
+  dialog: 'os-dialog-in max-h-[90vh] w-full overflow-y-auto rounded-card border border-line bg-panel p-5 shadow-float',
   drawer: 'os-drawer-in h-full',
   bare: 'os-dialog-in',
 }

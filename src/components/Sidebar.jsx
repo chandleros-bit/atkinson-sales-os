@@ -63,7 +63,7 @@ function Item({ to, icon, on, children, badge, onNavigate, sync }) {
       aria-current={on ? 'page' : undefined}
       className={`flex min-h-[32px] items-center gap-2.5 rounded-lg px-2.5 text-body ${
         on
-          ? 'bg-[color:var(--chrome-soft)] font-semibold text-[color:var(--text)]'
+          ? 'bg-[color:var(--chrome-soft)] font-semibold text-[color:var(--chrome)]'
           : 'font-medium text-muted hover:bg-hoverbg hover:text-[color:var(--text)]'
       }`}
     >
@@ -99,7 +99,7 @@ export default function Sidebar({ onNavigate }) {
   const initials = shownName.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase()
 
   return (
-    <aside className="flex h-full w-[216px] flex-none flex-col gap-3 overflow-y-auto border-r border-line bg-panel2 px-3 py-4">
+    <aside className="flex h-full w-[216px] flex-none flex-col gap-3 overflow-y-auto border-r border-line bg-panel px-3 py-4">
       <div className="flex items-center gap-2 px-1">
         <LogoMark size={26} />
         <div className="truncate text-ui font-bold tracking-[-0.3px]">

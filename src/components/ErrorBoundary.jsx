@@ -42,7 +42,7 @@ export default class ErrorBoundary extends Component {
         </p>
         <div className="mt-5 flex justify-center gap-3">
           <Button onClick={() => window.location.reload()}>Reload</Button>
-          <a href="/" className="flex min-h-[40px] items-center rounded-lg border border-line2 px-4 text-body font-semibold text-ink2">
+          <a href="/" className="flex min-h-[40px] items-center rounded-full border border-line2 px-4 text-body font-semibold text-ink2">
             Go to Overview
           </a>
         </div>

@@ -52,7 +52,7 @@ export default function QuickAddMenu({ onPick, showLead = false, showVisit = fal
         <div
           role="menu"
           aria-label="New"
-          className="absolute right-0 top-[46px] z-30 w-[200px] rounded-lg border border-line bg-panel p-1 shadow-lg"
+          className="absolute right-0 top-[46px] z-30 w-[200px] rounded-lg border border-line bg-panel p-1 shadow-float"
         >
           {items.map((it) => (
             <button
