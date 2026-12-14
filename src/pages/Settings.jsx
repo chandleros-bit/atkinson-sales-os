@@ -6,6 +6,7 @@ import { supabase, isDemoMode } from '../lib/supabase'
 import { resolveForecast } from '../lib/forecast'
 import { refreshForecastInputs } from '../lib/useForecastInputs'
 import Button from '../components/ui/Button'
+import QuietLimits from '../components/QuietLimits'
 
 const FIELDS = [
   ['temp_odds', 'hot', 'Hot odds', '%'],
@@ -105,6 +106,7 @@ export default function Settings() {
           {status && <span className="text-body text-muted">{status}</span>}
         </div>
       </section>
+      <QuietLimits />
       <section className="mt-4 max-w-xl rounded-card border border-line bg-panel p-5 text-body">
         <h3 className="text-ui font-semibold">Lead temperature</h3>
         <p className="mt-1 text-muted">Rate the leads you've already called, one at a time.</p>
