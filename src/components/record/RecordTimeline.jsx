@@ -119,6 +119,8 @@ export const CommandBox = forwardRef(function CommandBox({ rec, biz, nextTask, t
   const speech = useSpeech({ onFinal: (t) => setText((x) => `${x ? `${x} ` : ''}${t}`.trim()) })
 
   const contactId = rec.person.id
+  const current = useRef(contactId)
+  current.current = contactId
   useImperativeHandle(ref, () => ({
     focus: (prefill) => {
       if (prefill) {
@@ -127,7 +129,9 @@ export const CommandBox = forwardRef(function CommandBox({ rec, biz, nextTask, t
       }
       input.current?.focus()
     },
-    listen: () => speech.start(),
+    listen: () => {
+      if (speechSupported()) speech.start()
+    },
   }))
 
   // A typed command and its preview belong to one person and one next step.
@@ -145,6 +149,9 @@ export const CommandBox = forwardRef(function CommandBox({ rec, biz, nextTask, t
   const run = async (cmd) => {
     if (working.current) return
     working.current = true
+    const startedFor = contactId
+    // True once the person on screen is no longer the one this save was for.
+    const moved = () => current.current !== startedFor
     setBusy(true)
     setMsg(null)
     try {
@@ -169,6 +176,7 @@ export const CommandBox = forwardRef(function CommandBox({ rec, biz, nextTask, t
         if (error) sum = { ...sum, tone: 'partial', text: `${sum.text}. It is not on the calendar: ${error.message || 'could not save it'}.` }
         else notifyContactEventsChanged()
       }
+      if (moved()) return
       setMsg(sum)
       // The box clears once the CRM write went through, even if the calendar
       // entry then failed: leaving the text would invite a duplicate task.
@@ -177,7 +185,7 @@ export const CommandBox = forwardRef(function CommandBox({ rec, biz, nextTask, t
         setPreview(null)
       }
     } catch (e) {
-      setMsg({ tone: 'error', text: `Not saved: ${e?.message || 'something went wrong'}` })
+      if (!moved()) setMsg({ tone: 'error', text: `Not saved: ${e?.message || 'something went wrong'}` })
     } finally {
       working.current = false
       setBusy(false)
@@ -244,9 +252,8 @@ export const CommandBox = forwardRef(function CommandBox({ rec, biz, nextTask, t
           Send
         </Button>
       </div>
-      {speech.error && <div className="text-caption text-neg-ink">{speech.error}</div>}
-      <div role="status" className={`text-caption ${MSG_TONE[msg?.tone] || 'text-dim'}`}>
-        {msg?.text || ''}
+      <div role="status" className={`text-caption ${msg ? MSG_TONE[msg.tone] || 'text-dim' : speech.error ? 'text-neg-ink' : 'text-dim'}`}>
+        {msg?.text || speech.error || ''}
       </div>
     </div>
   )

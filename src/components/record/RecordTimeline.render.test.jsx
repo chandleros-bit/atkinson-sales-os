@@ -369,6 +369,41 @@ describe('CommandBox, more commands and state', () => {
   })
 })
 
+describe('CommandBox, late results and dictation', () => {
+  it('a save that finishes after switching contacts leaves the new contact\'s box and message alone', async () => {
+    let release
+    gate = new Promise((r) => (release = r))
+    host = document.createElement('div')
+    document.body.appendChild(host)
+    const root = createRoot(host)
+    await act(async () => root.render(box()))
+    await type(input(), 'note for A')
+    await enter()
+    await act(async () => root.render(box({ rec: rec({ person: { id: 'c2', name: 'Other' } }) })))
+    await type(input(), 'typing for B')
+    await act(async () => release())
+    expect(input().value).toBe('typing for B')
+    expect(document.querySelector('[role="status"]').textContent).toBe('')
+  })
+
+  it('shows the dictation error in the status region, in the error colour', async () => {
+    speech = { ...speech, error: 'Microphone access is blocked.' }
+    await render(box())
+    const region = document.querySelector('[role="status"]')
+    expect(region.textContent).toBe('Microphone access is blocked.')
+    expect(region.className).toContain('text-neg-ink')
+    expect(document.querySelectorAll('[role="alert"]').length).toBe(0)
+  })
+
+  it('listen() does nothing when dictation is not supported', async () => {
+    supported = false
+    const ref = React.createRef()
+    await render(h(CommandBox, { ref, rec: rec(), biz: 'bay', nextTask: null, targets: [], limited: false }))
+    ref.current.listen()
+    expect(speech.start).not.toHaveBeenCalled()
+  })
+})
+
 describe('Timeline tabs', () => {
   it('the tabs control a labelled panel and the arrow keys move between them', async () => {
     const el = await render(h(Timeline, { rec: rec(), biz: 'bay' }))
