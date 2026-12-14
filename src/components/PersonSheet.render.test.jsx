@@ -11,7 +11,7 @@ import { MemoryRouter } from 'react-router-dom'
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
 const invoke = vi.fn()
-const DATA = { company: null, biz: 'bay', notes: [], firstNote: null, activity: [], board: null, signal: null, priority: null, tasks: [], onBoard: false, docs: [] }
+const DATA = { company: null, biz: 'bay', notes: [], firstNote: null, activity: [], board: null, signal: null, signals: [], priority: null, tasks: [], onBoard: false, docs: [] }
 
 function query(table) {
   const q = {}
@@ -39,7 +39,7 @@ function query(table) {
     return { data: null, error: null }
   }
   q.then = (resolve) =>
-    resolve({ data: table === 'activities' ? (typed ? DATA.activity : DATA.notes) : table === 'v_tasks' ? DATA.tasks : table === 'borrower_docs' ? DATA.docs : [], error: null })
+    resolve({ data: table === 'activities' ? (typed ? DATA.activity : DATA.notes) : table === 'v_tasks' ? DATA.tasks : table === 'v_lead_signals' ? DATA.signals : table === 'borrower_docs' ? DATA.docs : [], error: null })
   return q
 }
 
@@ -58,6 +58,7 @@ vi.mock('./LogVisitDialog', () => ({
 
 const { PersonSheetHost } = await import('./PersonSheet')
 const { default: PersonLink } = await import('./PersonLink')
+const { refreshPriorityQueue } = await import('../lib/usePriorityQueue')
 
 beforeEach(() => {
   document.body.innerHTML = ''
@@ -69,6 +70,7 @@ beforeEach(() => {
   DATA.onBoard = false
   DATA.board = null
   DATA.signal = null
+  DATA.signals = []
   DATA.priority = null
   DATA.tasks = []
   DATA.activity = []
@@ -205,6 +207,21 @@ describe('contact card tabs', () => {
     expect(dialog.querySelector('[data-stage-step]').getAttribute('data-stage-step')).toBe('5')
     expect(dialog.querySelector('[data-health="overdue"]')).not.toBe(null)
     expect(dialog.querySelector('[data-priority]').textContent).toBe('Priority score 88 · Engagement: high')
+  })
+
+  it('measures quiet from the real touches, not just the stage date', async () => {
+    const day = 86400000
+    const ago = (n) => new Date(Date.now() - n * day).toISOString()
+    DATA.board = { ...DATA.board, stage: 'Contacted/Working', stage_since: ago(9), open_task_count: 1, oldest_open_due_at: ago(-3) }
+    DATA.signals = [{ id: 'c1', business_id: 'bay', stage: 'Contacted/Working', last_outbound_at: ago(1) }]
+    await act(async () => { await refreshPriorityQueue() })
+    let dialog = await open()
+    expect(dialog.querySelector('[data-health="quiet"]')).toBe(null)
+    document.body.innerHTML = ''
+    DATA.signals = [{ id: 'c1', business_id: 'bay', stage: 'Contacted/Working', last_outbound_at: ago(9) }]
+    await act(async () => { await refreshPriorityQueue() })
+    dialog = await open()
+    expect(dialog.querySelector('[data-health="quiet"]').textContent).toBe('Quiet 9d / limit 5')
   })
 
   it('Activity lists calls, texts, emails and appointments', async () => {

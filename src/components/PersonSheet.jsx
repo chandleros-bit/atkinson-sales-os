@@ -13,6 +13,7 @@ import { useContactNotes } from '../lib/contactNotes'
 import { useContactCard } from '../lib/useContactCard'
 import { cardTabs, detailRows, loanView, priorityLine } from '../lib/contactCard'
 import { TYPE_META, groupByDay, timeOfDay } from '../lib/activity'
+import { withSignals } from '../lib/quiet'
 import HealthPills from './HealthPills'
 import StageProgress from './StageProgress'
 import DocsChecklist from './DocsChecklist'
@@ -215,7 +216,7 @@ export default function PersonSheet({ id, initial = null, onClose }) {
   const [board, setBoard] = useState(null)
   const [missing, setMissing] = useState(false)
   const [failed, setFailed] = useState(null)
-  const { rules } = usePriorityQueue()
+  const { rules, signals } = usePriorityQueue()
   const notes = useContactNotes(id)
   const extra = useContactCard(person ? id : null, person?.business_id)
   const [tab, setTab] = useState('notes')
@@ -265,7 +266,8 @@ export default function PersonSheet({ id, initial = null, onClose }) {
   const ratings = useLeadRatings()
   const { role } = useAuth() || {}
   const rating = person ? ratings.get(person.id) || null : null
-  const h = board && rules ? cardHealth({ ...board, temperature: rating?.temperature, rating }, rules) : null
+  // The board row has no touch columns; v_lead_signals does (same merge as the board).
+  const h = board && rules ? cardHealth({ ...withSignals([board], signals)[0], temperature: rating?.temperature, rating }, rules) : null
   const priority = priorityLine(extra.priority)
   const tabs = cardTabs(biz)
 

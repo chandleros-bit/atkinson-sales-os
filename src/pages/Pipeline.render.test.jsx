@@ -399,6 +399,7 @@ describe('Pipeline card health', () => {
     expect(cardEl('a').querySelector('[data-health="stuck"]')).toBeNull()
     expect(column('Contacted/Working').querySelector('[data-col-count]').textContent).toBe('2')
     expect(column('Contacted/Working').textContent).toContain('1 overdue')
+    expect(column('Contacted/Working').textContent).not.toContain('quiet')
     expect(cardsIn('Contacted/Working')).toEqual(['a', 'b'])
   })
 
