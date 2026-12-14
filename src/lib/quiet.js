@@ -11,7 +11,11 @@ const later = (a, b) => (!a ? b || null : !b ? a : ms(a) >= ms(b) ? a : b)
 // Days before a deal in this stage is quiet; null = never.
 export function quietLimitFor(stage, rules) {
   const by = rules?.quiet_days_by_stage || {}
-  return Object.prototype.hasOwnProperty.call(by, stage) ? by[stage] : rules?.quiet_days ?? null
+  if (Object.prototype.hasOwnProperty.call(by, stage)) return by[stage]
+  // Parked leads (MPG's plain 'Nurture') are never quiet unless a limit is
+  // set explicitly, matching stuck_days_by_stage and priorityQueue's isExcluded.
+  if (/nurture/i.test(stage || '')) return null
+  return rules?.quiet_days ?? null
 }
 
 // The latest touch: logged calls / notes / inbound (humanTouchAt), a stage

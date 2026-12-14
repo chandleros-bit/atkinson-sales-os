@@ -55,6 +55,18 @@ describe('quietFor', () => {
     expect(quietFor(row({ stage: 'Lost', last_outbound_at: daysAgo(90) }), rules, NOW)).toBeNull()
     expect(quietFor(row({ last_outbound_at: daysAgo(90) }), { ...rules, quiet_days_by_stage: { 'Application Received': null } }, NOW)).toBeNull()
   })
+  it('never for MPG plain Nurture, but Bayway Nurture / Credit Repair keeps its limit', () => {
+    expect(quietFor(row({ business_id: 'mpg', stage: 'Nurture', last_outbound_at: daysAgo(30) }), rules, NOW)).toBeNull()
+    expect(quietLimitFor('Nurture / Credit Repair', rules)).toBe(30)
+  })
+  it('CRM last activity counts as a touch only when the fallback rule is on', () => {
+    const r = row({ last_outbound_at: daysAgo(9), crm_last_activity_at: daysAgo(1) })
+    expect(quietFor(r, rules, NOW)).toBeNull()
+    expect(quietFor(r, { ...rules, use_crm_last_activity_fallback: false }, NOW)).not.toBeNull()
+  })
+  it('is null with no touches and no created date', () => {
+    expect(quietFor(row(), rules, NOW)).toBeNull()
+  })
   it('works for MPG stages', () => {
     expect(quietFor(row({ business_id: 'mpg', stage: 'Open', last_outbound_at: daysAgo(4) }), rules, NOW).limit).toBe(3)
   })
