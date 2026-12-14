@@ -14,7 +14,8 @@ const monthOf = (now) => {
   const d = new Date(now)
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`
 }
-const byDateAsc = (k) => (a, b) => String(a[k] || '9999').localeCompare(String(b[k] || '9999'))
+// Closing date soonest first, then bigger loans first (same tie-break as loansInFlight).
+const byDateAsc = (k) => (a, b) => String(a[k] || '9999').localeCompare(String(b[k] || '9999')) || Number(b.amount || 0) - Number(a.amount || 0)
 
 export function loanCard(l, stage) {
   return {
@@ -38,7 +39,7 @@ export function closingColumns(loans, now = Date.now()) {
   const month = monthOf(now)
   const cards = { Processing: [], 'Clear to Close': [], 'Funded this month': [] }
   for (const l of loans || []) {
-    if ((l.business_id ?? 'bay') !== 'bay' || isScenario(l)) continue
+    if ((l.business_id ?? 'bay') !== 'bay' || isScenario(l) || l.role === 'assisted') continue
     if (l.funded_on || l.stage_group === 'funded') {
       if (String(l.funded_on || '').slice(0, 7) === month) cards['Funded this month'].push(loanCard(l, 'Funded this month'))
       continue

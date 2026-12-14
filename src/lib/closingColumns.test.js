@@ -30,6 +30,18 @@ describe('closingColumns', () => {
   })
 })
 
+describe('assisted loans and ties', () => {
+  it('leaves a colleague\'s (assisted) loan off the board and keeps its contact', () => {
+    const cols = closingColumns([loan({ id: 'a1', role: 'assisted', contact_id: 'a' }), loan({ id: 'p1', role: 'primary' }), loan({ id: 'n1', role: null })], NOW)
+    expect(cols.flatMap((c) => c.cards.map((k) => k.loan_id)).sort()).toEqual(['n1', 'p1'])
+    expect(withoutClosingContacts([{ id: 'a' }], cols).map((r) => r.id)).toEqual(['a'])
+  })
+  it('breaks closing-date ties by bigger amount first', () => {
+    const cols = closingColumns([loan({ id: 's', amount: 100000 }), loan({ id: 'b', amount: 500000 })], NOW)
+    expect(cols[0].cards.map((k) => k.loan_id)).toEqual(['b', 's'])
+  })
+})
+
 describe('withoutClosingContacts', () => {
   it('hides a contact whose loan sits in a Closing column', () => {
     const cols = closingColumns([loan({ id: 'p1', contact_id: 'a' })], NOW)
