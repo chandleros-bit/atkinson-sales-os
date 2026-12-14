@@ -5,23 +5,23 @@
 // calls the paid Anthropic API, so it needs the cron secret.
 // Env: ANTHROPIC_API_KEY (optional; template sentences without it),
 // WHERE_MODEL (default claude-haiku-5-5).
-import { serviceClient, logSync } from '../_shared/db.ts'
+import { serviceClient, logSync, fetchAll } from '../_shared/db.ts'
 import { denyUnlessCron, safeEqual } from '../_shared/cron-auth.ts'
 import { serveMonitored } from '../_shared/monitor.ts'
-import { systemPrompt, userPrompt, cleanSummary, templateSummary, type StandFacts } from '../_shared/where-it-stands.ts'
+import { withCors } from '../_shared/cors.ts'
+import { systemPrompt, userPrompt, cleanSummary, templateSummary, pickCandidates, summaryToWrite, runBudgeted, type StandFacts } from '../_shared/where-it-stands.ts'
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const MAX = 200
+const CONCURRENCY = 4
+const BUDGET_MS = 100_000 // stop starting contacts after ~100 s (the job's timeout is 150 s)
 const DAY = 86_400_000
-const days = (iso: string | null, now: number) => (iso ? Math.max(0, Math.floor((now - new Date(iso).getTime()) / DAY)) : null)
-const latest = (...xs: (string | null | undefined)[]) =>
-  xs.reduce<string | null>((a, b) => (!b ? a : !a || new Date(b) > new Date(a) ? b : a), null)
-
-function anthropicAsk(apiKey: string, model: string) {
+const days = (iso: string | null, now: number) => (iso ? Math.mafunction anthropicAsk(apiKey: string, model: string) {
   return async (system: string, user: string) => {
     const res = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
       headers: { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+      signal: AbortSignal.timeout(20_000),
       // Thinking off: it counts against max_tokens and a note needs none (see opportunity-nightly).
       body: JSON.stringify({ model, max_tokens: 600, thinking: { type: 'disabled' }, system, messages: [{ role: 'user', content: user }] }),
     })
@@ -32,20 +32,28 @@ function anthropicAsk(apiKey: string, model: string) {
   }
 }
 
+// Live people in both books, no summary first then oldest summary, the cap
+// split fairly between the books (pickCandidates).
 // deno-lint-ignore no-explicit-any
 async function activeIds(db: any): Promise<string[]> {
-  const [bay, mpg] = await Promise.all([
-    db.from('v_active_pipeline').select('id').eq('business_id', 'bay').order('id').limit(MAX),
-    db.from('v_mpg_contacts').select('id').order('id').limit(MAX),
+  const [bay, mpg, sums] = await Promise.all([
+    fetchAll(() => db.from('v_active_pipeline').select('id, stage').eq('business_id', 'bay').order('id')),
+    fetchAll(() => db.from('v_mpg_contacts').select('id, stage').order('id')),
+    fetchAll(() => db.from('contact_summaries').select('contact_id, generated_at').order('contact_id')),
   ])
-  if (bay.error) throw new Error(`v_active_pipeline: ${bay.error.message}`)
+  const generatedAt = new Map<string, string>(sums.map((r: { contact_id: string; generated_at: string }) => [r.contact_id, r.generated_at]))
+  return pickCandidates({ bay, mpg, generatedAt, cap: MAX })
+}
+
+v_active_pipeline: ${bay.error.message}`)
   if (mpg.error) throw new Error(`v_mpg_contacts: ${mpg.error.message}`)
   return [...(bay.data ?? []), ...(mpg.data ?? [])].map((r: { id: string }) => r.id).slice(0, MAX)
 }
 
 // deno-lint-ignore no-explicit-any
 async function loadFacts(db: any, id: string, now: number): Promise<StandFacts | null> {
-  const { data: c } = await db.from('contacts').select('id, name, business_id, stage_key, stage_since').eq('id', id).maybeSingle()
+  const { data: c, error: cErr } = await db.from('contacts').select('id, name, business_id, stage_key, stage_since').eq('id', id).maybeSingle()
+  if (cErr) throw new Error(`contacts: ${cErr.message}`)
   if (!c) return null
   const [touches, acts, tasks, loans, board] = await Promise.all([
     // v_contact_touches covers every contact; v_lead_signals drops snoozed,
@@ -59,6 +67,9 @@ async function loadFacts(db: any, id: string, now: number): Promise<StandFacts |
       : { data: [] },
     c.business_id === 'bay' ? db.from('v_active_pipeline').select('docs_outstanding').eq('id', id).maybeSingle() : { data: null },
   ])
+  for (const [name, r] of [['v_contact_touches', touches], ['activities', acts], ['v_tasks', tasks], ['loans', loans], ['v_active_pipeline', board]] as const) {
+    if (r.error) throw new Error(`${name}: ${r.error.message}`)
+  }
   const t = touches.data
   const touch = latest(t?.last_outbound_at, t?.last_inbound_at, t?.crm_last_activity_at)
   const task = tasks.data?.[0]
@@ -79,7 +90,7 @@ async function loadFacts(db: any, id: string, now: number): Promise<StandFacts |
   }
 }
 
-serveMonitored('where-it-stands', async (req) => {
+serveMonitored('where-it-stands', withCors(async (req) => {
   const db = serviceClient()
   const denied = await denyUnlessCron(req, { db, allowOwner: true })
   if (denied) return denied
@@ -92,38 +103,53 @@ serveMonitored('where-it-stands', async (req) => {
   if (!isCron && !one) return Response.json({ ok: false, error: 'contact_id (a UUID) is required' }, { status: 400 })
   if (body?.contact_id != null && !one) return Response.json({ ok: false, error: 'contact_id must be a UUID' }, { status: 400 })
   const now = Date.now()
+  let ids: string[]
   try {
-    const ids = one ? [one] : await activeIds(db)
-    const apiKey = Deno.env.get('ANTHROPIC_API_KEY')
-    const ask = apiKey ? anthropicAsk(apiKey, Deno.env.get('WHERE_MODEL') ?? 'claude-haiku-5-5') : null
-    let written = 0
-    let template = 0
-    for (const id of ids) {
+    ids = one ? [one] : await activeIds(db)
+  } catch (e) {
+    // Only the batch writes sync_log; the after-call path writes nothing.
+    if (!one) await logSync(db, 'where-it-stands', 'error', 0, (e as Error).message)
+    return Response.json({ ok: false, error: (e as Error).message }, { status: 500 })
+  }
+  const apiKey = Deno.env.get('ANTHROPIC_API_KEY')
+  const ask = apiKey ? anthropicAsk(apiKey, Deno.env.get('WHERE_MODEL') ?? 'claude-haiku-5-5') : null
+  let written = 0
+  let template = 0
+  let failed = 0
+  let firstError = ''
+  const { left } = await runBudgeted(ids, async (id) => {
+    try {
       const facts = await loadFacts(db, id, now)
-      if (!facts) continue
-      let text: string | null = null
+      if (!facts) return
+      let model: string | null = null
       if (ask) {
         try {
-          text = cleanSummary(await ask(systemPrompt(), userPrompt(facts)))
+          model = cleanSummary(await ask(systemPrompt(), userPrompt(facts)))
         } catch (e) {
           console.error(`where-it-stands ${id}: ${(e as Error).message}`)
         }
       }
-      if (!text) {
-        text = templateSummary(facts)
-        template++
-      }
+      const { data: row, error: rErr } = await db.from('contact_summaries').select('contact_id').eq('contact_id', id).maybeSingle()
+      if (rErr) throw new Error(`contact_summaries: ${rErr.message}`)
+      const text = summaryToWrite(model, !!row, templateSummary(facts))
+      if (!text) return // the model failed and an older summary stays
       const { error } = await db.from('contact_summaries').upsert(
         { contact_id: id, summary: text, source: one ? 'after_call' : 'nightly', generated_at: new Date().toISOString() },
         { onConflict: 'contact_id' },
       )
       if (error) throw new Error(`contact_summaries: ${error.message}`)
       written++
+      if (!model) template++
+    } catch (e) {
+      failed++
+      firstError ||= (e as Error).message
+      console.error(`where-it-stands ${id}: ${(e as Error).message}`)
     }
-    if (!one) await logSync(db, 'where-it-stands', 'ok', written, `${written} summaries, ${template} template`)
-    return Response.json({ ok: true, written, template })
-  } catch (e) {
-    await logSync(db, 'where-it-stands', 'error', 0, (e as Error).message)
-    return Response.json({ ok: false, error: (e as Error).message }, { status: 500 })
+  }, { concurrency: CONCURRENCY, budgetMs: BUDGET_MS })
+  const allFailed = ids.length > 0 && failed === ids.length
+  if (!one) {
+    await logSync(db, 'where-it-stands', allFailed ? 'error' : 'ok', written,
+      `${written} written, ${template} template, ${failed} failed, ${left} left for tomorrow${firstError ? `; first error: ${firstError}` : ''}`)
   }
-})
+  return Response.json({ ok: !allFailed, written, template, failed, left }, { status: allFailed ? 500 : 200 })
+}))

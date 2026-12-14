@@ -18,8 +18,25 @@ export const systemPrompt = () =>
 
 export const userPrompt = (f: StandFacts) => JSON.stringify(f)
 
+// Sentences, without splitting on decimals ("6.5") or month abbreviations
+// ("Dec. 20"); an unterminated last sentence is kept.
+const ABBREV = /\b(?:jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec|mr|mrs|ms|dr|st|vs|no)\.$/i
+export function splitSentences(t: string): string[] {
+  const parts = t.split(/(?<=[.?])\s+(?=[A-Z])/)
+  const out: string[] = []
+  for (const p of parts) {
+    if (out.length && ABBREV.test(out[out.length - 1])) out[out.length - 1] += ` ${p}`
+    else out.push(p)
+  }
+  return out.map((x) => x.trim()).filter(Boolean)
+}
+
+// Nothing the note says may sound like a rate, a payment, a dollar figure or an approval.
+const BANNED = /%|\brates?\b|\bapprov|\bpayments?\b|\$\d/i
+
 // The model's reply, made safe to show: dashes and exclamation points out,
-// at most three sentences. null = use the template.
+// at most three sentences. null = not usable (empty, too long, or it mentions
+// a rate, payment or approval); the caller keeps the old row or uses the template.
 export function cleanSummary(text: string | null | undefined): string | null {
   const t = String(text || '')
     .replace(/\s*[—–]\s*/g, ', ')
@@ -27,8 +44,54 @@ export function cleanSummary(text: string | null | undefined): string | null {
     .replace(/\s+/g, ' ')
     .trim()
   if (!t || t.length > 600) return null
-  const sentences = t.match(/[^.?]+[.?]+/g) || [t]
-  return sentences.slice(0, 3).map((s) => s.trim()).join(' ')
+  const out = splitSentences(t).slice(0, 3).join(' ')
+  return BANNED.test(out) ? null : out
+}
+
+// End-of-road stages are not worth a nightly model call (MPG_STAGES names:
+// Closed Non-Compatible, Nurture; Bayway: Lost, Nurture / Credit Repair).
+const END_STAGES = new Set(['lost', 'nurture / credit repair', 'nurture', 'closed non-compatible'])
+export const isEndStage = (stage: string | null | undefined) => END_STAGES.has(String(stage ?? '').trim().toLowerCase())
+
+type Cand = { id: string; stage: string | null }
+
+// Who to refresh: live stages only, people with no summary first, then the
+// oldest summary. The cap is split evenly between the books; slots one book
+// doesn't use go to the other.
+export function pickCandidates({ bay, mpg, generatedAt, cap = 200 }: {
+  bay: Cand[]; mpg: Cand[]; generatedAt: Map<string, string>; cap?: number
+}): string[] {
+  const order = (rows: Cand[]) =>
+    rows
+      .filter((r) => !isEndStage(r.stage))
+      .map((r) => ({ id: r.id, at: generatedAt.get(r.id) ?? null }))
+      .sort((x, y) => (x.at === y.at ? 0 : x.at === null ? -1 : y.at === null ? 1 : x.at < y.at ? -1 : 1))
+      .map((r) => r.id)
+  const b = order(bay)
+  const m = order(mpg)
+  const half = Math.floor(cap / 2)
+  const takeB = Math.min(b.length, Math.max(half, cap - m.length))
+  const takeM = Math.min(m.length, cap - takeB)
+  return [...b.slice(0, takeB), ...m.slice(0, takeM)]
+}
+
+// What to write: the model's text if it passed the check; otherwise leave an
+// existing row alone (null) and only write the template when there is none.
+export function summaryToWrite(modelText: string | null, hasRow: boolean, template: string): string | null {
+  if (modelText) return modelText
+  return hasRow ? null : template
+}
+
+// Runs worker over items with limited concurrency and stops STARTING new items
+// once budgetMs has passed. left = items never started.
+export async function runBudgeted<T>(items: T[], worker: (x: T) => Promise<void>, { concurrency = 4, budgetMs = 100_000, now = () => Date.now() } = {}) {
+  const start = now()
+  let next = 0
+  const lane = async () => {
+    while (next < items.length && now() - start < budgetMs) await worker(items[next++])
+  }
+  await Promise.all(Array.from({ length: concurrency }, lane))
+  return { left: items.length - next }
 }
 
 const day = (iso: string) => new Date(`${iso.slice(0, 10)}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
