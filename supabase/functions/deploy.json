@@ -18,6 +18,7 @@
     "score-fub-leads": { "verifyJwt": false, "caller": "pg_cron (x-cron-secret)" },
     "sheets-docs-sync": { "verifyJwt": false, "caller": "pg_cron (x-cron-secret)" },
     "slack-alerts": { "verifyJwt": false, "caller": "pg_cron (x-cron-secret)" },
+    "where-it-stands": { "verifyJwt": false, "caller": "pg_cron (x-cron-secret) or the owner's app after a call; denyUnlessCron with allowOwner" },
     "zoho-activity-sync": { "verifyJwt": false, "caller": "pg_cron (x-cron-secret)" },
     "zoho-sync": { "verifyJwt": false, "caller": "pg_cron (x-cron-secret)" },
     "zoho-task-sync": { "verifyJwt": false, "caller": "pg_cron (x-cron-secret)" }
