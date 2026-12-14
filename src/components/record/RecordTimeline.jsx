@@ -2,7 +2,7 @@
 // saves a note or runs one confirmed command for this person. Every write goes
 // through crm-action (invokeCrmAction), so the server's own checks apply: a
 // "move to <stage>" is a set_stage request, never a direct stage write.
-import { forwardRef, useImperativeHandle, useRef, useState } from 'react'
+import { forwardRef, useEffect, useId, useImperativeHandle, useRef, useState } from 'react'
 import Button, { buttonClass } from '../ui/Button'
 import ContactTasks from '../ContactTasks'
 import DocsChecklist from '../DocsChecklist'
@@ -11,7 +11,7 @@ import { parseRecordCommand } from '../../lib/voiceTask'
 import { buildActionRequest, summarizeResult } from '../../lib/crmActions'
 import { invokeCrmAction } from '../../lib/writeback'
 import { followUpEventRow, insertContactEvent, notifyContactEventsChanged } from '../../lib/contactEvents'
-import { useSpeech } from '../../lib/useSpeech'
+import { speechSupported, useSpeech } from '../../lib/useSpeech'
 
 const when = (iso) => new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 
@@ -22,23 +22,38 @@ export function Timeline({ rec, biz }) {
   const view = visibleItems(items, tab, showSync)
   const failed = rec.failed || []
   const activityFailed = failed.includes('activity')
+  const uid = useId()
+  const tabId = (k) => `${uid}-tab-${k}`
+  const panelId = `${uid}-panel`
+  const onTabKey = (e, i) => {
+    const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+    if (!step) return
+    e.preventDefault()
+    const next = TABS[(i + step + TABS.length) % TABS.length]
+    setTab(next.key)
+    document.getElementById(tabId(next.key))?.focus()
+  }
   return (
     <section aria-label="Timeline" data-timeline>
       <div role="tablist" className="flex gap-4 border-b border-line">
-        {TABS.map((t) => (
+        {TABS.map((t, i) => (
           <button
             key={t.key}
+            id={tabId(t.key)}
             type="button"
             role="tab"
             aria-selected={tab === t.key}
+            aria-controls={panelId}
+            tabIndex={tab === t.key ? 0 : -1}
             onClick={() => setTab(t.key)}
+            onKeyDown={(e) => onTabKey(e, i)}
             className={`-mb-px min-h-[40px] border-b-2 text-body ${tab === t.key ? 'border-[color:var(--chrome)] font-semibold text-[color:var(--text)]' : 'border-transparent text-muted'}`}
           >
             {t.label}
           </button>
         ))}
       </div>
-      <div className="pt-3">
+      <div role="tabpanel" id={panelId} aria-labelledby={tabId(tab)} className="pt-3">
         {tab === 'tasks' &&
           (failed.includes('tasks') ? (
             <div data-timeline-failed className="text-body text-muted">Couldn't load the tasks. Reload the page to try again.</div>
@@ -103,15 +118,28 @@ export const CommandBox = forwardRef(function CommandBox({ rec, biz, nextTask, t
   const working = useRef(false)
   const speech = useSpeech({ onFinal: (t) => setText((x) => `${x ? `${x} ` : ''}${t}`.trim()) })
 
+  const contactId = rec.person.id
   useImperativeHandle(ref, () => ({
     focus: (prefill) => {
-      if (prefill) setText(prefill)
+      if (prefill) {
+        setText(prefill)
+        setPreview(null)
+      }
       input.current?.focus()
     },
     listen: () => speech.start(),
   }))
 
-  const contactId = rec.person.id
+  // A typed command and its preview belong to one person and one next step.
+  useEffect(() => {
+    setText('')
+    setPreview(null)
+    setMsg(null)
+  }, [contactId])
+  useEffect(() => {
+    setPreview(null)
+  }, [nextTask?.id])
+
   const send = async (req) => summarizeResult(await invokeCrmAction(req), biz)
 
   const run = async (cmd) => {
@@ -134,15 +162,17 @@ export const CommandBox = forwardRef(function CommandBox({ rec, biz, nextTask, t
       else if (cmd.kind === 'stage') req = buildActionRequest({ action: 'set_stage', contactId, target: cmd.target })
       else throw new Error('Unknown command')
       let sum = await send(req)
-      if (sum.tone === 'ok' && row) {
+      const crmOk = sum.tone === 'ok'
+      if (crmOk && row) {
         // The CRM write is done, so a calendar failure is reported, not retried.
         const { error } = await insertContactEvent(row)
         if (error) sum = { ...sum, tone: 'partial', text: `${sum.text}. It is not on the calendar: ${error.message || 'could not save it'}.` }
         else notifyContactEventsChanged()
       }
       setMsg(sum)
-      // The box only clears once the write went through.
-      if (sum.tone === 'ok') {
+      // The box clears once the CRM write went through, even if the calendar
+      // entry then failed: leaving the text would invite a duplicate task.
+      if (crmOk) {
         setText('')
         setPreview(null)
       }
@@ -199,25 +229,25 @@ export const CommandBox = forwardRef(function CommandBox({ rec, biz, nextTask, t
           }}
           className="min-h-[44px] min-w-0 flex-1 rounded-lg border border-line2 bg-panel px-3 text-body"
         />
-        <button
-          type="button"
-          aria-label={speech.listening ? 'Stop listening' : 'Say it'}
-          aria-pressed={speech.listening}
-          onClick={() => (speech.listening ? speech.stop() : speech.start())}
-          className={`${buttonClass({ variant: 'secondary' })} min-h-[44px]`}
-        >
-          {speech.listening ? 'Stop' : 'Mic'}
-        </button>
+        {speechSupported() && (
+          <button
+            type="button"
+            aria-label={speech.listening ? 'Stop, listening' : 'Mic, say it'}
+            aria-pressed={speech.listening}
+            onClick={() => (speech.listening ? speech.stop() : speech.start())}
+            className={`${buttonClass({ variant: 'secondary' })} min-h-[44px]`}
+          >
+            {speech.listening ? 'Stop' : 'Mic'}
+          </button>
+        )}
         <Button onClick={submit} disabled={busy || !text.trim()} className="min-h-[44px]">
           Send
         </Button>
       </div>
       {speech.error && <div className="text-caption text-neg-ink">{speech.error}</div>}
-      {msg && (
-        <div role={msg.tone === 'error' ? 'alert' : 'status'} className={`text-caption ${MSG_TONE[msg.tone] || 'text-dim'}`}>
-          {msg.text}
-        </div>
-      )}
+      <div role="status" className={`text-caption ${MSG_TONE[msg?.tone] || 'text-dim'}`}>
+        {msg?.text || ''}
+      </div>
     </div>
   )
 })

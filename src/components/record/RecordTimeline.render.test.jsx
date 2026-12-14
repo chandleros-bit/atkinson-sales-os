@@ -34,7 +34,8 @@ vi.mock('../../lib/supabase', () => ({
   supabase: { from: () => { throw new Error('direct table write') }, functions: { invoke: () => { throw new Error('direct invoke') } } },
 }))
 let speech = { listening: false, interim: '', error: null, start: vi.fn(), stop: vi.fn() }
-vi.mock('../../lib/useSpeech', () => ({ useSpeech: () => speech }))
+let supported = true
+vi.mock('../../lib/useSpeech', () => ({ useSpeech: () => speech, speechSupported: () => supported }))
 vi.mock('../ContactTasks', () => ({ default: (p) => React.createElement('div', { 'data-tasks-stub': p.tasks.tasks.length, 'data-loading': String(p.tasks.loading) }) }))
 vi.mock('../DocsChecklist', () => ({ default: () => React.createElement('div', { 'data-docs-stub': true }) }))
 
@@ -65,6 +66,7 @@ beforeEach(() => {
   insertResult = { data: {}, error: null }
   reply = { status: 'ok', results: [{ step: 'add_note', ok: true }] }
   speech = { listening: false, interim: '', error: null, start: vi.fn(), stop: vi.fn() }
+  supported = true
 })
 
 const rec = (over = {}) => ({
@@ -246,6 +248,8 @@ describe('CommandBox', () => {
     await act(async () => btn('Confirm').click())
     expect(document.body.textContent).toMatch(/not on the calendar/i)
     expect(document.body.textContent).toContain('row-level security')
+    expect(input().value).toBe('')
+    expect(document.querySelector('[data-command-preview]')).toBe(null)
   })
 
   it('an ambiguous command can be saved as a note instead', async () => {
@@ -265,18 +269,123 @@ describe('CommandBox', () => {
     await type(input(), 'move to Processing now')
     expect(document.querySelector('[data-command-preview]')).toBe(null)
     expect(document.body.textContent).toContain('Microphone access is blocked.')
+    await type(input(), 'move to Processing')
+    await enter()
+    expect(document.querySelector('[data-command-preview]')).not.toBe(null)
+    await act(async () => input().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
+    expect(document.querySelector('[data-command-preview]')).toBe(null)
+    expect(sent.length).toBe(0)
   })
 
   it('exposes focus(prefill) and listen() to the phone thumb bar', async () => {
     const ref = React.createRef()
-    await render(h(CommandBox, { ref, rec: rec(), biz: 'bay', nextTask: null, targets: [], limited: false }))
+    await render(h(CommandBox, { ref, rec: rec(), biz: 'bay', nextTask: null, targets: [{ key: 'processing', label: 'Processing' }], limited: false }))
     await act(async () => ref.current.focus('Left a voicemail'))
     expect(input().value).toBe('Left a voicemail')
     expect(document.activeElement).toBe(input())
+    await type(input(), 'move to Processing')
+    await enter()
+    expect(document.querySelector('[data-command-preview]')).not.toBe(null)
+    await act(async () => ref.current.focus())
+    expect(document.querySelector('[data-command-preview]')).not.toBe(null)
+    await act(async () => ref.current.focus('Another note'))
+    expect(document.querySelector('[data-command-preview]')).toBe(null)
     ref.current.listen()
     expect(speech.start).toHaveBeenCalled()
   })
 })
+describe('CommandBox, more commands and state', () => {
+  it('a reschedule sends push_task for the next task', async () => {
+    reply = { status: 'ok', results: [{ step: 'push_task', ok: true }] }
+    await render(box({ nextTask: { id: 't9', title: 'Lock call' } }))
+    await type(input(), 'push the lock call to tomorrow')
+    await enter()
+    await act(async () => btn('Confirm').click())
+    expect(sent[0]).toMatchObject({ action: 'push_task', task_id: 't9' })
+  })
+
+  it('with no next task, a reschedule becomes a new task', async () => {
+    reply = { status: 'ok', results: [{ step: 'create_task', ok: true }] }
+    await render(box({ nextTask: null }))
+    await type(input(), 'push the lock call to tomorrow')
+    await enter()
+    await act(async () => btn('Confirm').click())
+    expect(sent[0]).toMatchObject({ action: 'create_task', contact_id: 'c1' })
+  })
+
+  it('a temperature command is set_temperature', async () => {
+    reply = { status: 'ok', results: [{ step: 'set_temperature', ok: true }] }
+    await render(box())
+    await type(input(), 'hot')
+    await enter()
+    await act(async () => btn('Confirm').click())
+    expect(sent[0]).toMatchObject({ action: 'set_temperature', contact_id: 'c1', payload: { temperature: 'hot' } })
+  })
+
+  it('a preview and typed text do not follow you to another contact', async () => {
+    host = document.createElement('div')
+    document.body.appendChild(host)
+    const root = createRoot(host)
+    await act(async () => root.render(box()))
+    await type(input(), 'move to Processing')
+    await enter()
+    expect(document.querySelector('[data-command-preview]')).not.toBe(null)
+    await act(async () => root.render(box({ rec: rec({ person: { id: 'c2', name: 'Other' } }) })))
+    expect(document.querySelector('[data-command-preview]')).toBe(null)
+    expect(input().value).toBe('')
+  })
+
+  it('a preview is dropped when the next task changes', async () => {
+    host = document.createElement('div')
+    document.body.appendChild(host)
+    const root = createRoot(host)
+    const r = rec()
+    await act(async () => root.render(box({ rec: r, nextTask: { id: 't1', title: 'Call' } })))
+    await type(input(), 'push the call to tomorrow')
+    await enter()
+    expect(document.querySelector('[data-command-preview]')).not.toBe(null)
+    await act(async () => root.render(box({ rec: r, nextTask: { id: 't2', title: 'Other' } })))
+    expect(document.querySelector('[data-command-preview]')).toBe(null)
+  })
+
+  it('hides the Mic when dictation is not supported; the Mic label starts with its visible text', async () => {
+    await render(box())
+    expect(document.querySelector('button[aria-label^="Mic"]')).not.toBe(null)
+    document.body.innerHTML = ''
+    supported = false
+    await render(box())
+    expect(btn('Mic')).toBeUndefined()
+  })
+
+  it('keeps one status region mounted and fills its text', async () => {
+    await render(box())
+    const region = document.querySelector('[role="status"]')
+    expect(region).not.toBe(null)
+    expect(region.textContent).toBe('')
+    await type(input(), 'a note')
+    await enter()
+    expect(document.querySelector('[role="status"]')).toBe(region)
+    expect(region.textContent).not.toBe('')
+  })
+})
+
+describe('Timeline tabs', () => {
+  it('the tabs control a labelled panel and the arrow keys move between them', async () => {
+    const el = await render(h(Timeline, { rec: rec(), biz: 'bay' }))
+    const tabs = [...el.querySelectorAll('[role="tab"]')]
+    const panel = el.querySelector('[role="tabpanel"]')
+    expect(tabs[0].getAttribute('aria-controls')).toBe(panel.id)
+    expect(panel.getAttribute('aria-labelledby')).toBe(tabs[0].id)
+    await act(async () => tabs[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })))
+    expect(tabs[1].getAttribute('aria-selected')).toBe('true')
+    expect(document.activeElement).toBe(tabs[1])
+    expect(el.querySelector('[role="tabpanel"]').getAttribute('aria-labelledby')).toBe(tabs[1].id)
+    await act(async () => tabs[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true })))
+    await act(async () => tabs[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true })))
+    expect(tabs[3].getAttribute('aria-selected')).toBe('true')
+  })
+})
+
 function click(text) {
   btn(text).click()
 }
