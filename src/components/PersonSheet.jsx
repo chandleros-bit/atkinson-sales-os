@@ -27,6 +27,7 @@ import { supabase, isDemoMode } from '../lib/supabase'
 import { demoPerson } from '../lib/demoData'
 import { friendlyError } from '../lib/friendlyError'
 import { usePriorityQueue } from '../lib/usePriorityQueue'
+import { fetchContactTouch } from '../lib/touches'
 import { cardHealth } from '../lib/cardHealth'
 import { useLeadRatings } from '../lib/useLeadRatings'
 import TemperaturePicker from './TemperaturePicker'
@@ -214,9 +215,11 @@ const BOARD = {
 export default function PersonSheet({ id, initial = null, onClose }) {
   const [person, setPerson] = useState(initial)
   const [board, setBoard] = useState(null)
+  // false when the touch row couldn't be read: quiet is unknown, not "never touched".
+  const [touchesKnown, setTouchesKnown] = useState(true)
   const [missing, setMissing] = useState(false)
   const [failed, setFailed] = useState(null)
-  const { rules, signals } = usePriorityQueue()
+  const { rules } = usePriorityQueue()
   const notes = useContactNotes(id)
   const extra = useContactCard(person ? id : null, person?.business_id)
   const [tab, setTab] = useState('notes')
@@ -249,8 +252,15 @@ export default function PersonSheet({ id, initial = null, onClose }) {
         setBoard(null)
         return
       }
-      const { data } = await supabase.from(cfg.view).select(cfg.columns).eq('id', id).maybeSingle()
-      setBoard(data || null)
+      // The board row has no touch columns; v_contact_touches (0085) has them
+      // for every contact. Both land together, so quiet is never measured
+      // from the stage date alone on first paint.
+      const [{ data }, touch] = await Promise.all([
+        supabase.from(cfg.view).select(cfg.columns).eq('id', id).maybeSingle(),
+        fetchContactTouch(id),
+      ])
+      setTouchesKnown(!touch.error)
+      setBoard(data ? withSignals([data], touch.data ? [touch.data] : [])[0] : null)
     } catch (e) {
       // Never leave the card on "Loading…" forever: say what happened, offer a retry.
       setFailed(friendlyError(e))
@@ -266,8 +276,8 @@ export default function PersonSheet({ id, initial = null, onClose }) {
   const ratings = useLeadRatings()
   const { role } = useAuth() || {}
   const rating = person ? ratings.get(person.id) || null : null
-  // The board row has no touch columns; v_lead_signals does (same merge as the board).
-  const h = board && rules ? cardHealth({ ...withSignals([board], signals)[0], temperature: rating?.temperature, rating }, rules) : null
+  const health = board && rules ? cardHealth({ ...board, temperature: rating?.temperature, rating }, rules) : null
+  const h = health && !touchesKnown ? { ...health, quiet: null } : health
   const priority = priorityLine(extra.priority)
   const tabs = cardTabs(biz)
 

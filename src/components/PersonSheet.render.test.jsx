@@ -11,7 +11,7 @@ import { MemoryRouter } from 'react-router-dom'
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
 const invoke = vi.fn()
-const DATA = { company: null, biz: 'bay', notes: [], firstNote: null, activity: [], board: null, signal: null, signals: [], priority: null, tasks: [], onBoard: false, docs: [] }
+const DATA = { company: null, biz: 'bay', notes: [], firstNote: null, activity: [], board: null, signal: null, signals: [], touch: null, touchError: null, priority: null, tasks: [], onBoard: false, docs: [] }
 
 function query(table) {
   const q = {}
@@ -35,6 +35,7 @@ function query(table) {
     if (table === 'settings') return { data: { value: { bay: true, mpg: true } }, error: null }
     if (table === 'v_active_pipeline') return { data: DATA.board, error: null }
     if (table === 'v_lead_signals') return { data: DATA.signal, error: null }
+    if (table === 'v_contact_touches') return { data: DATA.touchError ? null : DATA.touch, error: DATA.touchError }
     if (table === 'v_priority_leads') return { data: DATA.priority, error: null }
     return { data: null, error: null }
   }
@@ -58,7 +59,6 @@ vi.mock('./LogVisitDialog', () => ({
 
 const { PersonSheetHost } = await import('./PersonSheet')
 const { default: PersonLink } = await import('./PersonLink')
-const { refreshPriorityQueue } = await import('../lib/usePriorityQueue')
 
 beforeEach(() => {
   document.body.innerHTML = ''
@@ -71,6 +71,8 @@ beforeEach(() => {
   DATA.board = null
   DATA.signal = null
   DATA.signals = []
+  DATA.touch = null
+  DATA.touchError = null
   DATA.priority = null
   DATA.tasks = []
   DATA.activity = []
@@ -209,19 +211,30 @@ describe('contact card tabs', () => {
     expect(dialog.querySelector('[data-priority]').textContent).toBe('Priority score 88 · Engagement: high')
   })
 
-  it('measures quiet from the real touches, not just the stage date', async () => {
+  it('measures quiet from the real touches (v_contact_touches), not just the stage date', async () => {
     const day = 86400000
     const ago = (n) => new Date(Date.now() - n * day).toISOString()
     DATA.board = { ...DATA.board, stage: 'Contacted/Working', stage_since: ago(9), open_task_count: 1, oldest_open_due_at: ago(-3) }
-    DATA.signals = [{ id: 'c1', business_id: 'bay', stage: 'Contacted/Working', last_outbound_at: ago(1) }]
-    await act(async () => { await refreshPriorityQueue() })
+    // Not in v_lead_signals (a snoozed lead, say): the touch row still counts.
+    DATA.signals = []
+    DATA.touch = { id: 'c1', business_id: 'bay', last_outbound_at: ago(1), last_inbound_at: null, crm_last_activity_at: null }
     let dialog = await open()
+    expect(dialog.querySelector('[data-health]')).not.toBe(null)
     expect(dialog.querySelector('[data-health="quiet"]')).toBe(null)
     document.body.innerHTML = ''
-    DATA.signals = [{ id: 'c1', business_id: 'bay', stage: 'Contacted/Working', last_outbound_at: ago(9) }]
-    await act(async () => { await refreshPriorityQueue() })
+    DATA.touch = { ...DATA.touch, last_outbound_at: ago(9) }
     dialog = await open()
     expect(dialog.querySelector('[data-health="quiet"]').textContent).toBe('Quiet 9d / limit 5')
+  })
+
+  it("doesn't call a lead quiet when its touches couldn't be read", async () => {
+    const day = 86400000
+    const ago = (n) => new Date(Date.now() - n * day).toISOString()
+    DATA.board = { ...DATA.board, stage: 'Contacted/Working', stage_since: ago(9), open_task_count: 1, oldest_open_due_at: ago(-3) }
+    DATA.touchError = { message: 'relation "public.v_contact_touches" does not exist' }
+    const dialog = await open()
+    expect(dialog.querySelector('[data-health]')).not.toBe(null)
+    expect(dialog.querySelector('[data-health="quiet"]')).toBe(null)
   })
 
   it('Activity lists calls, texts, emails and appointments', async () => {
