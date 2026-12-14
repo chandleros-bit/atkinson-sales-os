@@ -166,8 +166,44 @@ describe('parseRecordCommand', () => {
     expect(cmd('task').kind).toBe('note')
     expect(cmd('add task:').kind).toBe('note')
   })
-  it('"tomorrow" skips the weekend', () => {
+  it('a task with no day defaults to the next weekday', () => {
     const fri = new Date('2026-10-23T10:00:00').getTime()
     expect(cmd('task send the LE', { now: fri }).dueOn).toBe('2026-10-26')
+  })
+
+  it('an explicit "tomorrow" on a Friday is Saturday', () => {
+    const fri = new Date('2026-10-23T10:00:00').getTime()
+    expect(cmd('task send the LE tomorrow', { now: fri }).dueOn).toBe('2026-10-24')
+  })
+  it('ignores a Lost target even if a caller passes one', () => {
+    const t = [{ key: 'lost', label: 'Lost' }, ...targets]
+    expect(cmd('move to lost', { targets: t }).kind).toBe('note')
+    expect(cmd('move to disclosed', { targets: t }).target).toBe('disclosed')
+  })
+  it('a time-only reschedule that already passed today rolls to tomorrow', () => {
+    expect(cmd('push it to 9am')).toMatchObject({ kind: 'reschedule', dueOn: '2026-10-23', time: '09:00' })
+    expect(cmd('push it to 9am').preview).toContain('Fri, Oct 23, 9:00 AM')
+    expect(cmd('push it to 3pm')).toMatchObject({ dueOn: '2026-10-22', time: '15:00' })
+    expect(cmd('push it to 10am')).toMatchObject({ dueOn: '2026-10-23' }) // 10:00 is not in the future
+  })
+  it('a stated day is never moved, even if its time has passed', () => {
+    expect(cmd('push it to today 9am')).toMatchObject({ dueOn: '2026-10-22', time: '09:00' })
+  })
+  it('a task with a time and no day is never in the past', () => {
+    expect(cmd('task call Bob at 9:30am')).toMatchObject({ dueOn: '2026-10-23', time: '09:30' })
+  })
+  it('a no-day, no-next-step reschedule becomes a task that rolls forward too', () => {
+    expect(cmd('push the call to 9am', { nextTask: null })).toMatchObject({ kind: 'task', dueOn: '2026-10-23', time: '09:00' })
+  })
+  it('a clock time with no am/pm: 1 to 6 is PM, 7 to 11 AM, 24-hour unchanged', () => {
+    expect(parseTime('at 3:30')).toBe('15:30')
+    expect(parseTime('at 1:00')).toBe('13:00')
+    expect(parseTime('at 6:59')).toBe('18:59')
+    expect(parseTime('at 7:00')).toBe('07:00')
+    expect(parseTime('at 11:15')).toBe('11:15')
+    expect(parseTime('at 12:30')).toBe('12:30')
+    expect(parseTime('at 14:15')).toBe('14:15')
+    expect(parseTime('at 3:30 am')).toBe('03:30')
+    expect(cmd('push it to Friday at 3:30')).toMatchObject({ dueOn: '2026-10-23', time: '15:30' })
   })
 })

@@ -134,7 +134,9 @@ export function parseTime(text) {
   if (!m) return null
   if (m[4] != null) {
     const h = Number(m[4])
-    return h > 23 || Number(m[5]) > 59 ? null : `${pad2(h)}:${m[5]}`
+    if (h > 23 || Number(m[5]) > 59) return null
+    // No am/pm: 1:00 to 6:59 means PM (business hours); 7 to 11 stays AM.
+    return `${pad2(h >= 1 && h <= 6 ? h + 12 : h)}:${m[5]}`
   }
   const h12 = Number(m[1])
   const min = Number(m[2] || 0)
@@ -167,7 +169,12 @@ function dueFrom(phrase, now) {
   const time = parseTime(phrase)
   const { dueOn } = parseVoiceTask(withoutTime(phrase), now)
   if (dueOn) return { dueOn, time }
-  return time ? { dueOn: localDateKey(new Date(now)), time } : null
+  if (!time) return null
+  // A time alone means today, unless it has already passed: then tomorrow.
+  const d = new Date(now)
+  const [h, m] = time.split(':').map(Number)
+  if (h * 60 + m <= d.getHours() * 60 + d.getMinutes()) d.setDate(d.getDate() + 1)
+  return { dueOn: localDateKey(d), time }
 }
 
 function taskCommand(rest, now, extra = {}) {
@@ -198,7 +205,7 @@ export function parseRecordCommand(text, { now = Date.now(), nextTask = null, ta
     const stage = s.match(STAGE_RE)
     if (stage) {
       const want = norm(stage[1])
-      const hits = want ? targets.filter((t) => norm(t.label) === want || norm(t.key) === want) : []
+      const hits = want ? targets.filter((t) => t.key !== 'lost' && norm(t.label) === want || norm(t.key) === want) : []
       // Exactly one stage, or it is not a stage command (ambiguous names fall to a note).
       if (hits.length === 1) return { kind: 'stage', target: hits[0].key, label: hits[0].label, preview: `Move to ${hits[0].label}. Confirm?` }
     }
