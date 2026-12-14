@@ -46,7 +46,9 @@ export function quietDeals(rows, rules, now = Date.now()) {
 }
 
 // Board rows (v_active_pipeline, v_mpg_contacts) don't carry the touch
-// columns; v_lead_signals does. Merge them in by contact id.
+// columns. Merge them in by contact id from v_contact_touches (migration 0085,
+// src/lib/touches.js), which has them for every contact. v_lead_signals has
+// them too but filters leads out (snoozed, nurture, partners, ...).
 const TOUCH_KEYS = ['last_outbound_at', 'last_inbound_at', 'crm_last_activity_at', 'last_email_at']
 export function withSignals(rows, signals) {
   const byId = new Map((signals || []).map((s) => [s.id, s]))

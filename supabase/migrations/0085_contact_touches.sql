@@ -9,7 +9,13 @@
 -- contact, with no filter. Bayway and MPG are both in contacts (business_id).
 --
 -- security_invoker: contacts and activities RLS apply to whoever reads it.
--- Re-runnable: create or replace, and the grants are idempotent.
+-- Re-runnable: create or replace, if not exists, and the grants are idempotent.
+
+-- The aggregate below and a single contact's lookup (.eq('id', ...)) read
+-- activities by contact_id; the only contact_id index so far is partial
+-- (notes only, 0021). Named like 0082's indexes.
+create index if not exists activities_contact_id_occurred_at_idx
+  on public.activities (contact_id, occurred_at desc);
 
 create or replace view public.v_contact_touches
 with (security_invoker = on) as

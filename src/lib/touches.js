@@ -8,10 +8,17 @@ import { fetchAllSettled } from './fetchAll'
 
 export const TOUCH_COLUMNS = 'id, business_id, last_outbound_at, last_inbound_at, crm_last_activity_at'
 
-// Every contact's row, paged past PostgREST's 1,000-row cap.
-export function fetchTouches() {
+// Every contact's row, paged past PostgREST's 1,000-row cap. biz 'bay' or
+// 'mpg' reads only that book; anything else reads both.
+export function fetchTouches(biz) {
   if (isDemoMode) return Promise.resolve({ data: [], error: null })
-  return fetchAllSettled(() => supabase.from('v_contact_touches').select(TOUCH_COLUMNS).order('id'))
+  const book = biz === 'bay' || biz === 'mpg' ? biz : null
+  // .order stays in the .from chain for src/lib/rowCap.audit.test.js; the
+  // filter after it is the same request.
+  return fetchAllSettled(() => {
+    const q = supabase.from('v_contact_touches').select(TOUCH_COLUMNS).order('id')
+    return book ? q.eq('business_id', book) : q
+  })
 }
 
 // One contact's row (null when the contact isn't there).

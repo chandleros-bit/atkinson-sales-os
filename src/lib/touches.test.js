@@ -73,6 +73,15 @@ describe('migration 0085 (v_contact_touches)', () => {
     expect(code.replace(/filter\s*\(\s*where/g, '').match(/\bwhere\b/g)).toHaveLength(1)
     expect(code).toMatch(/where contact_id is not null/)
   })
+
+  it('left joins the activities, so a contact with none is still a row', () => {
+    expect(code).toMatch(/from contacts c\s+left join \(/)
+    expect(code).not.toMatch(/\b(inner )?join\b(?<!left join)/)
+  })
+
+  it('indexes activities by contact for the aggregate and one-contact reads', () => {
+    expect(code).toMatch(/create index if not exists activities_contact_id_occurred_at_idx\s+on public\.activities \(contact_id, occurred_at desc\)/)
+  })
 })
 
 describe('fetchTouches', () => {
@@ -82,6 +91,22 @@ describe('fetchTouches', () => {
     expect(res).toEqual({ data: state.rows, error: null })
     expect(state.calls[0].table).toBe('v_contact_touches')
     expect(state.calls[0].ops).toEqual([['select', TOUCH_COLUMNS], ['order', 'id'], ['range', 0, 999]])
+  })
+
+  it('reads one book when asked', async () => {
+    for (const biz of ['bay', 'mpg']) {
+      state.calls = []
+      await fetchTouches(biz)
+      expect(state.calls[0].ops).toEqual([['select', TOUCH_COLUMNS], ['order', 'id'], ['eq', 'business_id', biz], ['range', 0, 999]])
+    }
+  })
+
+  it('reads both books for all, or anything else', async () => {
+    for (const biz of [undefined, 'all', null, 'x']) {
+      state.calls = []
+      await fetchTouches(biz)
+      expect(state.calls[0].ops).toEqual([['select', TOUCH_COLUMNS], ['order', 'id'], ['range', 0, 999]])
+    }
   })
 
   it('hands back the error, not a short list', async () => {
