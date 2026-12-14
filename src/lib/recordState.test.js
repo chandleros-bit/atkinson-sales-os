@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { nextStepFor, botState, docsReminderText, moveTargets } from './recordState'
+import { nextStepFor, botState, docsReminderText, moveTargets, recordHealth, peopleFor } from './recordState'
+import { resolveRules } from './priorityQueue'
 
 // 2026-12-10 is a Thursday.
 const NOW = new Date('2026-12-10T09:00:00').getTime()
@@ -129,5 +130,34 @@ describe('moveTargets review fixes', () => {
   })
   it('MPG keys are exact', () => {
     expect(moveTargets('mpg').map((t) => t.key)).toEqual(['not_contacted', 'follow_up', 'open', 'submitted', 'approved', 'closed_non_compatible', 'nurture'])
+  })
+})
+
+describe('recordHealth', () => {
+  const DAY = 86400000
+  const ago = (n) => new Date(NOW - n * DAY).toISOString()
+  const rules = resolveRules(null)
+  const board = { id: 'c1', business_id: 'bay', stage: 'Contacted/Working', stage_since: ago(9), open_task_count: 1, oldest_open_due_at: ago(-3) }
+  const signal = (over) => ({ last_outbound_at: ago(1), last_inbound_at: null, crm_last_activity_at: null, crm_created_at: ago(30), ...over })
+
+  it('measures quiet from the real touches', () => {
+    expect(recordHealth({ board, signal: signal(), rules, touchKnown: true, now: NOW }).quiet).toBe(null)
+    expect(recordHealth({ board, signal: signal({ last_outbound_at: ago(9) }), rules, touchKnown: true, now: NOW }).quiet.text).toBe('Quiet 9d / limit 5')
+  })
+  it("doesn't call a lead quiet when its touches couldn't be read", () => {
+    expect(recordHealth({ board, signal: signal({ last_outbound_at: null }), rules, touchKnown: false, now: NOW }).quiet).toBe(null)
+  })
+  it('has nothing without a board row', () => {
+    expect(recordHealth({ board: null, signal: signal(), rules, touchKnown: true, now: NOW })).toEqual({ quiet: null, stuck: null })
+  })
+})
+
+describe('peopleFor', () => {
+  it('Bayway: agents, title company, co-borrower', () => {
+    const out = peopleFor({ biz: 'bay', loan: { title_company: 'Acme Title', co_borrower_name: 'Pat' }, agents: [{ id: 1, kind: 'buyer_agent', name: 'Al', matched_name: 'Alan', matched_contact_id: 'a1' }] })
+    expect(out.map((p) => [p.role, p.name, p.contactId || null])).toEqual([["Buyer's agent", 'Alan', 'a1'], ['Title company', 'Acme Title', null], ['Co-borrower', 'Pat', null]])
+  })
+  it('MPG: business and Zoho owner', () => {
+    expect(peopleFor({ biz: 'mpg', raw: { Company: 'Joe Cafe', Owner: { name: 'Chandler' } } }).map((p) => p.role)).toEqual(['Business', 'Zoho owner'])
   })
 })

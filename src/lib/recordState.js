@@ -3,6 +3,8 @@
 import { isCadenceStage } from './dialList'
 import { overdueDays } from './priorityQueue'
 import { dueDayKey } from './tasks'
+import { cardHealth } from './cardHealth'
+import { AGENT_LABEL } from './loanAgents'
 import { STAGE_TARGETS } from '../../supabase/functions/_shared/bay-stages.ts'
 import { MPG_STAGE_TARGETS } from '../../supabase/functions/_shared/mpg-stages.ts'
 
@@ -71,4 +73,29 @@ export function docsReminderText(name, docs) {
 export function moveTargets(biz) {
   const list = biz === 'mpg' ? MPG_STAGE_TARGETS : STAGE_TARGETS
   return list.filter((t) => t.key !== 'lost').map((t) => ({ key: t.key, label: t.label }))
+}
+
+// The quiet and stuck pills for the header, from the board row and the real
+// touches (v_contact_touches, merged into `signal` by useRecord). When the
+// touch read failed, quiet is unknown: no pill, never "never touched".
+// Quiet (red) wins over stuck (amber), as on the board.
+export function recordHealth({ board, signal, rules, touchKnown, now = Date.now() }) {
+  if (!board || !rules) return { quiet: null, stuck: null }
+  const h = cardHealth({ ...board, ...(signal || {}) }, rules, now)
+  return { quiet: touchKnown ? h.quiet : null, stuck: h.stuck }
+}
+
+// People on the deal: [{ key, role, name, contactId? }].
+export function peopleFor({ biz, loan, agents, raw }) {
+  if (biz === 'mpg') {
+    return [
+      raw?.Company && { key: 'co', role: 'Business', name: raw.Company },
+      raw?.Owner?.name && { key: 'owner', role: 'Zoho owner', name: raw.Owner.name },
+    ].filter(Boolean)
+  }
+  return [
+    ...(agents || []).map((a) => ({ key: `a-${a.id}`, role: AGENT_LABEL[a.kind] || 'Agent', name: a.matched_name || a.name, contactId: a.matched_contact_id || null })),
+    loan?.title_company && { key: 'title', role: 'Title company', name: loan.title_company },
+    loan?.co_borrower_name && { key: 'co', role: 'Co-borrower', name: loan.co_borrower_name },
+  ].filter(Boolean)
 }

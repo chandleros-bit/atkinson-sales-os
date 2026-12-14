@@ -200,14 +200,14 @@ const CalendarSvg = ({ size = 16 }) => (
 )
 
 // variant 'pill': labeled button (person sheet). 'icon': a small icon button (Contacts rows).
-export function ScheduleButton({ businessId, contactId, contactName, variant = 'pill', className = '' }) {
+export function ScheduleButton({ businessId, contactId, contactName, variant = 'pill', className = '', size }) {
   const [open, setOpen] = useState(false)
   const t = quickActionTone(businessId)
   if (!contactId || !['bay', 'mpg'].includes(businessId)) return null
   return (
     <>
       {variant === 'record' ? (
-        <Button variant="secondary" className={`rounded-full ${className}`} onClick={() => setOpen(true)} data-action="book">
+        <Button variant="secondary" size={size} className={className} onClick={() => setOpen(true)} data-action="book">
           Book
         </Button>
       ) : variant === 'icon' ? (

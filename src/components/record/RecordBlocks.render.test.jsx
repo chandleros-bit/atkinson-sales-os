@@ -16,7 +16,7 @@ vi.mock('../ScheduleEvent', () => ({ ScheduleButton: () => React.createElement('
 const B = await import('./RecordBlocks')
 const { factsFor } = await import('../../lib/recordFacts')
 const { stageTrack } = await import('../../lib/stageTrack')
-const { resolveRules } = await import('../../lib/priorityQueue')
+const { peopleFor } = await import('../../lib/recordState')
 
 const DAY = 86400000
 const NOW = Date.parse('2026-12-14T18:00:00Z')
@@ -54,6 +54,26 @@ describe('RecordHeader', () => {
     await act(async () => el.querySelector('[data-action="move"]').click())
     await act(async () => el.querySelector('[role="menuitem"]').click())
     expect(onMove).toHaveBeenCalledWith({ key: 'a', label: 'Processing' })
+    expect(el.querySelector('[role="menu"]')).toBe(null)
+  })
+
+  it('the Move menu is a real menu: focus in, arrows, Escape and outside click close, focus back', async () => {
+    const el = await render(header({ moveTargets: [{ key: 'a', label: 'Processing' }, { key: 'b', label: 'Closing' }] }))
+    const trigger = el.querySelector('[data-action="move"]')
+    expect(trigger.getAttribute('aria-haspopup')).toBe('menu')
+    await act(async () => trigger.click())
+    const items = [...el.querySelectorAll('[role="menuitem"]')]
+    expect(document.activeElement).toBe(items[0])
+    const key = (k) => act(async () => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true })))
+    await key('ArrowDown')
+    expect(document.activeElement).toBe(items[1])
+    await key('ArrowUp')
+    expect(document.activeElement).toBe(items[0])
+    await key('Escape')
+    expect(el.querySelector('[role="menu"]')).toBe(null)
+    expect(document.activeElement).toBe(trigger)
+    await act(async () => trigger.click())
+    await act(async () => document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })))
     expect(el.querySelector('[role="menu"]')).toBe(null)
   })
 
@@ -99,26 +119,6 @@ describe('RecordHeader', () => {
   })
 })
 
-describe('recordHealth', () => {
-  const rules = resolveRules(null)
-  const board = { id: 'c1', business_id: 'bay', stage: 'Contacted/Working', stage_since: ago(9), open_task_count: 1, oldest_open_due_at: ago(-3) }
-  const signal = (over) => ({ last_outbound_at: ago(1), last_inbound_at: null, crm_last_activity_at: null, crm_created_at: ago(30), ...over })
-
-  it('measures quiet from the real touches', () => {
-    expect(B.recordHealth({ board, signal: signal(), rules, touchKnown: true, now: NOW }).quiet).toBe(null)
-    expect(B.recordHealth({ board, signal: signal({ last_outbound_at: ago(9) }), rules, touchKnown: true, now: NOW }).quiet.text).toBe('Quiet 9d / limit 5')
-  })
-
-  it("doesn't call a lead quiet when its touches couldn't be read", () => {
-    const out = B.recordHealth({ board, signal: signal({ last_outbound_at: null }), rules, touchKnown: false, now: NOW })
-    expect(out.quiet).toBe(null)
-  })
-
-  it('has nothing without a board row', () => {
-    expect(B.recordHealth({ board: null, signal: signal(), rules, touchKnown: true, now: NOW })).toEqual({ quiet: null, stuck: null })
-  })
-})
-
 describe('NextStepCard', () => {
   it('shows a task with Call now, Tomorrow and Done', async () => {
     const onDone = vi.fn()
@@ -150,6 +150,17 @@ describe('NextStepCard', () => {
     expect(onAdd).toHaveBeenCalled()
   })
 
+  it('Done can be disabled with a reason; Call now with no phone is a disabled button', async () => {
+    const step = { kind: 'task', taskId: 't1', title: 'Send terms', overdue: 0, label: 'Due today' }
+    const el = await render(h(B.NextStepCard, { step, person: { ...person, phone: null }, biz: 'bay', doneDisabled: 'No task to complete' }))
+    const done = [...el.querySelectorAll('button')].find((b) => b.textContent === 'Done')
+    expect(done.disabled).toBe(true)
+    expect(el.textContent).toContain('No task to complete')
+    const call = el.querySelector('[data-call-now]')
+    expect(call.tagName).toBe('BUTTON')
+    expect(call.disabled).toBe(true)
+  })
+
   it("says it couldn't load instead of claiming no next step", async () => {
     const el = await render(h(B.NextStepCard, { failed: true, step: { kind: 'none', label: 'No next step' }, person, biz: 'bay' }))
     expect(el.querySelector('[data-block-failed="next-step"]').textContent).toBe("Couldn't load")
@@ -164,6 +175,7 @@ describe('StageTrack', () => {
     expect(states).toContain('passed')
     expect(states.filter((s) => s === 'current')).toHaveLength(1)
     expect(states).toContain('upcoming')
+    expect(el.querySelector('.sr-only').textContent).toBe('Current stage: Processing')
   })
 
   it('says when the stage is off the board, and when it could not load', async () => {
@@ -237,15 +249,67 @@ describe('FactsBlock', () => {
     expect(onSave).toHaveBeenLastCalledWith('Monthly_Volume_1', '')
   })
 
-  it('skips the write when a legacy picklist value is picked again', async () => {
+  it('skips the write when the new value means the same as the old one', async () => {
+    const onSave = vi.fn().mockResolvedValue(null)
+    const el = await render(h(B.FactsBlock, { facts: mpg({ Monthly_Volume_1: 25000 }), onSave }))
+    const input = el.querySelector('[data-fact-input="Monthly_Volume_1"]')
+    await act(async () => type(input, '25000'))
+    await act(async () => input.dispatchEvent(new FocusEvent('focusout', { bubbles: true })))
+    expect(onSave).not.toHaveBeenCalled()
+    await act(async () => type(input, '30000'))
+    await act(async () => input.dispatchEvent(new FocusEvent('focusout', { bubbles: true })))
+    expect(onSave).toHaveBeenCalledWith('Monthly_Volume_1', '30000')
+  })
+
+  it('a legacy picklist value stays shown; saving it again is an error, not a write', async () => {
     const onSave = vi.fn().mockResolvedValue(null)
     const el = await render(h(B.FactsBlock, { facts: mpg({ Current_Processor: 'Heartland' }), onSave }))
     const sel = el.querySelector('[data-fact-input="Current_Processor"]')
     expect(sel.value).toBe('Heartland')
     await act(async () => type(sel, 'Heartland'))
     expect(onSave).not.toHaveBeenCalled()
+    expect(el.querySelector('[data-fact-error="Current_Processor"]').textContent).toMatch(/^Not saved: Current processor needs/)
     await act(async () => type(sel, 'Square'))
     expect(onSave).toHaveBeenCalledWith('Current_Processor', 'Square')
+  })
+
+  it('blurring twice while a save is in flight saves once, and the control is busy', async () => {
+    let done
+    const onSave = vi.fn(() => new Promise((r) => { done = r }))
+    const el = await render(h(B.FactsBlock, { facts: quick(), onSave }))
+    const input = el.querySelector('[data-fact-input="price_range"]')
+    await act(async () => type(input, '$300K'))
+    const blur = () => input.dispatchEvent(new FocusEvent('focusout', { bubbles: true }))
+    await act(async () => { blur(); blur() })
+    expect(onSave).toHaveBeenCalledTimes(1)
+    expect(input.disabled).toBe(true)
+    expect(input.getAttribute('aria-busy')).toBe('true')
+    await act(async () => done(null))
+    expect(input.disabled).toBe(false)
+    expect(input.getAttribute('aria-busy')).not.toBe('true')
+  })
+
+  it('a refusal clears only the draft it saved', async () => {
+    const onSave = vi.fn().mockResolvedValue('Refused')
+    const el = await render(h(B.FactsBlock, { facts: quick(), onSave }))
+    const input = el.querySelector('[data-fact-input="price_range"]')
+    await act(async () => type(input, '$300K'))
+    await act(async () => input.dispatchEvent(new FocusEvent('focusout', { bubbles: true })))
+    expect(input.value).toBe('')
+  })
+
+  it('error lines are alerts tied to their control', async () => {
+    const onSave = vi.fn().mockResolvedValue('Refused')
+    const el = await render(h(B.FactsBlock, { facts: quick(), onSave }))
+    await act(async () => type(el.querySelector('[data-fact-input="timeline"]'), 'Now'))
+    const err = el.querySelector('[data-fact-error="timeline"]')
+    expect(err.getAttribute('role')).toBe('alert')
+    expect(el.querySelector('[data-fact-input="timeline"]').getAttribute('aria-describedby')).toBe(err.id)
+  })
+
+  it('hides the Saves to Zoho note when read-only', async () => {
+    const el = await render(h(B.FactsBlock, { facts: mpg({}), onSave: vi.fn(), readOnly: true }))
+    expect(el.querySelector('[data-facts-source]')).toBe(null)
   })
 
   it('Pricing has no blank choice, other picklists do', async () => {
@@ -273,7 +337,7 @@ describe('FactsBlock', () => {
 
 describe('PeopleBlock and peopleFor', () => {
   it('lists agents (linked when matched), title company and co-borrower', async () => {
-    const people = B.peopleFor({
+    const people = peopleFor({
       biz: 'bay',
       loan: { title_company: 'Acme Title', co_borrower_name: 'Pat Doe' },
       agents: [{ id: 1, kind: 'buyer_agent', name: 'Al', matched_name: 'Alan Agent', matched_contact_id: 'a1' }],
@@ -286,9 +350,12 @@ describe('PeopleBlock and peopleFor', () => {
   })
 
   it('MPG lists the business and Zoho owner; empty renders nothing', async () => {
-    expect(B.peopleFor({ biz: 'mpg', raw: { Company: 'Joe Cafe', Owner: { name: 'Chandler' } } }).map((p) => p.role)).toEqual(['Business', 'Zoho owner'])
-    const el = await render(h(B.PeopleBlock, { people: [] }))
+    expect(peopleFor({ biz: 'mpg', raw: { Company: 'Joe Cafe', Owner: { name: 'Chandler' } } }).map((p) => p.role)).toEqual(['Business', 'Zoho owner'])
+    let el = await render(h(B.PeopleBlock, { people: [] }))
     expect(el.innerHTML).toBe('')
+    document.body.innerHTML = ''
+    el = await render(h(B.PeopleBlock, { people: [], failed: true }))
+    expect(el.querySelector('[data-block-failed="people"]')).not.toBe(null)
   })
 })
 
@@ -314,14 +381,16 @@ describe('DocsBlock', () => {
     expect(el.querySelector('[data-block-failed="docs"]')).not.toBe(null)
   })
 
-  it('MPG: shows Statement status, mapped (no reviewed value, no Bayway reminder)', async () => {
+  it('MPG: shows Statement status; none, blank, objects and junk read Not asked yet', async () => {
     let el = await render(h(B.DocsBlock, { biz: 'mpg', person, needed, statementStatus: 'Sending by text' }))
     expect(el.textContent).toContain('Sending by text')
     expect(el.querySelector('[data-docs-reminder]')).toBe(null)
     expect(el.textContent).not.toContain('Pay stubs')
-    document.body.innerHTML = ''
-    el = await render(h(B.DocsBlock, { biz: 'mpg', person, needed: [], statementStatus: '' }))
-    expect(el.textContent).toContain('Not asked yet')
+    for (const v of ['-None-', '', null, undefined, { name: 'Uploaded' }]) {
+      document.body.innerHTML = ''
+      el = await render(h(B.DocsBlock, { biz: 'mpg', person, needed: [], statementStatus: v }))
+      expect(el.textContent).toContain('Not asked yet')
+    }
     document.body.innerHTML = ''
     el = await render(h(B.DocsBlock, { biz: 'mpg', person, needed: [], statementStatus: '', failed: true }))
     expect(el.querySelector('[data-block-failed="docs"]')).not.toBe(null)

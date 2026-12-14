@@ -2,7 +2,7 @@
 // visual notes). Each takes plain props; RecordPage wires the data.
 // A block whose data failed to load (useRecord's failed[]) gets failed={true}
 // and shows a quiet "Couldn't load" line rather than wrong or empty data.
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Button, { buttonClass } from '../ui/Button'
 import { Pill } from '../HealthPills'
 import TemperaturePicker from '../TemperaturePicker'
@@ -12,17 +12,15 @@ import { formatPhone, telHref } from '../../lib/phone'
 import { callAttrs } from '../../lib/pendingCall'
 import { smsHref } from '../../lib/dialTexts'
 import { TEMP_LABEL } from '../../lib/leadRatings'
-import { AGENT_LABEL } from '../../lib/loanAgents'
 import { docsReminderText } from '../../lib/recordState'
 import { zohoValue } from '../../lib/recordFacts'
-import { cardHealth } from '../../lib/cardHealth'
 
 const BIZ = {
   bay: { soft: 'var(--bay-soft)', line: 'var(--bay-line)', ink: 'var(--bay-ink)', fill: 'var(--bay)' },
   mpg: { soft: 'var(--mpg-soft)', line: 'var(--mpg-line)', ink: 'var(--mpg-ink)', fill: 'var(--mpg)' },
 }
 const initials = (name) => String(name || '?').split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase()
-const secondary = `${buttonClass({ variant: 'secondary' })} rounded-full`
+const secondaryBtn = buttonClass({ variant: 'secondary' })
 const LABEL = 'text-micro font-semibold uppercase tracking-[.5px] text-dim'
 
 function Failed({ block }) {
@@ -42,24 +40,41 @@ export function Card({ title, children, className = '', ...rest }) {
   )
 }
 
-// The quiet and stuck pills for the header, from the board row and the real
-// touches (v_contact_touches, merged into `signal` by useRecord). When the
-// touch read failed, quiet is unknown: no pill, never "never touched".
-// Quiet (red) wins over stuck (amber), as on the board.
-export function recordHealth({ board, signal, rules, touchKnown, now = Date.now() }) {
-  if (!board || !rules) return { quiet: null, stuck: null }
-  const h = cardHealth({ ...board, ...(signal || {}) }, rules, now)
-  return { quiet: touchKnown ? h.quiet : null, stuck: h.stuck }
-}
-
 // Name, subtitle, chips, actions, phone and email, bot chip.
 // health: recordHealth() output. botFailed: the draft read failed, so the bot
 // state is unknown rather than absent.
 export function RecordHeader({ person, biz, subtitle, stageChip, rating, health, bot, botFailed, role, onMove, moveTargets, phone }) {
   const c = BIZ[biz] || BIZ.bay
   const [moving, setMoving] = useState(false)
-  const tall = phone ? 'min-h-[44px]' : 'min-h-[40px]'
-  const callLink = { ...callAttrs({ id: person.id, book: biz, name: person.name }) }
+  const menuRef = useRef(null)
+  const triggerRef = useRef(null)
+  // One height from buttonClass, no competing min-h: 48px on a phone, 40px otherwise.
+  const size = phone ? 'lg' : 'md'
+  const secondary = buttonClass({ variant: 'secondary', size })
+  const close = (refocus) => {
+    setMoving(false)
+    if (refocus) triggerRef.current?.focus()
+  }
+  useEffect(() => {
+    if (!moving) return undefined
+    menuRef.current?.querySelector('[role="menuitem"]')?.focus()
+    const away = (e) => {
+      if (!menuRef.current?.contains(e.target) && !triggerRef.current?.contains(e.target)) setMoving(false)
+    }
+    document.addEventListener('mousedown', away)
+    return () => document.removeEventListener('mousedown', away)
+  }, [moving])
+  const onMenuKey = (e) => {
+    const items = [...menuRef.current.querySelectorAll('[role="menuitem"]')]
+    const at = items.indexOf(document.activeElement)
+    if (e.key === 'Escape') {
+      e.preventDefault()
+      close(true)
+    } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault()
+      items[(at + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus()
+    }
+  }
   return (
     <header className="flex flex-col gap-3" data-record-header>
       <div className="flex items-start gap-3">
@@ -106,33 +121,33 @@ export function RecordHeader({ person, biz, subtitle, stageChip, rating, health,
           data-action="call"
           href={telHref(person.phone) || undefined}
           aria-disabled={!person.phone}
-          {...callLink}
-          className={`${buttonClass()} ${tall} rounded-full`}
+          {...callAttrs({ id: person.id, book: biz, name: person.name })}
+          className={buttonClass({ size })}
         >
           Call
         </a>
-        <a data-action="text" href={smsHref(person.phone, '') || undefined} aria-disabled={!person.phone} className={`${secondary} ${tall}`}>
+        <a data-action="text" href={smsHref(person.phone, '') || undefined} aria-disabled={!person.phone} className={secondary}>
           Text
         </a>
-        <a data-action="email" href={person.email ? `mailto:${person.email}` : undefined} aria-disabled={!person.email} className={`${secondary} ${tall}`}>
+        <a data-action="email" href={person.email ? `mailto:${person.email}` : undefined} aria-disabled={!person.email} className={secondary}>
           Email
         </a>
         {role !== 'assistant' && (
           <>
-            <ScheduleButton variant="record" businessId={biz} contactId={person.id} contactName={person.name} className={tall} />
+            <ScheduleButton variant="record" businessId={biz} contactId={person.id} contactName={person.name} size={size} />
             <div className="relative">
-              <button type="button" data-action="move" aria-expanded={moving} onClick={() => setMoving((v) => !v)} className={`${secondary} ${tall}`}>
+              <button ref={triggerRef} type="button" data-action="move" aria-haspopup="menu" aria-expanded={moving} onClick={() => setMoving((v) => !v)} className={secondary}>
                 Move stage
               </button>
               {moving && (
-                <ul role="menu" className="absolute left-0 top-full z-20 mt-1 w-64 rounded-lg border border-line bg-panel p-1 shadow-float">
+                <ul ref={menuRef} role="menu" onKeyDown={onMenuKey} className="absolute left-0 top-full z-20 mt-1 w-64 rounded-lg border border-line bg-panel p-1 shadow-float">
                   {moveTargets.map((t) => (
                     <li key={t.key}>
                       <button
                         type="button"
                         role="menuitem"
                         onClick={() => {
-                          setMoving(false)
+                          close(true)
                           onMove(t)
                         }}
                         className="w-full rounded-md px-3 py-2 text-left text-body hover:bg-hoverbg"
@@ -149,7 +164,7 @@ export function RecordHeader({ person, biz, subtitle, stageChip, rating, health,
       </div>
       <div className="flex flex-wrap gap-x-4 gap-y-1 text-body">
         {person.phone ? (
-          <a href={telHref(person.phone)} {...callLink} className="font-semibold">
+          <a href={telHref(person.phone)} {...callAttrs({ id: person.id, book: biz, name: person.name })} className="font-semibold">
             {formatPhone(person.phone)}
           </a>
         ) : (
@@ -166,7 +181,8 @@ export function RecordHeader({ person, biz, subtitle, stageChip, rating, health,
 }
 
 // The dark card (task or cadence), or the amber "No next step" card.
-export function NextStepCard({ step, person, biz, onTomorrow, onDone, onAdd, failed }) {
+// doneDisabled: a short reason string; Done is disabled and the reason shows.
+export function NextStepCard({ step, person, biz, onTomorrow, onDone, onAdd, failed, doneDisabled }) {
   if (failed) {
     return (
       <section className="rounded-card border border-line bg-panel px-5 py-4">
@@ -178,7 +194,7 @@ export function NextStepCard({ step, person, biz, onTomorrow, onDone, onAdd, fai
     return (
       <section data-next-step="none" className="flex items-center justify-between gap-3 rounded-card border border-[color:var(--warn-line)] bg-[color:var(--warn-bg)] px-5 py-4">
         <div className="text-ui font-semibold text-[color:var(--warn-ink)]">No next step</div>
-        <Button onClick={onAdd} className="rounded-full">
+        <Button onClick={onAdd}>
           Add one
         </Button>
       </section>
@@ -191,22 +207,30 @@ export function NextStepCard({ step, person, biz, onTomorrow, onDone, onAdd, fai
       <div className="text-lead font-semibold">{step.title}</div>
       <div className={`text-body ${step.overdue ? 'text-[color:var(--warn-line)]' : 'text-night-soft'}`}>{step.label}</div>
       <div className="flex flex-wrap gap-2">
-        <a
-          href={telHref(person.phone) || undefined}
-          {...callAttrs({ id: person.id, book: biz, name: person.name })}
-          className="inline-flex min-h-[40px] items-center rounded-full bg-white px-4 text-body font-semibold text-night"
-        >
-          Call now
-        </a>
+        {person.phone ? (
+          <a
+            data-call-now
+            href={telHref(person.phone)}
+            {...callAttrs({ id: person.id, book: biz, name: person.name })}
+            className="inline-flex min-h-[40px] items-center rounded-full bg-white px-4 text-body font-semibold text-night"
+          >
+            Call now
+          </a>
+        ) : (
+          <button type="button" data-call-now disabled title="No phone number" className="inline-flex min-h-[40px] items-center rounded-full bg-white px-4 text-body font-semibold text-night disabled:opacity-50">
+            Call now
+          </button>
+        )}
         {step.kind === 'task' && (
           <button type="button" onClick={onTomorrow} className={outline}>
             Tomorrow
           </button>
         )}
-        <button type="button" onClick={onDone} className={outline}>
+        <button type="button" onClick={onDone} disabled={!!doneDisabled} className={`${outline} disabled:opacity-50`}>
           Done
         </button>
       </div>
+      {doneDisabled && <div className="text-caption text-night-dim">{doneDisabled}</div>}
     </section>
   )
 }
@@ -223,6 +247,7 @@ export function StageTrack({ track, biz, quietLine, failed }) {
   }
   return (
     <Card title="Stage" data-stage-track>
+      <span className="sr-only">Current stage: {track.currentLabel || track.current || 'none'}</span>
       {track.offTrack && <div className="mb-2 text-body text-muted">Off the board: {track.current || 'no stage'}</div>}
       <div className="flex gap-3">
         {track.groups.map((g) => (
@@ -245,32 +270,48 @@ export function StageTrack({ track, biz, quietLine, failed }) {
 const NEEDS = (f) => (f.type === 'money' ? 'a dollar amount like $25,000' : `one of: ${(f.options || []).join(', ')}`)
 
 // facts: factsFor(); onSave(key, shownValue) -> Promise<error | null>.
-// Never calls onSave when the value is unchanged (a legacy Zoho value that is
-// not in the picklist is shown, and zohoValue would reject it) or, for Zoho
-// facts, invalid. readOnly (the assistant) shows values, no inputs.
+// Never calls onSave while that field's save is in flight, when the value is
+// unchanged (for Zoho facts compared as the value Zoho would store), or, for
+// Zoho facts, invalid. readOnly (the assistant) shows values, no inputs.
 export function FactsBlock({ facts, onSave, readOnly, failed }) {
   const [errors, setErrors] = useState({})
+  const [busy, setBusy] = useState({})
+  const inFlight = useRef(new Set())
   // A draft remembers the saved value it was typed over; once the saved value
   // changes (a reload) the draft is dropped and the new value shows.
   const [drafts, setDrafts] = useState({})
-  const clearDraft = (key) => setDrafts((d) => ({ ...d, [key]: undefined }))
+  const clearDraft = (key, only) => setDrafts((d) => (only !== undefined && d[key]?.v !== only ? d : { ...d, [key]: undefined }))
   const setError = (key, msg) => setErrors((e) => ({ ...e, [key]: msg }))
 
   const save = async (f, value) => {
-    if (value === f.value) return clearDraft(f.key)
-    if (facts.mode === 'zoho' && Number.isNaN(zohoValue(f.key, value))) {
-      clearDraft(f.key)
-      return setError(f.key, `Not saved: ${f.label} needs ${NEEDS(f)}`)
+    if (inFlight.current.has(f.key)) return
+    if (facts.mode === 'zoho') {
+      const next = zohoValue(f.key, value)
+      if (Number.isNaN(next)) {
+        clearDraft(f.key, value)
+        return setError(f.key, `Not saved: ${f.label} needs ${NEEDS(f)}`)
+      }
+      const prev = zohoValue(f.key, f.value)
+      if (!Number.isNaN(prev) && prev === next) {
+        setError(f.key, null)
+        return clearDraft(f.key, value)
+      }
+    } else if (value === f.value) {
+      return clearDraft(f.key, value)
     }
     setError(f.key, null)
+    inFlight.current.add(f.key)
+    setBusy((b) => ({ ...b, [f.key]: true }))
     let err
     try {
       err = await onSave(f.key, value)
     } catch (e) {
       err = `Not saved: ${e?.message || 'something went wrong'}`
     }
+    inFlight.current.delete(f.key)
+    setBusy((b) => ({ ...b, [f.key]: false }))
     setError(f.key, err || null)
-    if (err) clearDraft(f.key)
+    if (err) clearDraft(f.key, value)
   }
   const edit = (f, v) => setDrafts((d) => ({ ...d, [f.key]: { base: f.value, v } }))
 
@@ -280,15 +321,25 @@ export function FactsBlock({ facts, onSave, readOnly, failed }) {
         <Failed block="facts" />
       ) : (
         <>
-          <div data-facts-source className="mb-2 text-caption text-dim">
-            {facts.note}
-          </div>
+          {!readOnly && (
+            <div data-facts-source className="mb-2 text-caption text-dim">
+              {facts.note}
+            </div>
+          )}
           <dl className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3">
             {facts.items.map((f) => {
               const editable = f.editable && !readOnly
               const draft = drafts[f.key]
               const value = draft && draft.base === f.value ? draft.v : f.value
               const noBlank = f.type === 'bool'
+              const errId = `fact-error-${f.key}`
+              const a11y = {
+                'data-fact-input': f.key,
+                'aria-label': f.label,
+                'aria-describedby': errors[f.key] ? errId : undefined,
+                'aria-busy': busy[f.key] ? 'true' : undefined,
+                disabled: !!busy[f.key],
+              }
               return (
                 <div key={f.key} className="min-w-0">
                   <dt className="text-caption text-dim">{f.label}</dt>
@@ -297,8 +348,7 @@ export function FactsBlock({ facts, onSave, readOnly, failed }) {
                       f.value || '—'
                     ) : f.options ? (
                       <select
-                        data-fact-input={f.key}
-                        aria-label={f.label}
+                        {...a11y}
                         value={value}
                         onChange={(e) => {
                           edit(f, e.target.value)
@@ -313,8 +363,7 @@ export function FactsBlock({ facts, onSave, readOnly, failed }) {
                       </select>
                     ) : (
                       <input
-                        data-fact-input={f.key}
-                        aria-label={f.label}
+                        {...a11y}
                         value={value}
                         placeholder={f.placeholder || ''}
                         onChange={(e) => edit(f, e.target.value)}
@@ -323,7 +372,7 @@ export function FactsBlock({ facts, onSave, readOnly, failed }) {
                       />
                     )}
                     {errors[f.key] && (
-                      <div data-fact-error={f.key} className="mt-1 text-caption text-neg-ink">
+                      <div id={errId} role="alert" data-fact-error={f.key} className="mt-1 text-caption text-neg-ink">
                         {errors[f.key]}
                       </div>
                     )}
@@ -339,7 +388,14 @@ export function FactsBlock({ facts, onSave, readOnly, failed }) {
 }
 
 // people: [{ key, role, name, contactId?, phone? }]
-export function PeopleBlock({ people }) {
+export function PeopleBlock({ people, failed }) {
+  if (failed) {
+    return (
+      <Card title="People on the deal">
+        <Failed block="people" />
+      </Card>
+    )
+  }
   if (!people.length) return null
   return (
     <Card title="People on the deal">
@@ -361,19 +417,8 @@ export function PeopleBlock({ people }) {
   )
 }
 
-export function peopleFor({ biz, loan, agents, raw }) {
-  if (biz === 'mpg') {
-    return [
-      raw?.Company && { key: 'co', role: 'Business', name: raw.Company },
-      raw?.Owner?.name && { key: 'owner', role: 'Zoho owner', name: raw.Owner.name },
-    ].filter(Boolean)
-  }
-  return [
-    ...(agents || []).map((a) => ({ key: `a-${a.id}`, role: AGENT_LABEL[a.kind] || 'Agent', name: a.matched_name || a.name, contactId: a.matched_contact_id || null })),
-    loan?.title_company && { key: 'title', role: 'Title company', name: loan.title_company },
-    loan?.co_borrower_name && { key: 'co', role: 'Co-borrower', name: loan.co_borrower_name },
-  ].filter(Boolean)
-}
+// Zoho gives '-None-', blank or a picklist object when nothing is set.
+const statementLabel = (v) => (typeof v === 'string' && v.trim() && v !== '-None-' ? v : 'Not asked yet')
 
 // Bayway: outstanding docs (docRows), oldest in amber, one reminder text.
 // MPG: Zoho's Statement status (Statement_Status; Zoho has no "reviewed"
@@ -389,7 +434,7 @@ export function DocsBlock({ biz, person, needed, statementStatus, failed }) {
   if (biz === 'mpg') {
     return (
       <Card title="Statements">
-        <div className="text-body">{statementStatus || 'Not asked yet'}</div>
+        <div className="text-body">{statementLabel(statementStatus)}</div>
       </Card>
     )
   }
@@ -408,7 +453,7 @@ export function DocsBlock({ biz, person, needed, statementStatus, failed }) {
         ))}
       </ul>
       {href && (
-        <a href={href} data-docs-reminder className={`${secondary} mt-3`}>
+        <a href={href} data-docs-reminder className={`${secondaryBtn} mt-3`}>
           Text a reminder
         </a>
       )}
