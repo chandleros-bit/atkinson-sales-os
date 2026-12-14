@@ -4,8 +4,13 @@
 // The assistant can't log calls: her outcome goes on the contact as a note,
 // then the task is completed (assistantOutcomeRequests), and her button reads
 // Done. Server refusals are shown as the server wrote them.
+// Retries: the built requests are kept, so a retry after a network error
+// sends the same client_action_id and crm-action dedupes. They are rebuilt
+// only when the form changed and nothing has succeeded yet. A partial result
+// (call logged, follow-up failed) stays on screen as a warning and is never
+// resent; the follow-up is fixed from the page.
 // person: { id, name, biz, stage }
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Sheet, quickActionTone, inputCls } from './QuickActions'
 import Button from './ui/Button'
 import { CALL_OUTCOMES, TALKED_FOLLOW_UPS, outcomeRequest, assistantOutcomeRequests } from '../lib/outcomes'
@@ -26,10 +31,12 @@ export default function OutcomeSheet({ person, completeTaskId, onClose, onLogged
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
-  // The assistant's two requests run in order; if the second fails, a retry
-  // must not add the note again.
+  const [stepsDone, setStepsDone] = useState(0)
+  const [partial, setPartial] = useState(null)
   const doneSteps = useRef(0)
-  const lastSum = useRef(null)
+  const built = useRef(null) // { key, requests }
+  const mounted = useRef(true)
+  useEffect(() => () => { mounted.current = false }, [])
 
   const close = () => {
     if (!busy) onClose()
@@ -39,45 +46,63 @@ export default function OutcomeSheet({ person, completeTaskId, onClose, onLogged
     if (busy) return
     setBusy(true)
     setError(null)
+    let sum = null
     try {
-      let requests
-      if (assistant) {
-        requests = assistantOutcomeRequests({ outcome, note, contactId: person.id, completeTaskId })
-      } else {
-        requests = [
-          outcomeRequest({
-            outcome, contactId: person.id, name: person.name, biz: person.biz, stage: person.stage,
-            note, choice, picked: picked || undefined, completeTaskId,
-          }),
-        ]
+      const key = JSON.stringify({ outcome, note, choice, picked, assistant })
+      if (!built.current || (built.current.key !== key && doneSteps.current === 0)) {
+        const requests = assistant
+          ? assistantOutcomeRequests({ outcome, note, contactId: person.id, completeTaskId })
+          : [
+              outcomeRequest({
+                outcome, contactId: person.id, name: person.name, biz: person.biz, stage: person.stage,
+                note, choice, picked: picked || undefined, completeTaskId,
+              }),
+            ]
+        built.current = { key, requests }
       }
-      let sum = lastSum.current
+      const { requests } = built.current
       for (let i = doneSteps.current; i < requests.length; i++) {
         const res = await invokeCrmAction(requests[i])
-        sum = summarizeResult(res, person.biz)
-        if (sum.tone === 'error') return setError(sum.text)
+        const s = summarizeResult(res, person.biz)
+        if (s.tone === 'error') {
+          if (mounted.current) setError(s.text)
+          return
+        }
         doneSteps.current = i + 1
-        lastSum.current = sum
+        if (mounted.current) setStepsDone(i + 1)
+        sum = s
+        if (s.tone === 'partial') break
       }
-      refreshSummary(person.id, role)
-      onLogged?.(sum)
-      onClose()
     } catch (e) {
-      setError(e.message)
+      if (mounted.current) setError(e.message)
+      return
     } finally {
-      setBusy(false)
+      if (mounted.current) setBusy(false)
+    }
+    // Saved. What the caller does with it must not read as "not saved".
+    refreshSummary(person.id, role)
+    try {
+      onLogged?.(sum)
+    } catch {
+      // the page's own handler failed; the call is still logged
+    }
+    if (sum?.tone === 'partial') {
+      if (mounted.current) setPartial(sum)
+    } else {
+      onClose()
     }
   }
 
   const noTask = assistant && !completeTaskId
   const needsDate = !assistant && outcome === 'talked' && choice === 'pick' && !picked
+  const locked = stepsDone > 0 || !!partial
 
   return (
     <Sheet title="How did the call go?" subtitle={person.name} t={quickActionTone(person.biz)} onClose={close}>
       <div className="flex flex-col gap-4">
         <div className="grid grid-cols-2 gap-2" role="group" aria-label="Outcome">
           {CALL_OUTCOMES.map((o) => (
-            <button key={o.key} type="button" aria-pressed={outcome === o.key} disabled={busy} onClick={() => setOutcome(o.key)} className={pill(outcome === o.key)}>
+            <button key={o.key} type="button" aria-pressed={outcome === o.key} disabled={busy || locked} onClick={() => setOutcome(o.key)} className={pill(outcome === o.key)}>
               {o.label}
             </button>
           ))}
@@ -88,27 +113,39 @@ export default function OutcomeSheet({ person, completeTaskId, onClose, onLogged
         {outcome === 'talked' && !assistant && (
           <div className="flex flex-wrap gap-2" role="group" aria-label="Follow up">
             {TALKED_FOLLOW_UPS.map((f) => (
-              <button key={f.key} type="button" aria-pressed={choice === f.key} disabled={busy} onClick={() => setChoice(f.key)} className={pill(choice === f.key)}>
+              <button key={f.key} type="button" aria-pressed={choice === f.key} disabled={busy || locked} onClick={() => setChoice(f.key)} className={pill(choice === f.key)}>
                 {f.label}
               </button>
             ))}
             {choice === 'pick' && (
-              <input type="date" aria-label="Follow-up date" min={localDateKey(new Date())} value={picked} onChange={(e) => setPicked(e.target.value)} className={inputCls} />
+              <input type="date" aria-label="Follow-up date" min={localDateKey(new Date())} value={picked} disabled={busy || locked} onChange={(e) => setPicked(e.target.value)} className={inputCls} />
             )}
           </div>
         )}
         {outcome && (
-          <input aria-label="Note" placeholder="One line about the call (optional)" value={note} onChange={(e) => setNote(e.target.value)} className={inputCls} />
+          <input aria-label="Note" placeholder="One line about the call (optional)" value={note} disabled={busy || locked} onChange={(e) => setNote(e.target.value)} className={inputCls} />
         )}
         {noTask && <div className="text-body text-muted">No task to complete here, so there is nothing to mark done.</div>}
+        {assistant && stepsDone > 0 && !partial && <div className="text-body text-muted">Note saved. Tap Done to finish the task.</div>}
+        {partial && (
+          <div role="alert" className="rounded-lg border px-3 py-2 text-body" style={{ borderColor: 'var(--warn-line)', background: 'var(--warn-bg)', color: 'var(--warn-ink)' }}>
+            {partial.text}
+          </div>
+        )}
         {error && (
           <div role="alert" className="rounded-lg border border-neg-line bg-neg-bg px-3 py-2 text-body text-neg-ink">
             {error}
           </div>
         )}
-        <Button onClick={save} disabled={!outcome || busy || noTask || needsDate} className="w-full rounded-full">
-          {busy ? 'Saving…' : assistant ? 'Done' : 'Log call'}
-        </Button>
+        {partial ? (
+          <Button onClick={onClose} className="w-full rounded-full">
+            Close
+          </Button>
+        ) : (
+          <Button onClick={save} disabled={!outcome || busy || noTask || needsDate} className="w-full rounded-full">
+            {busy ? 'Saving…' : assistant ? 'Done' : 'Log call'}
+          </Button>
+        )}
       </div>
     </Sheet>
   )
