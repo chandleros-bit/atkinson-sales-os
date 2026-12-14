@@ -8,3 +8,8 @@ export const REDIRECTS = [
   ['/bayway/partners', '/people/partners'],
   ['/activity', '/people/activity'],
 ]
+
+// The People link in the sidebar and the phone tab. /people redirects by the
+// business filter's book, so from a page already inside People the link
+// points at the current page instead of switching tabs on you.
+export const peopleHref = (pathname) => (/^\/(people\/|(mpg|bayway)\/activity)/.test(pathname) ? pathname : '/people')

@@ -82,7 +82,7 @@ export default function TuneUp() {
 
   return (
     <div className="flex flex-col gap-4 pt-4">
-      <PageHeader eyebrow="Bayway" title="Tune-up" subtitle="The Friday tune-up's proposed bot changes, and how often you approve each bot's drafts untouched."
+      <PageHeader eyebrow="Bayway" title="Friday tune-up" subtitle="The Friday tune-up's proposed bot changes, and how often you approve each bot's drafts untouched."
         actions={<button type="button" onClick={sync} disabled={syncing || isDemoMode} className={BTN}>{syncing ? 'Syncing…' : 'Sync bot files'}</button>} />
       {isDemoMode && <p className="text-body text-muted">Connect Supabase to see the tune-up.</p>}
       {!isDemoMode && changes === null && <Loading label="Loading changes"><SkeletonRows rows={5} /></Loading>}

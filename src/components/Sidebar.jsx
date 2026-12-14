@@ -12,6 +12,7 @@ import Icon, { LogoMark } from './Icon'
 import { usePriorityQueue } from '../lib/usePriorityQueue'
 import { urgentCount } from '../lib/priorityQueue'
 import { canVisit, roleLabel } from '../lib/roles'
+import { peopleHref } from '../lib/navRedirects'
 
 // Navigation slim-down (spec 2026-12-10): five main links, Saved lists, and
 // More at the foot. Pipeline and People follow the business switch; each
@@ -94,7 +95,7 @@ export default function Sidebar({ onNavigate }) {
     <Item
       key={it.to}
       onNavigate={onNavigate}
-      to={it.to}
+      to={it.label === 'People' ? peopleHref(pathname) : it.to}
       icon={it.icon}
       on={it.on.test(pathname)}
       badge={it.urgent ? urgent || null : null}
@@ -142,7 +143,7 @@ export default function Sidebar({ onNavigate }) {
         )}
         {more.length > 0 && (
           <details open={moreOpen} className="group mt-auto flex flex-col gap-px">
-            <summary className="flex min-h-[32px] cursor-pointer list-none items-center gap-2.5 rounded-lg px-2.5 text-body font-medium text-muted hover:bg-hoverbg hover:text-[color:var(--text)]">
+            <summary className="flex min-h-[32px] cursor-pointer list-none [&::-webkit-details-marker]:hidden items-center gap-2.5 rounded-lg px-2.5 text-body font-medium text-muted hover:bg-hoverbg hover:text-[color:var(--text)]">
               <Icon name="menu" size={16} strokeWidth={1.8} />
               <span className="flex-1">More</span>
               <span aria-hidden="true" className="text-caption transition-transform group-open:rotate-180">⌄</span>

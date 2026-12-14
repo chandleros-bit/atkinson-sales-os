@@ -39,6 +39,7 @@ describe('titles after the slim-down', () => {
     ['/people/partners', 'Partners'],
     ['/people/activity', 'Activity'],
     ['/bayway/tune-up', 'Friday tune-up'],
+    ['/bayway/opportunities', 'Past clients'],
   ])('%s is %s', (path, title) => {
     expect(pageTitle(path)).toBe(title)
   })

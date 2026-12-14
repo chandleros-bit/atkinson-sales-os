@@ -18,6 +18,7 @@ import { usePriorityQueue } from '../lib/usePriorityQueue'
 import { useNow } from '../lib/useNow'
 import { lateLeadCount, titleFor } from '../lib/cardHealth'
 import { canVisit } from '../lib/roles'
+import { peopleHref } from '../lib/navRedirects'
 import LockedBook from './LockedBook'
 import { filterScope, lockedBook } from '../lib/filterScope'
 import { PageSkeleton } from './ui/Skeleton'
@@ -45,7 +46,7 @@ const TITLES = [
   [/^\/bayway\/pipeline/, 'Pipeline'],
   [/^\/bayway\/priority-leads/, 'Priority Leads'],
   [/^\/bayway\/loans/, 'Loans'],
-  [/^\/bayway\/opportunities/, 'Opportunities'],
+  [/^\/bayway\/opportunities/, 'Past clients'],
   [/^\/bayway\/partners/, 'Partners'],
   [/^\/bayway\/drafts/, 'Drafts'],
   [/^\/bayway\/tune-up/, 'Friday tune-up'],
@@ -144,7 +145,7 @@ const TAB_LINKS = [
 ]
 const ASSISTANT_TAB = { to: '/workbench', label: 'Workbench', icon: 'bench', on: (p) => /^\/(priority|workbench)/.test(p) }
 
-function BottomNav({ onMore }) {
+function BottomNav({ onMore, menuOpen }) {
   const { pathname } = useLocation()
   const { role } = useAuth()
   const links = [...(role === 'assistant' ? [ASSISTANT_TAB] : []), ...TAB_LINKS.filter((it) => canVisit(role, it.to))]
@@ -159,14 +160,14 @@ function BottomNav({ onMore }) {
       {links.map((it) => {
         const on = it.on(pathname)
         return (
-          <Link key={it.label} to={it.to} aria-current={on ? 'page' : undefined} className={cls(on)}>
+          <Link key={it.label} to={it.label === 'People' ? peopleHref(pathname) : it.to} aria-current={on ? 'page' : undefined} className={cls(on)}>
             <span aria-hidden="true" className={`mb-0.5 h-[3px] w-5 rounded-full ${on ? 'bg-[color:var(--chrome)]' : 'bg-transparent'}`} />
             <Icon name={it.icon} size={20} strokeWidth={1.9} />
             {it.label}
           </Link>
         )
       })}
-      <button type="button" onClick={onMore} className={cls(false)}>
+      <button type="button" onClick={onMore} aria-haspopup="dialog" aria-expanded={menuOpen} className={cls(false)}>
         <span aria-hidden="true" className="mb-0.5 h-[3px] w-5" />
         <Icon name="menu" size={20} strokeWidth={1.9} />
         More
@@ -214,7 +215,7 @@ export default function Layout() {
           </Suspense>
         </ErrorBoundary>
       </main>
-      <BottomNav onMore={() => setMenuOpen(true)} />
+      <BottomNav onMore={() => setMenuOpen(true)} menuOpen={menuOpen} />
       <Toaster />
       <ConfirmHost />
       <SearchPalette />

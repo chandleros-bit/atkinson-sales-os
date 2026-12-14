@@ -58,6 +58,15 @@ describe('phone tabs', () => {
     await render('/workbench')
     expect(tabs()).toEqual(['Workbench', 'Pipeline', 'More'])
   })
+  it('People tab stays put inside People and More announces its dialog', async () => {
+    await render('/people/merchants')
+    expect(host.querySelector('nav[aria-label="Tabs"] a[aria-current="page"]').getAttribute('href')).toBe('/people/merchants')
+    const more = [...host.querySelectorAll('nav[aria-label="Tabs"] button')].find((b) => b.textContent === 'More')
+    expect(more.getAttribute('aria-haspopup')).toBe('dialog')
+    expect(more.getAttribute('aria-expanded')).toBe('false')
+    await act(async () => more.click())
+    expect(more.getAttribute('aria-expanded')).toBe('true')
+  })
   it('More opens the menu', async () => {
     await render('/')
     const more = [...host.querySelectorAll('nav[aria-label="Tabs"] button')].find((b) => b.textContent === 'More')
