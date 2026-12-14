@@ -88,6 +88,16 @@ function Avatar({ r, biz, size = 38 }) {
   )
 }
 
+// A lead's phone as a tap-to-call link (List and By stage); the same
+// `Call <name>` label the board card uses.
+function PhoneLink({ r, biz }) {
+  return (
+    <a href={`tel:${telOf(r.phone)}`} aria-label={`Call ${headline(r, biz) || '(no name)'}`} className="hover:text-[color:var(--chrome)] focus-visible:text-[color:var(--chrome)]">
+      {formatPhone(r.phone)}
+    </a>
+  )
+}
+
 function KpiCards({ kpis, biz }) {
   return (
     <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-4">
@@ -277,7 +287,9 @@ function ListView({ rows, biz, rules, now }) {
                 <PersonLink id={r.id} url={r.crm_profile_url} className="block truncate text-ui font-semibold">
                   {headline(r, biz)}
                 </PersonLink>
-                <div className="truncate text-body text-muted">{formatPhone(r.phone) || r.email || 'no contact info'}</div>
+                <div className="truncate text-body text-muted">
+                  {r.phone ? <PhoneLink r={r} biz={biz} /> : r.email || 'no contact info'}
+                </div>
               </div>
               <Touch r={r} />
             </div>
@@ -333,7 +345,7 @@ function ListView({ rows, biz, rules, now }) {
               </div>
               <StageCell r={r} biz={biz} />
               <HealthPills h={health(r)} />
-              <span className="num whitespace-nowrap text-ui">{formatPhone(r.phone) || '—'}</span>
+              <span className="num whitespace-nowrap text-ui">{r.phone ? <PhoneLink r={r} biz={biz} /> : '—'}</span>
               {biz !== 'mpg' && <DocsCell r={r} />}
               <Touch r={r} />
               <MoreButton r={r} biz={biz} />
@@ -371,7 +383,7 @@ function StageGroup({ col, biz, rules, now }) {
             </PersonLink>
             <SourcePill r={r} />
           </div>
-          <span className="num flex-[0_1_160px] whitespace-nowrap text-ui">{formatPhone(r.phone) || '—'}</span>
+          <span className="num flex-[0_1_160px] whitespace-nowrap text-ui">{r.phone ? <PhoneLink r={r} biz={biz} /> : '—'}</span>
           <HealthPills h={rules ? cardHealth(r, rules, now) : null} className="flex-[1_1_220px]" />
           <span className="flex-[0_0_96px] text-right">
             <Touch r={r} />
@@ -476,7 +488,7 @@ function Card({ r, lost, biz, onDone, onPrompt, drag, health }) {
     >
       <span
         className="absolute bottom-2 left-0 top-2 w-[3px] rounded-mark"
-        style={{ background: lost ? 'var(--dim)' : health?.quiet || health?.stuck ? 'var(--neg-ink)' : accent }}
+        style={{ background: lost ? 'var(--dim)' : health?.quiet ? 'var(--neg-ink)' : accent }}
       />
       {r.moving && (
         <span className="absolute right-2 top-2 text-micro font-semibold text-dim">Moving…</span>
@@ -989,11 +1001,15 @@ export default function Pipeline({ biz }) {
     : null
 
   if (isDemoMode) {
+    // The same rules as the live board where they apply without data:
+    // Nurture is its own list, never a column (and demo has no Arive loans).
     const demo = biz === 'mpg' ? demoMpgLeads() : demoBayPipeline()
+    const demoRows = demo.filter((r) => !/nurture/i.test(r.stage || ''))
+    const demoFlow = (cfg.flowOrder || LOAN_FLOW_ORDER).filter((st) => !/nurture/i.test(st))
     return (
       <div>
         <BizHeader biz={biz} note={<span className="num text-caption text-muted">{demo.length} {cfg.countLabel} · demo</span>} />
-        <Board columns={buildColumns(demo, cfg.flowOrder)} biz={biz} />
+        <Board columns={buildColumns(demoRows, demoFlow)} biz={biz} grouped={biz === 'bay'} />
       </div>
     )
   }

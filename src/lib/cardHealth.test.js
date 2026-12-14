@@ -173,7 +173,7 @@ describe('healthPills', () => {
   })
   it('speed-to-lead replaces the next step; stuck rides along', () => {
     const pills = healthPills(h({ speed: { late: true, text: '9m · not called' }, stuck: { days: 3, text: '3d in New Lead' } }))
-    expect(pills.map((p) => [p.key, p.tone])).toEqual([['speed', 'neg'], ['stuck', 'neg']])
+    expect(pills.map((p) => [p.key, p.tone])).toEqual([['speed', 'neg'], ['stuck', 'warn']])
   })
   it('parked leads get no next-step pill', () => {
     expect(healthPills(h({ next: { state: 'parked', text: '' } }))).toEqual([])

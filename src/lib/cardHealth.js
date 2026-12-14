@@ -97,7 +97,7 @@ export function healthPills(h) {
   if (h.speed) pills.push({ key: 'speed', tone: h.speed.late ? 'neg' : 'neutral', text: h.speed.text, late: h.speed.late })
   else if (h.next.state !== 'parked') pills.push({ key: h.next.state, tone: NEXT_TONE[h.next.state], text: h.next.text })
   if (h.quiet) pills.push({ key: 'quiet', tone: 'neg', text: h.quiet.text })
-  else if (h.stuck) pills.push({ key: 'stuck', tone: 'neg', text: h.stuck.text })
+  else if (h.stuck) pills.push({ key: 'stuck', tone: 'warn', text: h.stuck.text })
   if (h.coldActive) pills.push({ key: 'cold_active', tone: 'warn', text: 'Cold, but active' })
   return pills
 }

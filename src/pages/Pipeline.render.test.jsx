@@ -447,6 +447,9 @@ describe('Pipeline card health', () => {
     expect(cardEl('b').querySelector('[data-health="none"]').textContent).toContain('No next step')
     expect(cardEl('b').querySelector('[data-health="stuck"]').textContent).toBe('9d in Contacted/Working')
     expect(cardEl('a').querySelector('[data-health="stuck"]')).toBeNull()
+    // Stuck is amber, not red: only a quiet card gets the red rail.
+    expect(cardEl('b').querySelector('[data-health="stuck"]').style.color).not.toBe('var(--neg-ink)')
+    expect(cardEl('b').querySelector('span[class*="w-[3px]"]').style.background).not.toContain('neg-ink')
     expect(column('Contacted/Working').querySelector('[data-col-count]').textContent).toBe('2')
     expect(column('Contacted/Working').textContent).toContain('1 overdue')
     expect(column('Contacted/Working').textContent).not.toContain('quiet')
@@ -575,6 +578,19 @@ describe('Pipeline quiet limits, Closing columns and the Nurture list', () => {
     const link = cardEl('t1').querySelector('a[href="tel:7135550142"]')
     expect(link).not.toBeNull()
     expect(link.textContent).toBe('(713) 555-0142')
+  })
+
+  it('makes the phone a tel: link in List and By stage too', async () => {
+    DATA.rows = [{ id: 't1', business_id: 'bay', name: 'Tap Me', stage: 'New Lead', phone: '(713) 555-0142' }]
+    await mount()
+    const viewButton = (label) => [...document.querySelectorAll('[aria-label="View"] button')].find((b) => b.textContent.trim() === label)
+    for (const view of ['List', 'By stage']) {
+      await act(async () => viewButton(view).click())
+      const link = document.querySelector('[data-row-id="t1"] a[href="tel:7135550142"]')
+      expect(link, view).not.toBeNull()
+      expect(link.getAttribute('aria-label')).toBe('Call Tap Me')
+      expect(link.textContent).toBe('(713) 555-0142')
+    }
   })
 
   it('adds the Arive Closing columns under group headers, one card per borrower', async () => {
