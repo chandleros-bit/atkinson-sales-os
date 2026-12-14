@@ -3,8 +3,13 @@ import { supabase, isDemoMode } from '../lib/supabase'
 import { demoBayPipeline, demoMpgLeads } from '../lib/demoData'
 import { fetchAllSettled } from '../lib/fetchAll'
 import { lastTouchLabel, daysSince, STALE_TOUCH_DAYS } from '../lib/overview'
-import { buildColumns, MPG_LEAD_FLOW, dropTargetFor, withPendingMoves } from '../lib/pipeline'
+import { buildColumns, MPG_LEAD_FLOW, LOAN_FLOW_ORDER, dropTargetFor, withPendingMoves } from '../lib/pipeline'
 import { cardHealth, sortByHealth, columnSummary } from '../lib/cardHealth'
+import { withSignals } from '../lib/quiet'
+import { fetchTouches } from '../lib/touches'
+import { closingColumns, withoutClosingContacts } from '../lib/closingColumns'
+import { boardGroups } from '../lib/boardGroups'
+import { fetchLoanBundle } from '../lib/loansData'
 import { usePriorityQueue } from '../lib/usePriorityQueue'
 import { useNow } from '../lib/useNow'
 import { useWritebackFlags, invokeCrmAction } from '../lib/writeback'
@@ -58,6 +63,8 @@ function savedView() {
 
 const ink = (biz) => (biz === 'mpg' ? 'var(--mpg-ink)' : 'var(--bay-ink)')
 const soft = (biz) => (biz === 'mpg' ? 'var(--mpg-soft)' : 'var(--bay-soft)')
+const money = (n) => (n >= 1e6 ? `$${(n / 1e6).toFixed(1)}M` : `$${Math.round(n / 1000)}K`)
+const telOf = (phone) => String(phone || '').replace(/[^\d+]/g, '')
 // MPG rows are merchant-first (the company is the deal); Bayway is person-first.
 const headline = (r, biz) => (biz === 'mpg' ? r.company || r.name : r.name) || '(no name)'
 const initials = (s) =>
@@ -449,7 +456,7 @@ function Card({ r, lost, biz, onDone, onPrompt, drag, health }) {
   const sub = biz === 'mpg' ? r.name || formatPhone(r.phone) || r.email : formatPhone(r.phone) || r.email
   return (
     <div
-      className={`relative min-w-0 rounded-lg border border-line bg-panel px-3 py-2.5 shadow-[var(--card-shadow)] ${
+      className={`relative min-w-0 rounded-lg ${health?.quiet ? 'border border-neg-line bg-neg-bg' : 'border border-line bg-panel'} px-3 py-2.5 shadow-[var(--card-shadow)] ${
         drag && !r.moving ? 'cursor-grab active:cursor-grabbing' : ''
       } ${r.moving ? 'opacity-60' : ''}`}
       draggable={!!drag && !r.moving}
@@ -465,10 +472,11 @@ function Card({ r, lost, biz, onDone, onPrompt, drag, health }) {
       }
       onDragEnd={drag ? drag.onEnd : undefined}
       data-card-id={r.id}
+      data-quiet={health?.quiet ? 'true' : undefined}
     >
       <span
         className="absolute bottom-2 left-0 top-2 w-[3px] rounded-mark"
-        style={{ background: lost ? 'var(--dim)' : health?.stuck ? 'var(--neg-ink)' : accent }}
+        style={{ background: lost ? 'var(--dim)' : health?.quiet || health?.stuck ? 'var(--neg-ink)' : accent }}
       />
       {r.moving && (
         <span className="absolute right-2 top-2 text-micro font-semibold text-dim">Moving…</span>
@@ -477,7 +485,13 @@ function Card({ r, lost, biz, onDone, onPrompt, drag, health }) {
         {headline || '(no name)'}
       </PersonLink>
       <div className="mt-0.5 truncate text-caption text-muted">
-        {sub || 'no contact info'}
+        {r.phone && sub === formatPhone(r.phone) ? (
+          <a href={`tel:${telOf(r.phone)}`} className="hover:text-[color:var(--chrome)] focus-visible:text-[color:var(--chrome)]">
+            {sub}
+          </a>
+        ) : (
+          sub || 'no contact info'
+        )}
       </div>
       <SourcePill r={r} className="mt-1" />
       <HealthPills h={health} className="mt-1.5" />
@@ -509,9 +523,37 @@ function Card({ r, lost, biz, onDone, onPrompt, drag, health }) {
   )
 }
 
+// An Arive loan on the Closing columns: read-only (Arive is the source of
+// truth), opens the borrower when Arive matched one.
+function LoanCard({ r, health }) {
+  const quiet = !!health?.quiet
+  const when = r.funded_on ? `Funded ${r.funded_on.slice(5).replace('-', '/')}` : r.closing_on ? `Closes ${r.closing_on.slice(5).replace('-', '/')}` : 'No closing date'
+  return (
+    <div
+      data-card-id={r.id}
+      data-quiet={quiet ? 'true' : undefined}
+      className={`relative min-w-0 rounded-lg border px-3 py-2.5 shadow-card ${quiet ? 'border-neg-line bg-neg-bg' : 'border-line bg-panel'}`}
+    >
+      <span className="absolute bottom-2 left-0 top-2 w-[3px] rounded-mark" style={{ background: quiet ? 'var(--neg-ink)' : 'var(--bay)' }} />
+      {r.contact_id ? (
+        <PersonLink id={r.contact_id} className="block w-full truncate text-body font-semibold">{r.name}</PersonLink>
+      ) : (
+        <div className="truncate text-body font-semibold">{r.name}</div>
+      )}
+      <div className="mt-0.5 truncate text-caption text-muted">
+        {[r.amount != null ? money(r.amount) : null, r.lender, r.arive_stage].filter(Boolean).join(' · ')}
+      </div>
+      <div className="mt-1 text-caption text-dim">{when}</div>
+      {quiet && <div className="mt-1 text-caption font-semibold text-neg-ink">{health.quiet.text}</div>}
+    </div>
+  )
+}
+
 // A stage column: its first 25 cards, then Show more (25 at a time).
 function Column({ col, biz, onDone, onPrompt, drag, rules, now }) {
-  const isOver = drag?.over === col.stage
+  // Closing columns (Arive) never take drops.
+  const dragHere = col.isClosing ? null : drag
+  const isOver = dragHere?.over === col.stage
   const summary = rules ? columnSummary(col.cards, rules, now) : ''
   const [limit, setLimit] = useState(PAGE_SIZE)
   const cards = col.cards.slice(0, limit)
@@ -524,23 +566,23 @@ function Column({ col, biz, onDone, onPrompt, drag, rules, now }) {
         background: isOver ? 'var(--bay-soft)' : 'var(--panel2)',
       }}
       onDragOver={
-        drag
+        dragHere
           ? (e) => {
-              if (!drag.draggingId || drag.draggingStage === col.stage) return
+              if (!dragHere.draggingId || dragHere.draggingStage === col.stage) return
               e.preventDefault()
               if (e.dataTransfer) e.dataTransfer.dropEffect = 'move'
-              drag.onOver(col.stage)
+              dragHere.onOver(col.stage)
             }
           : undefined
       }
       onDragLeave={
-        drag ? (e) => !e.currentTarget.contains(e.relatedTarget) && drag.onOver(null) : undefined
+        dragHere ? (e) => !e.currentTarget.contains(e.relatedTarget) && dragHere.onOver(null) : undefined
       }
       onDrop={
-        drag
+        dragHere
           ? (e) => {
               e.preventDefault()
-              drag.onDrop(col.stage)
+              dragHere.onDrop(col.stage)
             }
           : undefined
       }
@@ -559,21 +601,25 @@ function Column({ col, biz, onDone, onPrompt, drag, rules, now }) {
         <StageProgress stage={col.stage} className="mt-1.5" />
       </div>
       <div className="flex min-h-[64px] flex-col gap-2 p-2">
-        {cards.map((r) => (
-          <Card
-            key={r.id}
-            r={r}
-            lost={col.isLost}
-            biz={biz}
-            onDone={onDone}
-            onPrompt={onPrompt}
-            drag={drag}
-            health={rules ? cardHealth(r, rules, now) : null}
-          />
-        ))}
+        {cards.map((r) =>
+          r.isLoan ? (
+            <LoanCard key={r.id} r={r} health={rules ? cardHealth(r, rules, now) : null} />
+          ) : (
+            <Card
+              key={r.id}
+              r={r}
+              lost={col.isLost}
+              biz={biz}
+              onDone={onDone}
+              onPrompt={onPrompt}
+              drag={dragHere}
+              health={rules ? cardHealth(r, rules, now) : null}
+            />
+          ),
+        )}
         {col.cards.length === 0 && (
           <div className="rounded-lg border border-dashed border-line px-3 py-4 text-center text-caption text-dim">
-            {drag ? 'Drop a lead here' : 'Empty'}
+            {dragHere ? 'Drop a lead here' : 'Empty'}
           </div>
         )}
         {rest > 0 && (
@@ -618,9 +664,15 @@ function StageTabs({ columns, current, onPick }) {
   )
 }
 
-function Board({ columns, biz, onDone, onPrompt, drag, rules, now }) {
+// grouped: Bayway's Lead / In process / Closing headers over the columns.
+function Board({ columns: all, biz, grouped = false, onDone, onPrompt, drag, rules, now }) {
   const mobile = useIsMobile()
   const [picked, setPicked] = useState(null)
+  // The columns in group order, so each header sits over its own columns
+  // (buildColumns puts unknown stages and Lost after the flow, the Closing
+  // columns come after those; boardGroups puts them in Other, last).
+  const heads = grouped ? boardGroups(all) : []
+  const columns = heads.length > 0 ? heads.flatMap((g) => g.columns) : all
   if (mobile && columns.length > 0) {
     const current = columns.find((c) => c.stage === picked) || columns.find((c) => c.cards.length > 0) || columns[0]
     return (
@@ -632,12 +684,32 @@ function Board({ columns, biz, onDone, onPrompt, drag, rules, now }) {
       </div>
     )
   }
+  // Every stage in view: the columns share the page width, no sideways scroll.
+  const tracks = `repeat(${columns.length}, minmax(0, 1fr))`
   return (
-    // Every stage in view: the columns share the page width, no sideways scroll.
-    <div className="mt-5 grid items-start gap-3 pb-2" data-view="board" style={{ gridTemplateColumns: `repeat(${columns.length}, minmax(0, 1fr))` }}>
-      {columns.map((col) => (
-        <Column key={col.stage} col={col} biz={biz} onDone={onDone} onPrompt={onPrompt} drag={drag} rules={rules} now={now} />
-      ))}
+    <div className="mt-5 pb-2">
+      {heads.length > 0 && (
+        <div className="mb-2 grid gap-3" style={{ gridTemplateColumns: tracks }}>
+          {heads.map((g) => (
+            <div
+              key={g.key}
+              data-board-group={g.key}
+              data-span={g.columns.length}
+              style={{ gridColumn: `span ${g.columns.length}` }}
+              className="flex items-baseline gap-2 border-b border-line pb-1.5"
+            >
+              <span className="text-lead font-semibold">{g.label}</span>
+              <span className="num text-body text-[color:var(--heading)]">{g.count}</span>
+              {g.amount > 0 && <span className="num text-body text-[color:var(--heading)]">· {money(g.amount)}</span>}
+            </div>
+          ))}
+        </div>
+      )}
+      <div className="grid items-start gap-3" data-view="board" style={{ gridTemplateColumns: tracks }}>
+        {columns.map((col) => (
+          <Column key={col.stage} col={col} biz={biz} onDone={onDone} onPrompt={onPrompt} drag={drag} rules={rules} now={now} />
+        ))}
+      </div>
     </div>
   )
 }
@@ -759,6 +831,14 @@ export default function Pipeline({ biz }) {
   const { rules } = usePriorityQueue()
   const now = useNow(30_000)
   const [rows, setRows] = useState([])
+  // The touch columns quiet is measured from (v_contact_touches). false when
+  // that read failed: quiet is unknown then, not "never touched".
+  const [touches, setTouches] = useState([])
+  const [touchesOk, setTouchesOk] = useState(true)
+  // Bayway's Arive loans, for the Closing columns.
+  const [loans, setLoans] = useState([])
+  // The Nurture list: the views show only Nurture leads while this is on.
+  const [nurtureOnly, setNurtureOnly] = useState(false)
   const [loading, setLoading] = useState(!isDemoMode)
   const [error, setError] = useState(null)
   // Drag between stages: writes FUB tags (Bayway) or Zoho's Lead Status (MPG)
@@ -800,15 +880,26 @@ export default function Pipeline({ biz }) {
     if (!quiet) setLoading(true)
     setError(null)
     try {
-      const { data, error: err } = await fetchAllSettled(() => {
-        const q = supabase.from(cfg.view).select(cfg.columns).order('id')
-        return biz === 'bay' ? q.eq('business_id', 'bay') : q
-      })
+      // The board rows carry no touch columns; v_contact_touches has them for
+      // every contact. All three land together, so a card is never measured
+      // from the stage date alone.
+      const [{ data, error: err }, touch, bundle] = await Promise.all([
+        fetchAllSettled(() => {
+          const q = supabase.from(cfg.view).select(cfg.columns).order('id')
+          return biz === 'bay' ? q.eq('business_id', 'bay') : q
+        }),
+        fetchTouches(biz),
+        // A failed loans read leaves the Closing columns empty, not the page.
+        biz === 'bay' ? fetchLoanBundle().catch(() => ({ data: null })) : null,
+      ])
       if (err) {
         setError(err.message)
         return
       }
       setRows(data || [])
+      setTouches(touch.data || [])
+      setTouchesOk(!touch.error)
+      if (biz === 'bay') setLoans(bundle?.data?.loans || [])
     } catch (e) {
       setError(friendlyError(e))
     } finally {
@@ -901,18 +992,41 @@ export default function Pipeline({ biz }) {
 
   // The draggable board shows every column, so empty stages take drops.
   // A lead on its way to Lost leaves the board at once.
-  const rated = withRatings(rows, ratings)
-  const visible = rated.filter((r) => pending[r.id] !== 'Lost')
+  // Without the touch columns quiet is unknown: no limit applies, so no card
+  // turns red and no column counts quiet.
+  const healthRules = rules && !touchesOk ? { ...rules, quiet_days_by_stage: {}, quiet_days: null } : rules
+  // Nurture is a list, not a column: off every view unless the Nurture
+  // button is on, then the only thing shown.
+  const NURTURE = 'Nurture / Credit Repair'
+  const isNurture = (r) => /nurture/i.test(r.stage || '')
+  const rated = withSignals(withRatings(rows, ratings), touches)
+  const nurtureCount = rated.filter(isNurture).length
+  const visible = rated.filter((r) => (nurtureOnly ? isNurture(r) : !isNurture(r))).filter((r) => pending[r.id] !== 'Lost')
   const shown = withPendingMoves(filterByTemperature(filterRows(visible, query), temp), pending)
   const extra = { lines: forecast.lines }
-  const columns = buildColumns(shown, cfg.flowOrder, {
-    // While searching, empty columns would only be noise.
-    showAllFlow: canDrag && !query.trim(),
-    sortCards: (cards) => sortByHealth(cards, rules, now),
-  })
-  const groups = buildColumns(shown, cfg.flowOrder, { sortCards: (cards) => sortRows(cards, sort, rules, now, extra) })
+  const flow = (cfg.flowOrder || LOAN_FLOW_ORDER).filter((s) => !/nurture/i.test(s))
+  // Bayway's Closing columns (Arive). One card per borrower: a contact whose
+  // loan is there leaves the Sales OS columns of the board.
+  const closing = biz === 'bay' && !nurtureOnly ? closingColumns(loans, now) : []
+  // Loan cards borrow their contact's touch columns, stage_since and
+  // crm_created_at for quiet (every rated row, matched ones included).
+  const byId = new Map(rated.map((r) => [r.id, r]))
+  const closingShown = closing.map((c) => ({
+    ...c,
+    cards: filterRows(c.cards, query).map((k) => ({ ...(k.contact_id ? byId.get(k.contact_id) : null), ...k })),
+  }))
+  const columns = [
+    ...buildColumns(withoutClosingContacts(shown, closing), nurtureOnly ? [NURTURE] : flow, {
+      // While searching, empty columns would only be noise.
+      showAllFlow: canDrag && !query.trim() && !nurtureOnly,
+      sortCards: (cards) => sortByHealth(cards, healthRules, now),
+    }),
+    ...closingShown.filter((c) => !query.trim() || c.cards.length),
+  ]
+  const groups = buildColumns(shown, flow, { sortCards: (cards) => sortRows(cards, sort, healthRules, now, extra) })
   // The cards count the whole board, not the search.
-  const kpis = pipelineKpis(visible, rules, biz, now)
+  const kpis = pipelineKpis(visible, healthRules, biz, now)
+  const nothingShown = shown.length === 0 && !(view === 'board' && closingShown.some((c) => c.cards.length))
 
   return (
     <div>
@@ -952,22 +1066,38 @@ export default function Pipeline({ biz }) {
         <>
           <KpiCards kpis={kpis} biz={biz} />
           <Toolbar view={view} onView={pickView} sort={sort} onSort={setSort} temp={temp} onTemp={setTemp} query={query} onQuery={setQuery} />
-          {shown.length === 0 ? (
+          {/* Stays while the list is open, so the way back never disappears. */}
+          {(nurtureCount > 0 || nurtureOnly) && (
+            <div className="mt-3 flex justify-end">
+              <button
+                type="button"
+                aria-pressed={nurtureOnly}
+                onClick={() => setNurtureOnly((v) => !v)}
+                className={`min-h-[34px] rounded-full border px-3.5 text-body font-semibold ${
+                  nurtureOnly ? 'border-[color:var(--heading)] bg-[color:var(--heading)] text-white' : 'border-line2 bg-panel text-ink2 hover:bg-hoverbg'
+                }`}
+              >
+                {nurtureOnly ? 'Back to the board' : `Nurture (${nurtureCount})`}
+              </button>
+            </div>
+          )}
+          {nothingShown ? (
             <div className="mt-5 rounded-card border border-line bg-panel px-6 py-10 text-center text-ui text-muted">
               {query.trim() ? `No leads match “${query.trim()}”.` : 'No leads with that temperature.'}
             </div>
           ) : view === 'list' ? (
-            <ListView key={`${sort}|${query}|${temp}`} rows={sortRows(shown, sort, rules, now, extra)} biz={biz} rules={rules} now={now} />
+            <ListView key={`${sort}|${query}|${temp}|${nurtureOnly}`} rows={sortRows(shown, sort, healthRules, now, extra)} biz={biz} rules={healthRules} now={now} />
           ) : view === 'grouped' ? (
-            <GroupedView key={`${sort}|${query}|${temp}`} columns={groups} biz={biz} rules={rules} now={now} />
+            <GroupedView key={`${sort}|${query}|${temp}|${nurtureOnly}`} columns={groups} biz={biz} rules={healthRules} now={now} />
           ) : (
             <Board
               columns={columns}
               biz={biz}
+              grouped={biz === 'bay' && !nurtureOnly}
               onDone={() => load({ quiet: true })}
               onPrompt={setPrompt}
               drag={drag}
-              rules={rules}
+              rules={healthRules}
               now={now}
             />
           )}
