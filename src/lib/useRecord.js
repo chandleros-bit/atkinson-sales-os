@@ -42,9 +42,12 @@ const settle = (run) => {
     return Promise.resolve({ data: null, error })
   }
 }
+const READ_ONLY = "Not saved: the assistant login can't edit facts"
 const none = () => Promise.resolve({ data: null, error: null })
 
-export function useRecord(id) {
+// readOnly (the assistant login): both fact writers refuse up front. Her RLS
+// would turn a delete into a silent 0-row no-op, so don't let it look saved.
+export function useRecord(id, { readOnly = false } = {}) {
   const [s, setS] = useState(EMPTY)
   const seq = useRef(0)
 
@@ -68,7 +71,7 @@ export function useRecord(id) {
         cfg ? settle(() => supabase.from(cfg.view).select(cfg.columns).eq('id', id).maybeSingle()) : none(),
         settle(() => fetchContactTouch(id)),
         settle(() => supabase.from('v_lead_signals').select('lead_source, crm_created_at').eq('id', id).maybeSingle()),
-        biz === 'bay' ? settle(() => supabase.from('loans').select(LOAN_COLUMNS).eq('contact_id', id).limit(10)) : none(),
+        biz === 'bay' ? settle(() => supabase.from('loans').select(LOAN_COLUMNS).eq('contact_id', id).order('updated_at', { ascending: false }).limit(10)) : none(),
         biz === 'bay' ? settle(() => supabase.from('lead_quick_facts').select('field, value').eq('contact_id', id).limit(10)) : none(),
         biz === 'mpg' ? settle(() => supabase.from('contacts').select('raw').eq('id', id).maybeSingle()) : none(),
         settle(() => supabase.from('contact_summaries').select('summary, generated_at').eq('contact_id', id).maybeSingle()),
@@ -131,7 +134,13 @@ export function useRecord(id) {
   }, [id, load])
 
   useEffect(() => {
-    const again = () => load()
+    // A done event names its contact; reload for ours, or when it names none
+    // (a complete_task by task id) and so could be anyone's.
+    const again = (e) => {
+      const d = e.detail
+      const named = d?.contact_id || d?.contact_ids
+      if (!named || d.contact_id === id || d.contact_ids?.includes?.(id)) load()
+    }
     const mine = (e) => {
       if (e.detail?.contactId === id) load()
     }
@@ -145,6 +154,7 @@ export function useRecord(id) {
 
   // Bayway quick field: '' deletes it. Returns an error string or null.
   const saveQuick = async (field, value) => {
+    if (readOnly) return READ_ONLY
     if (isDemoMode) return 'Not saved: demo mode keeps nothing'
     if (!QUICK_FIELDS.some((f) => f.key === field)) return `Not saved: ${field} isn't a quick field`
     const v = String(value || '').trim()
@@ -160,18 +170,21 @@ export function useRecord(id) {
   // MPG Zoho field through crm-action. Nothing is kept locally on failure.
   // Invalid input and read-only fields are refused here, before any call.
   const saveZoho = async (field, shown) => {
+    if (readOnly) return READ_ONLY
     if (isDemoMode) return 'Not saved: demo mode keeps nothing'
     const f = MPG_FIELDS.find((x) => x.key === field)
     if (!f || f.readOnly) return `Not saved: ${f?.label || field} can't be changed here`
     const v = zohoValue(field, shown)
     if (typeof v === 'number' && Number.isNaN(v)) return `Not saved: ${f.label} needs ${f.type === 'money' ? 'a dollar amount' : 'one of the listed choices'}`
     if (f.type === 'bool' && v == null) return `Not saved: ${f.label} needs a choice`
-    const res = await invokeCrmAction(buildActionRequest({ action: 'set_fields', contactId: id, fields: { [field]: v } }))
-    if (res?.status === 'ok') {
-      await load()
-      return null
+    try {
+      const res = await invokeCrmAction(buildActionRequest({ action: 'set_fields', contactId: id, fields: { [field]: v } }))
+      // The page reloads from the crm-action:done event for this contact.
+      if (res?.status === 'ok') return null
+      return summarizeResult(res, 'mpg').text || "Couldn't save to Zoho, try again"
+    } catch (e) {
+      return `Not saved: ${e.message}`
     }
-    return summarizeResult(res, 'mpg').text || "Couldn't save to Zoho, try again"
   }
 
   // Until this id's own load lands, show the loading state, never the last id's page.

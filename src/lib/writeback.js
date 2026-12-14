@@ -54,7 +54,10 @@ export async function invokeCrmAction(request) {
       // Lets other views (the Up Next queue and its badge) refresh.
       // A lead removed because FUB deleted it counts too: its card must go.
       if (data?.status === 'ok' || data?.status === 'partial' || data?.results?.some?.((r) => r.contact_removed)) {
-        window.dispatchEvent(new CustomEvent('crm-action:done', { detail: data }))
+        window.dispatchEvent(new CustomEvent('crm-action:done', {
+          // Which contact(s) it was for, so an open record page reloads only for its own.
+          detail: { ...data, contact_id: request?.contact_id ?? null, contact_ids: request?.payload?.contact_ids ?? null },
+        }))
       }
       return data
     }

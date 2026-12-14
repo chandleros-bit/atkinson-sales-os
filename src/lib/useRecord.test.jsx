@@ -26,7 +26,7 @@ vi.mock('./supabase', () => {
       in: (c, v) => (call.in.push([c, v]), q),
       order: (c, o) => (call.order.push([c, o]), q),
       limit: () => q,
-      upsert: (row) => (call.ops.push(['upsert', row]), q),
+      upsert: (row, opt) => (call.ops.push(['upsert', row], ['onConflict', opt?.onConflict]), q),
       delete: () => (call.ops.push(['delete']), q),
       maybeSingle: () => run(),
       then: (res, rej) => run().then(res, rej),
@@ -206,6 +206,11 @@ describe('useRecord load', () => {
     expect(callsTo('contacts')).toHaveLength(0)
   })
 
+  it('reads loans newest-updated first before the limit', async () => {
+    await mount('c1')
+    expect(callsTo('loans')[0].order).toEqual([['updated_at', { ascending: false }]])
+  })
+
   it('every selected board column exists on its view', async () => {
     await mount('c1')
     const cols = callsTo('v_active_pipeline')[0].select
@@ -228,6 +233,25 @@ describe('useRecord stale responses', () => {
     await act(async () => release(ok({ ...PERSON, id: 'a', name: 'Slow Al' })))
     await flush()
     expect(latest.person.name).toBe('Bea')
+  })
+
+  it('drops a slow side-table answer for the previous id', async () => {
+    let release
+    const slow = new Promise((r) => (release = r))
+    h.tables.v_tasks = (call) => (call.eq.find(([c]) => c === 'contact_id')[1] === 'a' ? slow : Promise.resolve(ok([{ id: 'tb', title: 'B task', due_at: null }])))
+    h.tables.v_people = (call) => {
+      const id = call.eq.find(([c]) => c === 'id')[1]
+      return Promise.resolve(ok({ ...PERSON, id, name: id }))
+    }
+    await mount('a')
+    await rerender('b')
+    await flush()
+    expect(latest.person.id).toBe('b')
+    expect(latest.tasks[0].id).toBe('tb')
+    await act(async () => release(ok([{ id: 'ta', title: 'A task', due_at: null }])))
+    await flush()
+    expect(latest.person.id).toBe('b')
+    expect(latest.tasks[0].id).toBe('tb')
   })
 
   it('resets to loading when the id changes', async () => {
@@ -260,6 +284,48 @@ describe('useRecord events', () => {
     expect(latest.status).toBe('ready')
   })
 
+  const done = (detail) => act(async () => { window.dispatchEvent(new CustomEvent('crm-action:done', { detail })); await new Promise((r) => setTimeout(r, 0)) })
+
+  it('crm-action:done reloads only for this contact (or when no contact is named)', async () => {
+    await mount('c1')
+    const n = () => callsTo('v_people').length
+    const n0 = n()
+    await done({ contact_id: 'other', contact_ids: null })
+    await done({ contact_id: null, contact_ids: ['x', 'y'] })
+    expect(n()).toBe(n0)
+    await done({ contact_id: 'c1', contact_ids: null })
+    expect(n()).toBe(n0 + 1)
+    await done({ contact_id: null, contact_ids: ['x', 'c1'] })
+    expect(n()).toBe(n0 + 2)
+    await done({ contact_id: null, contact_ids: null })
+    expect(n()).toBe(n0 + 3)
+    await done(undefined)
+    expect(n()).toBe(n0 + 4)
+  })
+
+  it('after an id change the done event reloads the new id', async () => {
+    await mount('c1')
+    await rerender('c2')
+    await flush()
+    const n = callsTo('v_people').length
+    await done({ contact_id: 'c1' })
+    expect(callsTo('v_people')).toHaveLength(n)
+    await done({ contact_id: 'c2' })
+    expect(callsTo('v_people')).toHaveLength(n + 1)
+    expect(callsTo('v_people').at(-1).eq).toContainEqual(['id', 'c2'])
+  })
+
+  it('after unmount neither event loads', async () => {
+    await mount('c1')
+    await act(async () => root.unmount())
+    root = null
+    const n = h.log.length
+    await done({ contact_id: 'c1' })
+    await act(async () => window.dispatchEvent(new CustomEvent('summary:refreshed', { detail: { contactId: 'c1' } })))
+    await flush()
+    expect(h.log).toHaveLength(n)
+  })
+
   it('a failed reload keeps the page and records the error', async () => {
     await mount('c1')
     h.tables.v_people = bad('down')
@@ -287,37 +353,84 @@ describe('useRecord demo mode', () => {
 })
 
 describe('useRecord writers', () => {
-  it('saveQuick upserts, deletes on blank, and returns an error string on failure', async () => {
+  it('saveQuick upserts on contact_id,field, deletes on blank by both keys, errors as a string', async () => {
     await mount('c1')
     h.tables.lead_quick_facts = ok(null)
     expect(await latest.saveQuick('timeline', ' Now ')).toBeNull()
-    expect(callsTo('lead_quick_facts').at(-1).ops[0][1]).toMatchObject({ contact_id: 'c1', field: 'timeline', value: 'Now' })
+    const up = callsTo('lead_quick_facts').at(-1)
+    expect(up.ops[0][1]).toMatchObject({ contact_id: 'c1', field: 'timeline', value: 'Now' })
+    expect(up.ops[1]).toEqual(['onConflict', 'contact_id,field'])
     await act(async () => {})
     expect(latest.quick.timeline).toBe('Now')
     expect(await latest.saveQuick('timeline', '')).toBeNull()
-    expect(callsTo('lead_quick_facts').at(-1).ops[0][0]).toBe('delete')
+    const del = callsTo('lead_quick_facts').at(-1)
+    expect(del.ops[0][0]).toBe('delete')
+    expect(del.eq).toEqual([['contact_id', 'c1'], ['field', 'timeline']])
     h.tables.lead_quick_facts = bad('denied')
     expect(typeof (await latest.saveQuick('timeline', 'x'))).toBe('string')
   })
 
-  it('saveZoho sends a typed value, reloads on ok, shows server refusals', async () => {
+  const mpg = async () => {
     h.tables.v_people = ok({ ...PERSON, business_id: 'mpg' })
     await mount('c1')
     h.invoke.mockResolvedValue({ status: 'ok', results: [{ ok: true, step: 'set_fields' }] })
+  }
+
+  it('saveZoho sends exact contact_id and fields, and does not reload by itself', async () => {
+    await mpg()
+    const n = callsTo('v_people').length
     expect(await latest.saveZoho('Monthly_Volume_1', '$12,000')).toBeNull()
     const req = h.invoke.mock.calls[0][0]
-    expect(JSON.stringify(req)).toContain('12000')
-    expect(JSON.stringify(req)).toContain('set_fields')
+    expect(req.action).toBe('set_fields')
+    expect(req.contact_id).toBe('c1')
+    expect(req.payload.fields).toEqual({ Monthly_Volume_1: 12000 })
+    await flush()
+    expect(callsTo('v_people')).toHaveLength(n)
+  })
+
+  it('saveZoho: blank clears to null, Dual_Pricing is a boolean, blank Pricing is refused', async () => {
+    await mpg()
+    await latest.saveZoho('Software', '  ')
+    expect(h.invoke.mock.calls[0][0].payload.fields).toEqual({ Software: null })
+    await latest.saveZoho('Dual_Pricing', 'Dual pricing')
+    expect(h.invoke.mock.calls[1][0].payload.fields).toEqual({ Dual_Pricing: true })
+    await latest.saveZoho('Dual_Pricing', 'Standard')
+    expect(h.invoke.mock.calls[2][0].payload.fields).toEqual({ Dual_Pricing: false })
+    expect(await latest.saveZoho('Dual_Pricing', '')).toMatch(/^Not saved: Pricing/)
+    expect(h.invoke).toHaveBeenCalledTimes(3)
+  })
+
+  it('saveZoho shows server refusals as-is and catches thrown errors', async () => {
+    await mpg()
     h.invoke.mockResolvedValue({ status: 'refused', error: 'Not allowed for you' })
     expect(await latest.saveZoho('Software', 'Clover')).toBe('Not allowed for you')
+    h.invoke.mockRejectedValue(new Error('network down'))
+    expect(await latest.saveZoho('Software', 'Clover')).toBe('Not saved: network down')
   })
 
   it('saveZoho rejects invalid input and read-only fields without calling crm-action', async () => {
-    h.tables.v_people = ok({ ...PERSON, business_id: 'mpg' })
-    await mount('c1')
+    await mpg()
     expect(await latest.saveZoho('Monthly_Volume_1', 'lots')).toMatch(/^Not saved: Monthly volume/)
     expect(await latest.saveZoho('Lead_Source', 'x')).toMatch(/^Not saved/)
     expect(await latest.saveZoho('Nope', 'x')).toMatch(/^Not saved/)
+    expect(h.invoke).not.toHaveBeenCalled()
+  })
+
+  it('readOnly (the assistant) refuses both writers without touching the database', async () => {
+    h.tables.v_people = ok({ ...PERSON, business_id: 'mpg' })
+    root = createRoot(document.createElement('div'))
+    function RO() {
+      latest = useRecord('c1', { readOnly: true })
+      return null
+    }
+    await act(async () => root.render(<RO />))
+    await flush()
+    const n = h.log.length
+    const msg = "Not saved: the assistant login can't edit facts"
+    expect(await latest.saveQuick('timeline', 'Now')).toBe(msg)
+    expect(await latest.saveQuick('timeline', '')).toBe(msg)
+    expect(await latest.saveZoho('Software', 'x')).toBe(msg)
+    expect(h.log).toHaveLength(n)
     expect(h.invoke).not.toHaveBeenCalled()
   })
 })
