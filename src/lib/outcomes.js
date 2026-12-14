@@ -31,6 +31,12 @@ export function followUpFor(outcome, { choice = 'tomorrow', picked, now = new Da
   if (outcome === 'voicemail') return localDateKey(addDays(now, 2))
   if (outcome === 'no_answer') return followUpDate('tomorrow', now)
   if (choice === 'week') return localDateKey(addDays(now, 7))
+  if (choice === 'pick') {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(picked || '')
+    const d = m && new Date(+m[1], +m[2] - 1, +m[3])
+    const real = d && localDateKey(d) === picked
+    if (!real || picked < localDateKey(now)) throw new Error('Pick a date from today on')
+  }
   return followUpDate(choice, now, picked)
 }
 
@@ -56,4 +62,20 @@ export function outcomeRequest({ outcome, contactId, name, biz, stage, note, cho
     completeTaskId,
     setStage: callStageAdvance(biz, stage) || undefined,
   })
+}
+
+// The assistant can't log calls, but the outcome must not be lost: it goes on
+// the contact as a note ("Voicemail: left a message"), then the task is
+// completed. Returns the requests to send, in order.
+export function assistantOutcomeRequests({ outcome, note, contactId, completeTaskId }) {
+  if (!contactId && !completeTaskId) throw new Error('Missing contact')
+  const requests = []
+  if (contactId) {
+    const o = CALL_OUTCOMES.find((x) => x.key === outcome)
+    if (!o) throw new Error('Pick how the call went')
+    const text = typeof note === 'string' ? note.trim() : ''
+    requests.push(buildActionRequest({ action: 'add_note', contactId, body: text ? `${o.label}: ${text}` : o.label }))
+  }
+  if (completeTaskId) requests.push(buildActionRequest({ action: 'complete_task', taskId: completeTaskId }))
+  return requests
 }

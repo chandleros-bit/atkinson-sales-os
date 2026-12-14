@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { CALL_OUTCOMES, TALKED_FOLLOW_UPS, followUpFor, outcomeRequest } from './outcomes'
+import { CALL_OUTCOMES, TALKED_FOLLOW_UPS, followUpFor, outcomeRequest, assistantOutcomeRequests } from './outcomes'
 import { OUTCOMES } from './crmActions'
 
 // Thu 2026-12-10, local.
@@ -21,6 +21,33 @@ describe('followUpFor', () => {
   it('Talked defaults to tomorrow, and a pick with no date throws', () => {
     expect(followUpFor('talked', { now: NOW })).toBe('2026-12-11')
     expect(() => followUpFor('talked', { choice: 'pick', now: NOW })).toThrow(/date/)
+  })
+})
+
+describe('followUpFor pick validation', () => {
+  it('accepts today and later, rejects past and malformed', () => {
+    expect(followUpFor('talked', { choice: 'pick', picked: '2026-12-10', now: NOW })).toBe('2026-12-10')
+    for (const bad of ['2026-12-09', '12/22/2026', '2026-02-30', 'soon', '']) {
+      expect(() => followUpFor('talked', { choice: 'pick', picked: bad, now: NOW })).toThrow('Pick a date from today on')
+    }
+  })
+})
+
+describe('assistantOutcomeRequests', () => {
+  it('yields an add_note carrying the note, then the task completion', () => {
+    const [n, c] = assistantOutcomeRequests({ outcome: 'talked', note: '  wants Monday ', contactId: 'c1', completeTaskId: 't1' })
+    expect(n).toMatchObject({ action: 'add_note', contact_id: 'c1', payload: { body: 'Talked: wants Monday' } })
+    expect(c).toMatchObject({ action: 'complete_task', task_id: 't1' })
+  })
+  it('a blank note still records the outcome label', () => {
+    const [n] = assistantOutcomeRequests({ outcome: 'voicemail', note: '  ', contactId: 'c1' })
+    expect(n.payload.body).toBe('Voicemail')
+  })
+  it('without a task only the note; without a contact only the completion; neither throws', () => {
+    expect(assistantOutcomeRequests({ outcome: 'no_answer', contactId: 'c1' }).map((r) => r.action)).toEqual(['add_note'])
+    expect(assistantOutcomeRequests({ outcome: 'no_answer', completeTaskId: 't1' }).map((r) => r.action)).toEqual(['complete_task'])
+    expect(() => assistantOutcomeRequests({ outcome: 'talked' })).toThrow()
+    expect(() => assistantOutcomeRequests({ outcome: 'nope', contactId: 'c1' })).toThrow(/how the call went/)
   })
 })
 
