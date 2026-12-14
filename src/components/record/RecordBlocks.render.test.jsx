@@ -261,14 +261,14 @@ describe('FactsBlock', () => {
     expect(onSave).toHaveBeenCalledWith('Monthly_Volume_1', '30000')
   })
 
-  it('a legacy picklist value stays shown; saving it again is an error, not a write', async () => {
+  it('a legacy picklist value stays shown; saving it again is a no-op', async () => {
     const onSave = vi.fn().mockResolvedValue(null)
     const el = await render(h(B.FactsBlock, { facts: mpg({ Current_Processor: 'Heartland' }), onSave }))
     const sel = el.querySelector('[data-fact-input="Current_Processor"]')
     expect(sel.value).toBe('Heartland')
     await act(async () => type(sel, 'Heartland'))
     expect(onSave).not.toHaveBeenCalled()
-    expect(el.querySelector('[data-fact-error="Current_Processor"]').textContent).toMatch(/^Not saved: Current processor needs/)
+    expect(el.querySelector('[data-fact-error="Current_Processor"]')).toBe(null)
     await act(async () => type(sel, 'Square'))
     expect(onSave).toHaveBeenCalledWith('Current_Processor', 'Square')
   })
@@ -287,6 +287,18 @@ describe('FactsBlock', () => {
     await act(async () => done(null))
     expect(input.disabled).toBe(false)
     expect(input.getAttribute('aria-busy')).not.toBe('true')
+  })
+
+  it('does not write the same value twice before the reload shows it', async () => {
+    const onSave = vi.fn().mockResolvedValue(null)
+    const el = await render(h(B.FactsBlock, { facts: quick(), onSave }))
+    const input = el.querySelector('[data-fact-input="price_range"]')
+    const blur = () => act(async () => input.dispatchEvent(new FocusEvent('focusout', { bubbles: true })))
+    await act(async () => type(input, '$300K'))
+    await blur()
+    await act(async () => type(input, '$300K'))
+    await blur()
+    expect(onSave).toHaveBeenCalledTimes(1)
   })
 
   it('a refusal clears only the draft it saved', async () => {
@@ -386,7 +398,10 @@ describe('DocsBlock', () => {
     expect(el.textContent).toContain('Sending by text')
     expect(el.querySelector('[data-docs-reminder]')).toBe(null)
     expect(el.textContent).not.toContain('Pay stubs')
-    for (const v of ['-None-', '', null, undefined, { name: 'Uploaded' }]) {
+    document.body.innerHTML = ''
+    el = await render(h(B.DocsBlock, { biz: 'mpg', person, needed: [], statementStatus: { name: 'Uploaded' } }))
+    expect(el.textContent).toContain('Uploaded')
+    for (const v of ['-None-', '', null, undefined, { name: '-None-' }, 7]) {
       document.body.innerHTML = ''
       el = await render(h(B.DocsBlock, { biz: 'mpg', person, needed: [], statementStatus: v }))
       expect(el.textContent).toContain('Not asked yet')

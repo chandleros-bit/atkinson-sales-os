@@ -4,7 +4,7 @@ import { isCadenceStage } from './dialList'
 import { overdueDays } from './priorityQueue'
 import { dueDayKey } from './tasks'
 import { cardHealth } from './cardHealth'
-import { AGENT_LABEL } from './loanAgents'
+import { AGENT_LABEL } from './agentLabels'
 import { STAGE_TARGETS } from '../../supabase/functions/_shared/bay-stages.ts'
 import { MPG_STAGE_TARGETS } from '../../supabase/functions/_shared/mpg-stages.ts'
 

@@ -277,6 +277,9 @@ export function FactsBlock({ facts, onSave, readOnly, failed }) {
   const [errors, setErrors] = useState({})
   const [busy, setBusy] = useState({})
   const inFlight = useRef(new Set())
+  // key -> { value, base }: the last value written and what was shown then.
+  // Until a reload changes the shown value, writing it again is skipped.
+  const lastSaved = useRef({})
   // A draft remembers the saved value it was typed over; once the saved value
   // changes (a reload) the draft is dropped and the new value shows.
   const [drafts, setDrafts] = useState({})
@@ -285,6 +288,12 @@ export function FactsBlock({ facts, onSave, readOnly, failed }) {
 
   const save = async (f, value) => {
     if (inFlight.current.has(f.key)) return
+    if (value === f.value) {
+      setError(f.key, null)
+      return clearDraft(f.key, value)
+    }
+    const last = lastSaved.current[f.key]
+    if (last && last.value === value && last.base === f.value) return
     if (facts.mode === 'zoho') {
       const next = zohoValue(f.key, value)
       if (Number.isNaN(next)) {
@@ -312,6 +321,7 @@ export function FactsBlock({ facts, onSave, readOnly, failed }) {
     setBusy((b) => ({ ...b, [f.key]: false }))
     setError(f.key, err || null)
     if (err) clearDraft(f.key, value)
+    else lastSaved.current[f.key] = { value, base: f.value }
   }
   const edit = (f, v) => setDrafts((d) => ({ ...d, [f.key]: { base: f.value, v } }))
 
@@ -418,7 +428,10 @@ export function PeopleBlock({ people, failed }) {
 }
 
 // Zoho gives '-None-', blank or a picklist object when nothing is set.
-const statementLabel = (v) => (typeof v === 'string' && v.trim() && v !== '-None-' ? v : 'Not asked yet')
+const statementLabel = (x) => {
+  const v = x && typeof x === 'object' ? (x.name ?? x.value) : x
+  return typeof v === 'string' && v.trim() && v !== '-None-' ? v : 'Not asked yet'
+}
 
 // Bayway: outstanding docs (docRows), oldest in amber, one reminder text.
 // MPG: Zoho's Statement status (Statement_Status; Zoho has no "reviewed"
