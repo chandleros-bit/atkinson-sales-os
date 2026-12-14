@@ -27,6 +27,8 @@ create table if not exists public.contact_summaries (
   -- stalest-first nightly order moves on.
   attempted_at timestamptz
 );
+-- For a copy that already has the table from before attempted_at existed.
+alter table public.contact_summaries add column if not exists attempted_at timestamptz;
 alter table public.contact_summaries enable row level security;
 drop policy if exists "owner read contact_summaries" on public.contact_summaries;
 create policy "owner read contact_summaries" on public.contact_summaries

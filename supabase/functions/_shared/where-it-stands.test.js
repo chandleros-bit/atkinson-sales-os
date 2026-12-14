@@ -16,6 +16,7 @@ describe('where-it-stands helpers', () => {
     expect(s).toMatch(/no em dashes/i)
     expect(s).toMatch(/never state or imply a rate/i)
     expect(s).toMatch(/protected/i)
+    expect(s).toMatch(/rate lock/i)
   })
   it('the user prompt is the facts as JSON', () => {
     expect(JSON.parse(userPrompt(facts))).toEqual(facts)

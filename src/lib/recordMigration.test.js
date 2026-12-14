@@ -34,5 +34,6 @@ describe('migration 0087', () => {
 describe('migration 0087 summaries', () => {
   it('keeps a last-attempt time beside generated_at', () => {
     expect(sql).toMatch(/attempted_at timestamptz/)
+    expect(sql).toMatch(/alter table public\.contact_summaries add column if not exists attempted_at timestamptz;/)
   })
 })

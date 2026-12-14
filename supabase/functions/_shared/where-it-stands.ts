@@ -14,7 +14,7 @@ export type StandFacts = {
 }
 
 export const systemPrompt = () =>
-  `You write a status note on one sales lead for the person who owns the relationship: two or three sentences. Use only the facts given. Say where the deal stands, what happened last, and what is next. Write plainly, like a seasoned loan officer or payments rep talking to himself. No em dashes, no exclamation points, no hype, no lists. Never state or imply a rate, payment, savings or approval. Never mention or guess age, race, religion, national origin, sex, familial status, disability or any other protected trait. If the facts are thin, say so in one sentence. Reply with the note only.`
+  `You write a status note on one sales lead for the person who owns the relationship: two or three sentences. Use only the facts given. Say where the deal stands, what happened last, and what is next. Write plainly, like a seasoned loan officer or payments rep talking to himself. No em dashes, no exclamation points, no hype, no lists. Never state or imply a rate, payment, savings or approval. Never mention or guess age, race, religion, national origin, sex, familial status, disability or any other protected trait. Refer to a lock only as "rate lock", for example "the rate lock ends Dec 20". If the facts are thin, say so in one sentence. Reply with the note only.`
 
 export const userPrompt = (f: StandFacts) => JSON.stringify(f)
 
@@ -65,8 +65,9 @@ export function cleanSummary(
 // End-of-road stages are not worth a nightly model call (MPG_STAGES names:
 // Closed Non-Compatible, Nurture; Bayway: Lost, Nurture / Credit Repair).
 // Bayway contacts only get a stage from the eight board stages (derive_stage),
-// so Closed, Funded, Past Client and Other are defensive: if one ever shows up
-// it is not a live deal.
+// so Closed, Past Client and Other are defensive: if one ever shows up it is
+// not a live deal. Excluding "Funded this month" is deliberate: a funded deal
+// needs no nightly summary.
 const END_STAGES = new Set([
   'lost', 'nurture / credit repair', 'nurture', 'closed non-compatible',
   'closed', 'funded this month', 'past client', 'other',
