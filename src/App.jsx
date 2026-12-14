@@ -11,6 +11,8 @@ import SectionTabs from './components/SectionTabs'
 import { canVisit, homeFor } from './lib/roles'
 import { lazyPage } from './lib/lazyPage'
 import { pathOf } from './lib/returnTo'
+import PeopleHome from './components/PeopleHome'
+import { REDIRECTS } from './lib/navRedirects'
 
 // Every page but the sign-in screens and Overview (the landing page) is its own
 // file, fetched the first time it's opened. Layout shows the loading line.
@@ -40,6 +42,14 @@ const DialerSettings = lazyPage(() => import('./pages/DialerSettings'))
 const REPORT_TABS = [
   ['/reports', 'Scoreboard'],
   ['/analytics', 'Analytics'],
+  ['/bayway/loans', 'Loans'],
+  ['/bayway/tune-up', 'Friday tune-up'],
+]
+const PEOPLE_TABS = [
+  ['/people/borrowers', 'Borrowers'],
+  ['/people/merchants', 'Merchants'],
+  ['/people/partners', 'Partners'],
+  ['/people/activity', 'Activity', /^\/(people\/activity|(mpg|bayway)\/activity)(\/|$)/],
 ]
 const SETTINGS_TABS = [
   ['/sync', 'Sync status'],
@@ -99,7 +109,24 @@ export default function App() {
               <Route element={<SectionTabs label="Reports" tabs={REPORT_TABS} />}>
                 <Route path="/reports" element={<Reports />} />
                 <Route path="/analytics" element={<Analytics />} />
+                <Route path="/bayway/loans" element={<Loans />} />
+                <Route path="/bayway/tune-up" element={<TuneUp />} />
               </Route>
+              {/* People: borrowers, merchants, partners and activity (spec 2026-12-10). */}
+              <Route path="/people" element={<PeopleHome />} />
+              <Route path="/contacts" element={<PeopleHome />} />
+              <Route element={<SectionTabs label="People" tabs={PEOPLE_TABS} />}>
+                <Route path="/people/borrowers" element={<Contacts key="bay" biz="bay" />} />
+                <Route path="/people/merchants" element={<Contacts key="mpg" biz="mpg" />} />
+                <Route path="/people/partners" element={<Partners />} />
+                <Route path="/people/activity" element={<Activity />} />
+                {/* Old per-book activity links keep their book. */}
+                <Route path="/mpg/activity" element={<Activity biz="mpg" />} />
+                <Route path="/bayway/activity" element={<Activity biz="bay" />} />
+              </Route>
+              {REDIRECTS.map(([from, to]) => (
+                <Route key={from} path={from} element={<Navigate replace to={to} />} />
+              ))}
               <Route path="/tasks" element={<Tasks />} />
               <Route path="/dialer" element={<PowerDialer />} />
               <Route path="/dialer/queue" element={<PushQueue />} />
@@ -107,23 +134,13 @@ export default function App() {
               <Route path="/dialer/:listId" element={<DialScreen />} />
               <Route path="/reference" element={<Reference />} />
               <Route path="/rate" element={<RateLeads />} />
-              {/* Follows the business filter; All merges both books. */}
-              <Route path="/activity" element={<Activity />} />
               <Route path="/pipeline" element={<BookPage page={Pipeline} />} />
-              <Route path="/contacts" element={<BookPage page={Contacts} />} />
               {/* Per-book routes: old links and bookmarks keep working. */}
               <Route path="/mpg/pipeline" element={<Pipeline biz="mpg" />} />
-              <Route path="/mpg/activity" element={<Activity biz="mpg" />} />
-              <Route path="/mpg/contacts" element={<Contacts biz="mpg" />} />
               <Route path="/bayway/pipeline" element={<Pipeline biz="bay" />} />
-              <Route path="/bayway/loans" element={<Loans />} />
               <Route path="/bayway/opportunities" element={<Opportunities />} />
-              <Route path="/bayway/partners" element={<Partners />} />
               <Route path="/bayway/drafts" element={<Drafts />} />
-              <Route path="/bayway/tune-up" element={<TuneUp />} />
               <Route path="/bayway/priority-leads" element={<PriorityLeads />} />
-              <Route path="/bayway/activity" element={<Activity biz="bay" />} />
-              <Route path="/bayway/contacts" element={<Contacts biz="bay" />} />
               <Route element={<SectionTabs label="Settings" tabs={SETTINGS_TABS} />}>
                 <Route path="/sync" element={<SyncStatus />} />
                 <Route path="/settings" element={<Settings />} />
