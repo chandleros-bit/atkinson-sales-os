@@ -43,7 +43,7 @@ export default class ErrorBoundary extends Component {
         <div className="mt-5 flex justify-center gap-3">
           <Button onClick={() => window.location.reload()}>Reload</Button>
           <a href="/" className="flex min-h-[40px] items-center rounded-full border border-line2 px-4 text-body font-semibold text-ink2">
-            Go to Overview
+            Go to Today
           </a>
         </div>
         <details className="mt-4 text-left text-caption text-dim">

@@ -48,7 +48,7 @@ describe('ErrorBoundary', () => {
     expect(card.getAttribute('role')).toBe('alert')
     expect(card.textContent).toContain("Couldn't show this page.")
     expect([...card.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Reload'])
-    expect(card.querySelector('a[href="/"]').textContent).toBe('Go to Overview')
+    expect(card.querySelector('a[href="/"]').textContent).toBe('Go to Today')
     // Code-level text stays out of the card body; Details shows the friendly version.
     expect(card.querySelector('details').textContent).toContain('Something went wrong loading this')
     expect(reported).toHaveLength(1)
