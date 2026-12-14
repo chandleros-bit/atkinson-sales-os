@@ -7,7 +7,8 @@ import { act } from 'react'
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 const upserts = []
-let saved = { quiet_days: 7, stuck_days: 14, quiet_days_by_stage: { 'Pre-Approved': 8, Open: 3 } }
+const SAVED0 = { quiet_days: 7, stuck_days: 14, quiet_days_by_stage: { 'Pre-Approved': 8, Open: 3 } }
+let saved = SAVED0
 vi.mock('../lib/supabase', () => ({
   isDemoMode: false,
   supabase: {
@@ -43,6 +44,7 @@ const click = async (text) => act(async () => [...host.querySelectorAll('button'
 beforeEach(() => {
   document.body.innerHTML = ''
   upserts.length = 0
+  saved = SAVED0
 })
 
 describe('QuietLimits', () => {
@@ -76,6 +78,14 @@ describe('QuietLimits', () => {
     await type(input('Open'), '4')
     await click('Save limits')
     expect(upserts[0].value.quiet_days_by_stage.Open).toBe(4)
+  })
+  it('keeps a key saved elsewhere since the card loaded', async () => {
+    await render()
+    saved = { ...SAVED0, daily_cap: 99 } // another save lands after load (new object, not a mutation)
+    await type(input('Pre-Approved'), '10')
+    await click('Save limits')
+    expect(upserts[0].value.daily_cap).toBe(99)
+    expect(upserts[0].value.quiet_days_by_stage['Pre-Approved']).toBe(10)
   })
   it('Reset to defaults restores the approved numbers', async () => {
     await render()
