@@ -9,7 +9,7 @@ import { withSignals } from '../lib/quiet'
 import { fetchTouches } from '../lib/touches'
 import { closingColumns, withoutClosingContacts } from '../lib/closingColumns'
 import { boardGroups } from '../lib/boardGroups'
-import { fetchLoanBundle } from '../lib/loansData'
+import { fetchLoans } from '../lib/loansData'
 import { usePriorityQueue } from '../lib/usePriorityQueue'
 import { useNow } from '../lib/useNow'
 import { useWritebackFlags, invokeCrmAction } from '../lib/writeback'
@@ -486,7 +486,7 @@ function Card({ r, lost, biz, onDone, onPrompt, drag, health }) {
       </PersonLink>
       <div className="mt-0.5 truncate text-caption text-muted">
         {r.phone && sub === formatPhone(r.phone) ? (
-          <a href={`tel:${telOf(r.phone)}`} className="hover:text-[color:var(--chrome)] focus-visible:text-[color:var(--chrome)]">
+          <a href={`tel:${telOf(r.phone)}`} aria-label={`Call ${headline || '(no name)'}`} className="hover:text-[color:var(--chrome)] focus-visible:text-[color:var(--chrome)]">
             {sub}
           </a>
         ) : (
@@ -532,7 +532,7 @@ function LoanCard({ r, health }) {
     <div
       data-card-id={r.id}
       data-quiet={quiet ? 'true' : undefined}
-      className={`relative min-w-0 rounded-lg border px-3 py-2.5 shadow-card ${quiet ? 'border-neg-line bg-neg-bg' : 'border-line bg-panel'}`}
+      className={`relative min-w-0 rounded-lg border px-3 py-2.5 shadow-[var(--card-shadow)] ${quiet ? 'border-neg-line bg-neg-bg' : 'border-line bg-panel'}`}
     >
       <span className="absolute bottom-2 left-0 top-2 w-[3px] rounded-mark" style={{ background: quiet ? 'var(--neg-ink)' : 'var(--bay)' }} />
       {r.contact_id ? (
@@ -554,7 +554,9 @@ function Column({ col, biz, onDone, onPrompt, drag, rules, now }) {
   // Closing columns (Arive) never take drops.
   const dragHere = col.isClosing ? null : drag
   const isOver = dragHere?.over === col.stage
-  const summary = rules ? columnSummary(col.cards, rules, now) : ''
+  // A loan card shows no next step, so a Closing column counts quiet only.
+  const quietCount = col.isClosing && rules ? col.cards.filter((r) => cardHealth(r, rules, now).quiet).length : 0
+  const summary = !rules ? '' : col.isClosing ? (quietCount ? `${quietCount} quiet` : '') : columnSummary(col.cards, rules, now)
   const [limit, setLimit] = useState(PAGE_SIZE)
   const cards = col.cards.slice(0, limit)
   const rest = col.cards.length - cards.length
@@ -875,23 +877,28 @@ export default function Pipeline({ biz }) {
 
   // quiet: refresh after a Quick Action without swapping the board for the
   // loading state (which would unmount the card that fired it).
+  // Only the newest load may write: a slow refresh can't overwrite a newer
+  // one, and a late Bayway answer can't land on the MPG board.
+  const seq = useRef(0)
   const load = useCallback(async ({ quiet = false } = {}) => {
     if (isDemoMode) return
+    const my = ++seq.current
     if (!quiet) setLoading(true)
     setError(null)
     try {
       // The board rows carry no touch columns; v_contact_touches has them for
       // every contact. All three land together, so a card is never measured
       // from the stage date alone.
-      const [{ data, error: err }, touch, bundle] = await Promise.all([
+      const [{ data, error: err }, touch, loanRes] = await Promise.all([
         fetchAllSettled(() => {
           const q = supabase.from(cfg.view).select(cfg.columns).order('id')
           return biz === 'bay' ? q.eq('business_id', 'bay') : q
         }),
         fetchTouches(biz),
-        // A failed loans read leaves the Closing columns empty, not the page.
-        biz === 'bay' ? fetchLoanBundle().catch(() => ({ data: null })) : null,
+        // A failed loans read keeps the last loans, never the page.
+        biz === 'bay' ? fetchLoans().catch((e) => ({ data: null, error: e })) : { data: [], error: null },
       ])
+      if (my !== seq.current) return
       if (err) {
         setError(err.message)
         return
@@ -899,11 +906,12 @@ export default function Pipeline({ biz }) {
       setRows(data || [])
       setTouches(touch.data || [])
       setTouchesOk(!touch.error)
-      if (biz === 'bay') setLoans(bundle?.data?.loans || [])
+      if (!loanRes.error) setLoans(loanRes.data || [])
     } catch (e) {
+      if (my !== seq.current) return
       setError(friendlyError(e))
     } finally {
-      setLoading(false)
+      if (my === seq.current) setLoading(false)
     }
   }, [biz, cfg.view, cfg.columns])
 
@@ -1000,20 +1008,32 @@ export default function Pipeline({ biz }) {
   const NURTURE = 'Nurture / Credit Repair'
   const isNurture = (r) => /nurture/i.test(r.stage || '')
   const rated = withSignals(withRatings(rows, ratings), touches)
-  const nurtureCount = rated.filter(isNurture).length
-  const visible = rated.filter((r) => (nurtureOnly ? isNurture(r) : !isNurture(r))).filter((r) => pending[r.id] !== 'Lost')
-  const shown = withPendingMoves(filterByTemperature(filterRows(visible, query), temp), pending)
+  // Pending moves first, so a lead dropped on Nurture leaves the view at once
+  // (like Lost) instead of opening a Nurture column for itself.
+  const current = withPendingMoves(rated.filter((r) => pending[r.id] !== 'Lost'), pending)
+  const nurtureCount = current.filter(isNurture).length
+  const visible = current.filter((r) => (nurtureOnly ? isNurture(r) : !isNurture(r)))
+  const shown = filterByTemperature(filterRows(visible, query), temp)
   const extra = { lines: forecast.lines }
   const flow = (cfg.flowOrder || LOAN_FLOW_ORDER).filter((s) => !/nurture/i.test(s))
   // Bayway's Closing columns (Arive). One card per borrower: a contact whose
   // loan is there leaves the Sales OS columns of the board.
   const closing = biz === 'bay' && !nurtureOnly ? closingColumns(loans, now) : []
   // Loan cards borrow their contact's touch columns, stage_since and
-  // crm_created_at for quiet (every rated row, matched ones included).
+  // crm_created_at for quiet (every rated row, matched ones included). A
+  // contact who isn't a board row still has its touch row.
   const byId = new Map(rated.map((r) => [r.id, r]))
+  const touchById = new Map(touches.map((t) => [t.id, t]))
+  const contactOf = (k) => (k.contact_id ? byId.get(k.contact_id) || touchById.get(k.contact_id) || null : null)
   const closingShown = closing.map((c) => ({
     ...c,
-    cards: filterRows(c.cards, query).map((k) => ({ ...(k.contact_id ? byId.get(k.contact_id) : null), ...k })),
+    // Search matches the loan or its contact (the CRM's name, email, phone).
+    // The temperature filter doesn't apply here on purpose: it rates leads,
+    // not loans in process.
+    cards: c.cards
+      .map((k) => [{ ...contactOf(k), ...k }, contactOf(k)])
+      .filter(([merged, contact]) => filterRows(contact ? [merged, contact] : [merged], query).length > 0)
+      .map(([merged]) => merged),
   }))
   const columns = [
     ...buildColumns(withoutClosingContacts(shown, closing), nurtureOnly ? [NURTURE] : flow, {
@@ -1071,7 +1091,6 @@ export default function Pipeline({ biz }) {
             <div className="mt-3 flex justify-end">
               <button
                 type="button"
-                aria-pressed={nurtureOnly}
                 onClick={() => setNurtureOnly((v) => !v)}
                 className={`min-h-[34px] rounded-full border px-3.5 text-body font-semibold ${
                   nurtureOnly ? 'border-[color:var(--heading)] bg-[color:var(--heading)] text-white' : 'border-line2 bg-panel text-ink2 hover:bg-hoverbg'
@@ -1083,7 +1102,7 @@ export default function Pipeline({ biz }) {
           )}
           {nothingShown ? (
             <div className="mt-5 rounded-card border border-line bg-panel px-6 py-10 text-center text-ui text-muted">
-              {query.trim() ? `No leads match “${query.trim()}”.` : 'No leads with that temperature.'}
+              {query.trim() ? `No leads match “${query.trim()}”.` : nurtureOnly ? 'No Nurture leads.' : 'No leads with that temperature.'}
             </div>
           ) : view === 'list' ? (
             <ListView key={`${sort}|${query}|${temp}|${nurtureOnly}`} rows={sortRows(shown, sort, healthRules, now, extra)} biz={biz} rules={healthRules} now={now} />

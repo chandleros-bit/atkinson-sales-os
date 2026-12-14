@@ -24,7 +24,7 @@ function query(table) {
   // The write-back flag rows have data; the forecast and Arive settings rows
   // come back empty.
   q.maybeSingle = async () => ({
-    data: table === 'settings' && key !== 'forecast' && key !== 'arive' ? { value: { bay: true, mpg: false } } : null,
+    data: table === 'settings' && key !== 'forecast' && key !== 'arive' ? { value: { bay: true, mpg: !!DATA.mpgWritable } } : null,
     error: null,
   })
   // The touch columns (v_contact_touches) and the Arive loans have their own
@@ -96,6 +96,7 @@ beforeEach(() => {
   DATA.touches = []
   DATA.touchesError = null
   DATA.loans = []
+  DATA.mpgWritable = false
   // The board tests below open on the Board view; the views block resets this.
   localStorage.setItem('pipeline-view', 'board')
   DATA.rows = [card('a', 'Ana Lead', 'New Lead'), card('b', 'Ben Working', 'Contacted/Working')]
@@ -284,7 +285,9 @@ describe('Pipeline drop zones', () => {
     await fire(zone(), 'drop')
     expect(invoke).toHaveBeenCalledTimes(1)
     expect(invoke.mock.calls[0][1].body).toMatchObject({ action: 'set_stage', contact_id: 'a', payload: { target: 'credit_repair' } })
-    expect(cardsIn('Nurture / Credit Repair')).toEqual(['a'])
+    // Nurture is a list, not a column: the lead leaves the board at once.
+    expect(cardEl('a')).toBe(null)
+    expect(column('Nurture / Credit Repair')).toBe(null)
     expect(document.querySelector('[data-drop-zones]')).toBe(null)
     DATA.rows = [{ ...card('a', 'Ana Lead', 'Nurture / Credit Repair'), open_task_count: 0 }]
     await act(async () => resolve({ data: { status: 'ok', results: [{ step: 'set_stage', ok: true }] }, error: null }))
@@ -293,7 +296,7 @@ describe('Pipeline drop zones', () => {
     expect(document.querySelector('[role="dialog"]')).toBe(null)
   })
 
-  it('tags Nurture from its own zone, in the same column', async () => {
+  it('tags Nurture from its own zone; the lead leaves the board while the write is in flight', async () => {
     invoke.mockImplementation(() => new Promise(() => {})) // still in flight
     DATA.rows = [{ ...card('a', 'Ana Lead', 'New Lead'), open_task_count: 0 }]
     await mount()
@@ -302,7 +305,27 @@ describe('Pipeline drop zones', () => {
     await fire(nurture, 'dragover')
     await fire(nurture, 'drop')
     expect(invoke.mock.calls[0][1].body).toMatchObject({ action: 'set_stage', contact_id: 'a', payload: { target: 'nurture' } })
-    expect(cardsIn('Nurture / Credit Repair')).toEqual(['a'])
+    // No Nurture column opens for it, so no "Other" header either.
+    expect(column('Nurture / Credit Repair')).toBe(null)
+    expect(document.querySelector('[data-board-group="other"]')).toBe(null)
+    expect(cardEl('a')).toBe(null)
+    expect(nurtureButton().textContent).toBe('Nurture (1)')
+  })
+
+  it('takes a dropped MPG lead off the board for Nurture too', async () => {
+    resetWritebackFlags()
+    invoke.mockImplementation(() => new Promise(() => {}))
+    // Both books writable for this one.
+    DATA.mpgWritable = true
+    DATA.rows = [{ id: 'm', name: 'Ana', company: 'Deli', stage: 'Open', last_touch_at: null, crm_profile_url: '#' }]
+    await mount('mpg')
+    await fire(cardEl('m'), 'dragstart')
+    const nurture = document.querySelector('[data-zone="nurture"]')
+    await fire(nurture, 'dragover')
+    await fire(nurture, 'drop')
+    expect(invoke.mock.calls[0][1].body).toMatchObject({ action: 'set_stage', contact_id: 'm', payload: { target: 'nurture' } })
+    expect(column('Nurture')).toBe(null)
+    expect(cardEl('m')).toBe(null)
   })
 
   it('has no Nurture column to drop on: the Nurture zone tags without asking', async () => {
@@ -355,6 +378,12 @@ describe('Pipeline drop zones', () => {
     expect(document.querySelector('[data-zone="lost"]')).not.toBe(null)
   })
 })
+
+// Today's local date, YYYY-MM-DD (the Closing columns' month is local).
+const today = () => {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
 
 // Noon local N days ago, so whole-day maths can't flip at midnight or DST.
 const ago = (n) => {
@@ -549,7 +578,7 @@ describe('Pipeline quiet limits, Closing columns and the Nurture list', () => {
   })
 
   it('adds the Arive Closing columns under group headers, one card per borrower', async () => {
-    const funded = new Date().toISOString().slice(0, 10)
+    const funded = today()
     DATA.rows = [{ ...card('c1', 'Marcus Ramirez', 'Disclosed') }]
     DATA.loans = [
       { id: 'L1', business_id: 'bay', borrower_name: 'Marcus Ramirez', contact_id: 'c1', amount: 384000, stage: 'Submitted to UW', stage_group: 'processing' },
@@ -568,8 +597,92 @@ describe('Pipeline quiet limits, Closing columns and the Nurture list', () => {
     expect(document.querySelector('[data-board-group="process"]').textContent).not.toContain('$')
     // Read-only: Arive is the source of truth.
     expect(cardEl('loan:L1').getAttribute('draggable')).toBeNull()
-    expect(column('Processing').textContent).not.toContain('Drop a lead here')
     expect(cardEl('loan:L1').textContent).toContain('$384K')
+  })
+
+  it('refuses drops on the Closing columns', async () => {
+    DATA.rows = [card('a', 'Ana Lead', 'New Lead')]
+    await mount()
+    await fire(cardEl('a'), 'dragstart')
+    // An empty Sales OS column takes the drop; an empty Closing column doesn't.
+    expect(column('Attempted').textContent).toContain('Drop a lead here')
+    expect(column('Clear to Close').textContent).toContain('Empty')
+    expect(column('Clear to Close').textContent).not.toContain('Drop a lead here')
+    await fire(column('Clear to Close'), 'dragover')
+    await fire(column('Clear to Close'), 'drop')
+    expect(invoke).not.toHaveBeenCalled()
+    expect(document.querySelector('[role="dialog"]')).toBe(null)
+    expect(cardsIn('New Lead')).toEqual(['a'])
+  })
+
+  it('never tints a funded loan, however long since the last touch', async () => {
+    DATA.rows = [card('c1', 'Fran Funded', 'Disclosed')]
+    DATA.touches = [{ id: 'c1', business_id: 'bay', last_outbound_at: ago(20) }]
+    DATA.loans = [{ id: 'L1', business_id: 'bay', borrower_name: 'Fran Funded', contact_id: 'c1', amount: 250000, stage: 'Loan Funded', stage_group: 'funded', funded_on: today() }]
+    await mount()
+    expect(cardEl('loan:L1').getAttribute('data-quiet')).toBeNull()
+    expect(column('Funded this month').textContent).not.toContain('quiet')
+  })
+
+  it('tints a loan whose borrower is off the board from the touch rows', async () => {
+    // The borrower is in Nurture (not a board row here), but v_contact_touches
+    // still has them.
+    DATA.rows = [card('a', 'Ana Lead', 'New Lead')]
+    DATA.touches = [{ id: 'c9', business_id: 'bay', last_outbound_at: ago(9) }]
+    DATA.loans = [{ id: 'L1', business_id: 'bay', borrower_name: 'Off Board', contact_id: 'c9', amount: 100000, stage: 'Submitted to UW', stage_group: 'processing' }]
+    await mount()
+    expect(cardEl('loan:L1').getAttribute('data-quiet')).toBe('true')
+  })
+
+  it('counts quiet, never overdue, on a Closing column', async () => {
+    // The borrower's task is overdue, but a loan card shows no next step.
+    DATA.rows = [{ ...card('c1', 'Owen Overdue', 'Disclosed'), open_task_count: 1, oldest_open_due_at: ago(3) }]
+    DATA.touches = [{ id: 'c1', business_id: 'bay', last_outbound_at: ago(9) }]
+    DATA.loans = [{ id: 'L1', business_id: 'bay', borrower_name: 'Owen Overdue', contact_id: 'c1', amount: 100000, stage: 'Submitted to UW', stage_group: 'processing' }]
+    await mount()
+    expect(column('Processing').textContent).toContain('1 quiet')
+    expect(column('Processing').textContent).not.toContain('overdue')
+  })
+
+  it('finds a loan card by its borrower\'s email and phone', async () => {
+    DATA.rows = [{ ...card('c1', 'Marc Ramirez', 'Disclosed'), email: 'marc@x.co', phone: '7135550199' }, card('a', 'Ana Lead', 'New Lead')]
+    DATA.loans = [{ id: 'L1', business_id: 'bay', borrower_name: 'Marcus Ramirez', contact_id: 'c1', amount: 100000, stage: 'Submitted to UW', stage_group: 'processing' }]
+    await mount()
+    const input = document.querySelector('[aria-label="Search this pipeline"]')
+    const search = async (v) =>
+      act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, v)
+        input.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+    await search('marc@')
+    expect(cardEl('loan:L1')).not.toBeNull()
+    await search('555-0199')
+    expect(cardEl('loan:L1')).not.toBeNull()
+    await search('Marcus')
+    expect(cardEl('loan:L1')).not.toBeNull()
+    await search('Ana')
+    expect(cardEl('loan:L1')).toBeNull()
+  })
+
+  it('says so when the Nurture list is empty', async () => {
+    DATA.rows = [card('n1', 'Nora Nurture', 'Nurture / Credit Repair')]
+    DATA.ratings = [{ contact_id: 'n1', business_id: 'bay', temperature: 'cold', est_amount: null, close_month: null, contact: { name: 'Nora Nurture', score: 0, tier: 'warm' } }]
+    await mount()
+    await act(async () => nurtureButton().click())
+    const select = document.querySelector('select[aria-label="Temperature"]')
+    await act(async () => {
+      select.value = 'hot'
+      select.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    expect(document.body.textContent).toContain('No Nurture leads.')
+    expect(document.body.textContent).not.toContain('No leads with that temperature.')
+  })
+
+  it('labels the Nurture toggle by its state and the phone link by who it calls', async () => {
+    DATA.rows = [{ ...card('t1', 'Tap Me', 'New Lead'), phone: '7135550142' }, card('n1', 'Nora Nurture', 'Nurture / Credit Repair')]
+    await mount()
+    expect(nurtureButton().hasAttribute('aria-pressed')).toBe(false)
+    expect(cardEl('t1').querySelector('a[href^="tel:"]').getAttribute('aria-label')).toBe('Call Tap Me')
   })
 
   it('tints a loan card from its borrower\'s touches', async () => {

@@ -26,7 +26,7 @@ vi.mock('./supabase', () => ({
   },
 }))
 
-const { isMissingTable, fetchLoanBundle, saveImport } = await import('./loansData')
+const { isMissingTable, fetchLoanBundle, fetchLoans, saveImport } = await import('./loansData')
 const { DEFAULT_RATES } = await import('./loans')
 
 beforeEach(() => {
@@ -74,6 +74,33 @@ describe('fetchLoanBundle', () => {
     expect(selects.loans.split(',').map((c) => c.trim())).not.toContain('raw')
     expect(selects.loans).toContain('arive_loan_id')
     expect(selects.loans).toContain('funded_on')
+  })
+})
+
+describe('fetchLoans', () => {
+  it('reads only the loans table, explicit columns', async () => {
+    responses.loans = { data: [{ id: 'a', amount: 1 }], error: null }
+    // The settings and sync_log reads fetchLoanBundle also makes can fail
+    // without touching this one.
+    responses.settings = { data: null, error: { message: 'settings down' } }
+    responses.sync_log = { data: null, error: { message: 'sync_log down' } }
+    expect(await fetchLoans()).toEqual({ data: [{ id: 'a', amount: 1 }], error: null })
+    expect(selects.loans.split(',').map((c) => c.trim())).not.toContain('raw')
+    expect(selects.loans).toContain('contact_id')
+    expect(selects.settings).toBeUndefined()
+    expect(selects.sync_log).toBeUndefined()
+  })
+
+  it('reads as no loans before the loans migration', async () => {
+    responses.loans = { data: null, error: { code: 'PGRST205', message: "Could not find the table 'public.loans' in the schema cache" } }
+    expect(await fetchLoans()).toEqual({ data: [], error: null })
+  })
+
+  it('returns any other error', async () => {
+    responses.loans = { data: null, error: { code: '42501', message: 'permission denied for table loans' } }
+    const res = await fetchLoans()
+    expect(res.data).toBeNull()
+    expect(res.error.message).toBe('permission denied for table loans')
   })
 })
 
