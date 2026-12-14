@@ -12,38 +12,30 @@ import Icon, { LogoMark } from './Icon'
 import { usePriorityQueue } from '../lib/usePriorityQueue'
 import { urgentCount } from '../lib/priorityQueue'
 import { canVisit, roleLabel } from '../lib/roles'
+import { peopleHref } from '../lib/navRedirects'
 
-// Fifteen links. Pipeline, Contacts and Activity (Books) follow the business
-// switch, so one link covers both books; the Bayway group is Bayway only; each also lights up on its old per-book pages
-// (/bayway/pipeline, /mpg/contacts…). Reports holds Analytics and Settings
-// holds Sync Status as tabs. Loans is Bayway only.
-const LINKS = [
-  { group: null, items: [
-    { to: '/', icon: 'home', label: 'Overview', on: /^\/$/ },
-    { to: '/workbench', icon: 'bench', label: 'Workbench', on: /^\/(workbench|priority|bayway\/priority-leads)/, urgent: true },
-    { to: '/calendar', icon: 'calendar', label: 'Calendar', on: /^\/calendar/ },
-    { to: '/tasks', icon: 'tasks', label: 'Tasks', on: /^\/tasks/ },
-    { to: '/dialer', icon: 'phone', label: 'Power Dialer', on: /^\/dialer/ },
-  ] },
-  // Books: these follow the business switch (one link covers both books).
-  { group: 'Books', items: [
-    { to: '/pipeline', icon: 'pipeline', label: 'Pipeline', on: /^\/((mpg|bayway)\/)?pipeline/ },
-    { to: '/contacts', icon: 'users', label: 'Contacts', on: /^\/((mpg|bayway)\/)?contacts/ },
-    { to: '/activity', icon: 'activity', label: 'Activity', on: /^\/((mpg|bayway)\/)?activity/ },
-  ] },
-  // Bayway-only pages: they ignore the switch, so the group says whose they are.
-  { group: 'Bayway', dot: 'var(--bay)', items: [
-    { to: '/bayway/loans', icon: 'money', label: 'Loans', on: /^\/bayway\/loans/ },
-    { to: '/bayway/opportunities', icon: 'star', label: 'Opportunities', on: /^\/bayway\/opportunities/ },
-    { to: '/bayway/partners', icon: 'user', label: 'Partners', on: /^\/bayway\/partners/ },
-    { to: '/bayway/drafts', icon: 'doc', label: 'Drafts', on: /^\/bayway\/drafts/ },
-    { to: '/bayway/tune-up', icon: 'pulse', label: 'Tune-up', on: /^\/bayway\/tune-up/ },
-  ] },
-  { group: 'Insights', items: [
-    { to: '/reports', icon: 'reports', label: 'Reports', on: /^\/(reports|analytics)/ },
-    { to: '/reference', icon: 'book', label: 'Reference', on: /^\/reference/ },
-  ] },
-  { group: 'System', items: [{ to: '/settings', icon: 'settings', label: 'Settings', on: /^\/(sync|settings|rate)/, sync: true }] },
+// Navigation slim-down (spec 2026-12-10): five main links, Saved lists, and
+// More at the foot. Pipeline and People follow the business switch; each
+// link also lights on the old routes it replaced (/bayway/pipeline,
+// /mpg/contacts...). Saved lists are links for now; the Today plan turns
+// them into filters over the queue.
+const MAIN = [
+  { to: '/', icon: 'home', label: 'Today', on: /^\/$/ },
+  { to: '/pipeline', icon: 'pipeline', label: 'Pipeline', on: /^\/((mpg|bayway)\/)?pipeline/ },
+  { to: '/people', icon: 'users', label: 'People', on: /^\/(people|contacts|activity|(mpg|bayway)\/(contacts|activity|partners))(\/|$)/ },
+  { to: '/calendar', icon: 'calendar', label: 'Calendar', on: /^\/calendar/ },
+  { to: '/reports', icon: 'reports', label: 'Reports', on: /^\/(reports|analytics|bayway\/(loans|tune-up))/ },
+]
+const SAVED = [
+  { to: '/workbench', icon: 'bench', label: 'Workbench', on: /^\/(workbench|priority|bayway\/priority-leads)/, urgent: true },
+  { to: '/bayway/drafts', icon: 'doc', label: 'Drafts', on: /^\/bayway\/drafts/ },
+  { to: '/bayway/opportunities', icon: 'star', label: 'Past clients', on: /^\/bayway\/opportunities/ },
+]
+const MORE = [
+  { to: '/tasks', icon: 'tasks', label: 'Tasks', on: /^\/tasks/ },
+  { to: '/dialer', icon: 'phone', label: 'Power Dialer', on: /^\/dialer/ },
+  { to: '/reference', icon: 'book', label: 'Reference', on: /^\/reference/ },
+  { to: '/settings', icon: 'settings', label: 'Settings', on: /^\/(sync|settings|rate)/, sync: true },
 ]
 
 // Green / amber / red: the last sync, at a glance (Sync Status has the detail).
@@ -93,8 +85,25 @@ export default function Sidebar({ onNavigate }) {
   // "Act now" count (buckets 1-3) for the current filter; same data as /priority.
   const { queue } = usePriorityQueue(biz)
   const urgent = urgentCount(queue)
-  // The assistant sees Workbench, Tasks and Pipeline only.
-  const groups = LINKS.map((g) => ({ ...g, items: g.items.filter((it) => canVisit(role, it.to)) })).filter((g) => g.items.length)
+  // The assistant sees only what she can open (lib/roles).
+  const allowed = (list) => list.filter((it) => canVisit(role, it.to))
+  const main = allowed(MAIN)
+  const saved = allowed(SAVED)
+  const more = allowed(MORE)
+  const moreOpen = more.some((it) => it.on.test(pathname))
+  const renderItem = (it) => (
+    <Item
+      key={it.to}
+      onNavigate={onNavigate}
+      to={it.label === 'People' ? peopleHref(pathname) : it.to}
+      icon={it.icon}
+      on={it.on.test(pathname)}
+      badge={it.urgent ? urgent || null : null}
+      sync={it.sync}
+    >
+      {it.label}
+    </Item>
+  )
   const shownName = userName || session?.user?.email || 'Signed in'
   const initials = shownName.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase()
 
@@ -125,25 +134,23 @@ export default function Sidebar({ onNavigate }) {
       {onNavigate && <NewMenu onBeforePick={onNavigate} />}
 
       <nav aria-label="Main" className="flex flex-1 flex-col gap-3">
-        {groups.map(({ group, dot, items }) => (
-          // System (Settings) sits at the foot of the menu, above the profile.
-          <div key={group || 'main'} className={`flex flex-col gap-px ${group === 'System' ? 'mt-auto' : ''}`}>
-            {group && group !== 'System' && <GroupLabel dot={dot}>{group}</GroupLabel>}
-            {items.map((it) => (
-              <Item
-                key={it.to}
-                onNavigate={onNavigate}
-                to={it.to}
-                icon={it.icon}
-                on={it.on.test(pathname)}
-                badge={it.urgent ? urgent || null : null}
-                sync={it.sync}
-              >
-                {it.label}
-              </Item>
-            ))}
+        <div className="flex flex-col gap-px">{main.map(renderItem)}</div>
+        {saved.length > 0 && (
+          <div role="group" aria-label="Saved lists" className="flex flex-col gap-px">
+            <GroupLabel>Saved lists</GroupLabel>
+            {saved.map(renderItem)}
           </div>
-        ))}
+        )}
+        {more.length > 0 && (
+          <details open={moreOpen} className="group mt-auto flex flex-col gap-px">
+            <summary className="flex min-h-[32px] cursor-pointer list-none [&::-webkit-details-marker]:hidden items-center gap-2.5 rounded-lg px-2.5 text-body font-medium text-muted hover:bg-hoverbg hover:text-[color:var(--text)]">
+              <Icon name="menu" size={16} strokeWidth={1.8} />
+              <span className="flex-1">More</span>
+              <span aria-hidden="true" className="text-caption transition-transform group-open:rotate-180">⌄</span>
+            </summary>
+            {more.map(renderItem)}
+          </details>
+        )}
       </nav>
 
       <div className="flex items-center gap-2 border-t border-line px-1 pt-2.5">

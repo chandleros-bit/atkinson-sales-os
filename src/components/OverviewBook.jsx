@@ -272,7 +272,7 @@ export function Trends({ series, sprint, income, biz }) {
       <div data-trend="touch" className="px-5 py-4">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-ui font-semibold">Touchpoints · 30 days</h2>
-          <Link to="/activity" className="text-body font-semibold text-[color:var(--chrome)]">Activity →</Link>
+          <Link to="/people/activity" className="text-body font-semibold text-[color:var(--chrome)]">Activity →</Link>
         </div>
         <div className="mt-1 flex items-baseline gap-2">
           <span className="num text-title font-bold">{now.toLocaleString()}</span>

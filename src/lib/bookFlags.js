@@ -214,7 +214,7 @@ export function bookHealth({ biz = 'all', pipeline = [], mpgRows = [], tasks = [
       id: 'partners_quiet',
       label: 'Partners quiet 30+ days',
       book: 'bay',
-      to: '/bayway/partners',
+      to: '/people/partners',
       count: partners.filter((p) => touchStatus(p, new Date(now)) === 'quiet').length,
     },
   ]

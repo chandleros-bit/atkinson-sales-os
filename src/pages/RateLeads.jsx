@@ -103,7 +103,7 @@ export default function RateLeads() {
       {!isDemoMode && !failed && (loading || list === null) && <Loading label="Loading leads" className="mt-6"><SkeletonLines lines={4} /></Loading>}
       {!isDemoMode && !failed && list && !lead && (
         <div className="mt-6 rounded-card border border-line bg-panel px-6 py-10 text-center text-ui text-muted">
-          All rated. <Link to="/" className="font-semibold">Back to Overview</Link>
+          All rated. <Link to="/" className="font-semibold">Back to Today</Link>
         </div>
       )}
       {lead && (

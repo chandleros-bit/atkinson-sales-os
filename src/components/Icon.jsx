@@ -34,6 +34,7 @@ export const ICONS = {
   book: 'M4 4.5A1.5 1.5 0 0 1 5.5 3H20v15H5.5A1.5 1.5 0 0 0 4 19.5z M4 19.5A1.5 1.5 0 0 0 5.5 21H20v-3',
   money: 'M12 2v20 M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6',
   key: 'M3 21h18 M5 21V10l7-6 7 6v11 M10 21v-6h4v6',
+  lock: 'M6 11h12v10H6z M8 11V8a4 4 0 0 1 8 0v3',
 }
 
 export default function Icon({ name, size = 18, strokeWidth = 1.8, className = '' }) {

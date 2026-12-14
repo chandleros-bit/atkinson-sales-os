@@ -36,7 +36,7 @@ export default function PartnerFunnelCard() {
             <option value="month">This month</option>
             <option value="90">Last 90 days</option>
           </select>
-          <Link to="/bayway/partners" className="inline-flex min-h-[36px] items-center rounded-lg px-2 text-body font-semibold text-[color:var(--chrome)] hover:bg-hoverbg">Partners →</Link>
+          <Link to="/people/partners" className="inline-flex min-h-[36px] items-center rounded-lg px-2 text-body font-semibold text-[color:var(--chrome)] hover:bg-hoverbg">Partners →</Link>
         </div>
       </div>
       {f === undefined ? (

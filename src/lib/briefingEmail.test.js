@@ -53,7 +53,7 @@ describe('renderOwnerBriefing', () => {
     expect(text).toContain('Partners due today (2)')
     expect(text).toContain("This week's focus: Book 3 applications (1 of 3 done)")
     expect(html).toContain('Partners due today (2)')
-    expect(html).toContain('href="https://x.app/bayway/partners"')
+    expect(html).toContain('href="https://x.app/people/partners"')
     expect(html).toContain('Book 3 applications (1 of 3 done)')
     const empty = renderOwnerBriefing(model(), { appUrl: 'https://x.app' })
     expect(empty.text).not.toContain('Partners due today')

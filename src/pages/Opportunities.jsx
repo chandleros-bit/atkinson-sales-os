@@ -307,7 +307,7 @@ export default function Opportunities() {
 
   return (
     <div className="flex flex-col gap-4 pt-4">
-      <PageHeader eyebrow="Bayway" title="Opportunities" subtitle="Past clients worth a call today, with why and what to say." />
+      <PageHeader eyebrow="Bayway" title="Past clients" subtitle="Past clients worth a call today, with why and what to say." />
       <div role="tablist" aria-label="Opportunities" className="flex gap-5 border-b border-line">
         {TABS.map((t) => (
           <button key={t.id} role="tab" type="button" aria-selected={tab === t.id}

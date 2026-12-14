@@ -24,4 +24,18 @@ describe('matchPages', () => {
     expect(matchPages('up next').map((p) => p.to)).toEqual(['/priority'])
     expect(matchPages('').length).toBe(0)
   })
+  it('names the home page Today', () => {
+    expect(matchPages('today').map((p) => p.to)).toEqual(['/'])
+    expect(matchPages('overview').map((p) => p.to)).toEqual(['/'])
+  })
+  it.each([
+    ['people', '/people'],
+    ['partners', '/people/partners'],
+    ['loans', '/bayway/loans'],
+    ['friday tune-up', '/bayway/tune-up'],
+    ['drafts', '/bayway/drafts'],
+    ['reference', '/reference'],
+  ])('finds %s', (q, to) => {
+    expect(matchPages(q).map((p) => p.to)).toContain(to)
+  })
 })

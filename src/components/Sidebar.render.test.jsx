@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// The left nav: ten links, each lit on its own pages and on the old per-book
+// The left nav: five main links, Saved lists and More, each lit on its own pages and on the old per-book
 // routes it replaced; Settings carries the sync dot. BookPage: the merged
 // Pipeline / Contacts page shows the book the business switch picked, with no
 // toggle of its own.
@@ -43,14 +43,19 @@ beforeEach(() => {
 })
 
 describe('Sidebar', () => {
-  it('shows the assistant Workbench, Tasks, Pipeline and Reference only, with her name and role', async () => {
+  it('shows the assistant Pipeline, Workbench, Tasks and Reference only, with her name and role', async () => {
     auth = { role: 'assistant', userName: 'Shelby Atkinson' }
     await render(<Sidebar />)
     const links = [...host.querySelectorAll('nav[aria-label="Main"] a')].map((a) => a.textContent)
-    expect(links).toEqual(['Workbench', 'Tasks', 'Pipeline', 'Reference'])
+    expect(links).toEqual(['Pipeline', 'Workbench', 'Tasks', 'Reference'])
     expect(host.textContent).toContain('Shelby Atkinson')
     expect(host.textContent).toContain('Assistant')
     expect(host.textContent).not.toContain('Super Admin')
+  })
+
+  it('groups Saved lists with a label for the owner', async () => {
+    await render(<Sidebar />)
+    expect(host.querySelector('[aria-label="Saved lists"]')).not.toBeNull()
   })
 
   it('shows the owner by their name from user_roles, Super Admin', async () => {
@@ -66,26 +71,41 @@ describe('Sidebar', () => {
     expect(host.textContent).toContain('dana@example.com')
   })
 
-  it('lists the links in five groups, Bayway-only pages under Bayway', async () => {
+  it('lists five main links, Saved lists and More', async () => {
     await render(<Sidebar />)
     const links = [...host.querySelectorAll('nav[aria-label="Main"] a')].map((a) => a.textContent)
-    expect(links).toEqual(['Overview', 'Workbench', 'Calendar', 'Tasks', 'Power Dialer', 'Pipeline', 'Contacts', 'Activity', 'Loans', 'Opportunities', 'Partners', 'Drafts', 'Tune-up', 'Reports', 'Reference', 'Settings'])
-    expect(host.querySelector('nav[aria-label="Main"]').textContent).toContain('Books')
-    expect(host.querySelector('a[href="/pipeline"]')).not.toBeNull()
-    // Settings opens the Settings tab (forecast odds, Rate leads); Sync status is its sibling tab.
+    expect(links).toEqual(['Today', 'Pipeline', 'People', 'Calendar', 'Reports', 'Workbench', 'Drafts', 'Past clients', 'Tasks', 'Power Dialer', 'Reference', 'Settings'])
+    const nav = host.querySelector('nav[aria-label="Main"]')
+    expect(nav.textContent).toContain('Saved lists')
+    expect(nav.querySelector('details summary').textContent).toContain('More')
     expect(host.querySelector('a[href="/settings"] [data-sync-state="ok"]')).not.toBeNull()
+  })
+
+  it('opens More when one of its pages is open', async () => {
+    await render(<Sidebar />, '/reference')
+    expect(host.querySelector('nav[aria-label="Main"] details').open).toBe(true)
+  })
+
+  it('keeps More closed elsewhere', async () => {
+    await render(<Sidebar />, '/pipeline')
+    expect(host.querySelector('nav[aria-label="Main"] details').open).toBe(false)
   })
 
   it.each([
     ['/bayway/pipeline', 'Pipeline'],
-    ['/mpg/contacts', 'Contacts'],
-    ['/bayway/activity', 'Activity'],
+    ['/people/merchants', 'People'],
+    ['/mpg/contacts', 'People'],
+    ['/bayway/activity', 'People'],
+    ['/bayway/partners', 'People'],
     ['/analytics', 'Reports'],
+    ['/bayway/loans', 'Reports'],
+    ['/bayway/tune-up', 'Reports'],
     ['/sync', 'Settings'],
     ['/settings', 'Settings'],
     ['/rate', 'Settings'],
     ['/bayway/priority-leads', 'Workbench'],
-    ['/', 'Overview'],
+    ['/bayway/opportunities', 'Past clients'],
+    ['/', 'Today'],
   ])('lights the merged link on %s', async (path, label) => {
     await render(<Sidebar />, path)
     expect(current()).toEqual([label])
