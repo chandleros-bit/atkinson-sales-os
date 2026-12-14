@@ -2,7 +2,7 @@
 // Bayway with an Arive file: read-only loan facts. Bayway without one: four
 // quick fields saved in lead_quick_facts. MPG: Zoho Leads fields, written back
 // through crm-action set_fields. Pure, no I/O.
-import { isScenario } from './loans'
+import { isScenario, isOpen } from './loans'
 import { localDateKey } from './crmActions'
 
 export const QUICK_FIELDS = [
@@ -27,15 +27,29 @@ export const MPG_FIELDS = [
 ]
 
 const money = (n) => (n == null || n === '' || !Number.isFinite(Number(n)) ? '' : `$${Math.round(Number(n)).toLocaleString('en-US')}`)
-const day = (iso) => (iso ? new Date(`${String(iso).slice(0, 10)}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '')
-
-// The newest real (not scenario) Arive loan matched to this contact.
-export function matchLoan(loans, contactId) {
-  const mine = (loans || []).filter((l) => l.contact_id === contactId && !isScenario(l))
-  return mine.sort((a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || '')))[0] || null
+// Date-only strings use a noon anchor; timestamps are shown in local time.
+const day = (iso) => {
+  if (!iso) return ''
+  const s = String(iso)
+  const d = s.length > 10 ? new Date(s) : new Date(`${s}T12:00:00`)
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 }
 
-const programLabel = (l) => [l.loan_type, l.term_months ? `${Math.round(l.term_months / 12)} yr` : null].filter(Boolean).join(' ')
+// The best Arive loan for this contact: not a scenario, not assisted; open
+// loans first, then newest updated_at, then id (so the pick is stable).
+export function matchLoan(loans, contactId) {
+  const mine = (loans || []).filter((l) => l.contact_id === contactId && !isScenario(l) && l.role !== 'assisted')
+  mine.sort(
+    (a, b) =>
+      Number(isOpen(b)) - Number(isOpen(a)) ||
+      String(b.updated_at || '').localeCompare(String(a.updated_at || '')) ||
+      String(b.id || '').localeCompare(String(a.id || '')),
+  )
+  return mine[0] || null
+}
+
+const termLabel = (m) => (m % 12 === 0 ? `${m / 12} yr` : `${m} mo`)
+const programLabel = (l) => [l.loan_type, l.term_months ? termLabel(Number(l.term_months)) : null].filter(Boolean).join(' ')
 
 function lockLabel(l, now) {
   if (!l.lock_expires_on) return 'Not locked'
@@ -44,18 +58,26 @@ function lockLabel(l, now) {
 
 function mpgDisplay(f, v) {
   if (v == null || v === '-None-') return ''
-  if (f.type === 'money') return money(v)
   if (f.type === 'bool') return v === true ? 'Dual pricing' : v === false ? 'Standard' : ''
+  if (typeof v === 'object') v = v.name ?? v.value ?? ''
+  if (v === '-None-') return ''
+  if (f.type === 'money') return money(v)
   return String(v)
 }
 
 // { mode: 'arive' | 'quick' | 'zoho', note, items: [{ key, label, value, editable, options?, placeholder? }] }
-export function factsFor({ biz, loan = null, quick = {}, raw = {}, source = null, now = Date.now() }) {
+export function factsFor({ biz, loan = null, quick, raw, source = null, now = Date.now() }) {
+  quick = quick || {}
+  raw = raw || {}
   if (biz === 'mpg') {
     return {
       mode: 'zoho',
       note: 'Saves to Zoho',
-      items: MPG_FIELDS.map((f) => ({ key: f.key, label: f.label, value: mpgDisplay(f, raw?.[f.key]), editable: !f.readOnly, options: f.options, type: f.type })),
+      items: MPG_FIELDS.map((f) => {
+        const value = mpgDisplay(f, raw[f.key])
+        const options = f.options && value && !f.options.includes(value) ? [...f.options, value] : f.options
+        return { key: f.key, label: f.label, value, editable: !f.readOnly, options, type: f.type }
+      }),
     }
   }
   const src = { key: 'source', label: 'Source', value: source || '—', editable: false }
@@ -67,9 +89,9 @@ export function factsFor({ biz, loan = null, quick = {}, raw = {}, source = null
         { key: 'amount', label: 'Loan amount', value: money(loan.amount) || '—' },
         { key: 'purpose', label: 'Purpose', value: loan.purpose || '—' },
         { key: 'program', label: 'Program', value: programLabel(loan) || '—' },
-        { key: 'lock', label: 'Rate lock', value: lockLabel(loan, now) },
+        { key: 'lock', label: 'Rate lock', value: loan.funded_on ? '—' : lockLabel(loan, now) },
         { key: 'lender', label: 'Lender', value: loan.lender || '—' },
-        { key: 'close', label: 'Target close', value: day(loan.firm_closing_on) || '—' },
+        { key: 'close', label: 'Target close', value: loan.funded_on ? `Funded ${day(loan.funded_on)}` : day(loan.firm_closing_on) || '—' },
         src,
       ].map((i) => ({ editable: false, ...i })),
     }
@@ -84,16 +106,15 @@ export function factsFor({ biz, loan = null, quick = {}, raw = {}, source = null
   }
 }
 
-// The shown value -> what Zoho stores (null clears the field).
+// The shown value -> what Zoho stores. null clears the field; NaN means the
+// value is invalid and the caller must reject it (test with Number.isNaN).
 export function zohoValue(key, shown) {
   const f = MPG_FIELDS.find((x) => x.key === key)
   const s = String(shown ?? '').trim()
   if (!f || s === '') return null
-  if (f.type === 'money') {
-    const n = Number(s.replace(/[^\d.]/g, ''))
-    return Number.isFinite(n) ? n : null
-  }
-  if (f.type === 'bool') return s === 'Dual pricing' ? true : s === 'Standard' ? false : null
+  if (f.type === 'money') return /^\$?[\d,]+(\.\d+)?$/.test(s) ? Number(s.replace(/[$,]/g, '')) : NaN
+  if (f.options && !f.options.includes(s)) return NaN
+  if (f.type === 'bool') return s === 'Dual pricing'
   return s
 }
 
