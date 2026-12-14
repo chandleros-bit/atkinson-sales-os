@@ -147,21 +147,26 @@ describe('buildZohoLeadFields', () => {
       data: [{ Monthly_Volume_1: 42000, Dual_Pricing: true, Current_Processor: 'Square', Software: 'Toast', Statement_Status: null }],
     })
   })
-  it('lets every field be cleared with null, and a blank POS clears it', () => {
-    expect(buildZohoLeadFields({ Monthly_Volume_1: null, Dual_Pricing: null, Current_Processor: null, Software: '  ' }))
-      .toEqual({ data: [{ Monthly_Volume_1: null, Dual_Pricing: null, Current_Processor: null, Software: null }] })
+  it('lets the other fields be cleared with null, and a blank POS clears it', () => {
+    expect(buildZohoLeadFields({ Monthly_Volume_1: null, Current_Processor: null, Statement_Status: null, Software: '  ' }))
+      .toEqual({ data: [{ Monthly_Volume_1: null, Current_Processor: null, Statement_Status: null, Software: null }] })
+  })
+  it('does not clear Pricing: a Zoho checkbox has no empty state', () => {
+    expect(() => buildZohoLeadFields({ Dual_Pricing: null })).toThrow('Pricing must be Dual pricing or Standard')
+    expect(buildZohoLeadFields({ Dual_Pricing: false }).data[0].Dual_Pricing).toBe(false)
   })
   it('refuses anything else, and bad values', () => {
     expect(() => buildZohoLeadFields({ Lead_Source: 'x' })).toThrow('Field not editable from Sales OS: Lead_Source')
     expect(() => buildZohoLeadFields({ Lead_Status: 'Open' })).toThrow('Field not editable from Sales OS: Lead_Status')
     expect(() => buildZohoLeadFields({ Monthly_Volume_1: -5 })).toThrow('Monthly_Volume_1 must be a number')
-    expect(() => buildZohoLeadFields({ Dual_Pricing: 'yes' })).toThrow('Dual_Pricing must be true or false')
+    expect(() => buildZohoLeadFields({ Dual_Pricing: 'yes' })).toThrow('Pricing must be Dual pricing or Standard')
     expect(() => buildZohoLeadFields({})).toThrow('Nothing to save')
   })
   it('takes a currency only as a real number, never a string, blank or junk', () => {
-    for (const bad of ['42000', '', ' ', NaN, Infinity, true, [], {}, 1e12]) {
+    for (const bad of ['42000', '', ' ', NaN, Infinity, true, [], {}, -5]) {
       expect(() => buildZohoLeadFields({ Monthly_Volume_1: bad })).toThrow('Monthly_Volume_1 must be a number')
     }
+    expect(() => buildZohoLeadFields({ Monthly_Volume_1: 1e12 })).toThrow('Monthly_Volume_1 is out of range')
     expect(buildZohoLeadFields({ Monthly_Volume_1: 0 }).data[0].Monthly_Volume_1).toBe(0)
   })
   it('takes a picklist only as one of its existing options (Zoho picklists are locked)', () => {

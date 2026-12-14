@@ -374,6 +374,11 @@ describe('set_fields', () => {
   it('refuses an empty save', () => {
     expect(() => buildActionRequest({ action: 'set_fields', contactId: 'c1', fields: {} })).toThrow('Nothing to save')
   })
+  it('refuses a number that is not finite (NaN would clear the field)', () => {
+    expect(() => buildActionRequest({ action: 'set_fields', contactId: 'c1', fields: { Monthly_Volume_1: NaN } })).toThrow(/Monthly_Volume_1/)
+    expect(() => buildActionRequest({ action: 'set_fields', contactId: 'c1', fields: { Monthly_Volume_1: Infinity } })).toThrow(/Monthly_Volume_1/)
+    expect(buildActionRequest({ action: 'set_fields', contactId: 'c1', fields: { Monthly_Volume_1: 0 } }).payload.fields).toEqual({ Monthly_Volume_1: 0 })
+  })
   it('summarizes a saved fact', () => {
     expect(summarizeResult({ status: 'ok', results: [{ step: 'set_fields', ok: true }] }, 'mpg').text).toBe('Facts saved in Zoho')
   })

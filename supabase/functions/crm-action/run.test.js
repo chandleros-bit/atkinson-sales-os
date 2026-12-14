@@ -1275,6 +1275,11 @@ describe('crm-action run: set_fields (MPG facts)', () => {
     expect((await go(req('c-mpg', {}, 45))).body).toMatchObject({ status: 'refused', error: 'Nothing to save' })
     expect(mpg.send.setFields).not.toHaveBeenCalled()
   })
+  it('refuses clearing Pricing and an out-of-range volume', async () => {
+    expect((await go(req('c-mpg', { Dual_Pricing: null }, 49))).body).toMatchObject({ status: 'refused', error: 'Pricing must be Dual pricing or Standard' })
+    expect((await go(req('c-mpg', { Monthly_Volume_1: 1e12 }, 50))).body).toMatchObject({ status: 'refused', error: 'Monthly_Volume_1 is out of range' })
+    expect(mpg.send.setFields).not.toHaveBeenCalled()
+  })
   it('refuses the assistant login, even on a field and book it could otherwise see', async () => {
     const ASSISTANT = '00000000-0000-4000-8000-0000000000a1'
     const res = await go(req('c-mpg', { Software: 'Toast' }, 46), { userId: ASSISTANT, role: 'assistant' })

@@ -198,6 +198,10 @@ export function buildActionRequest(form) {
   if (action === 'set_fields') {
     const fields = form.fields || {}
     if (!Object.keys(fields).length) throw new Error('Nothing to save')
+    // NaN would go out as JSON null and clear the field.
+    for (const [k, v] of Object.entries(fields)) {
+      if (typeof v === 'number' && !Number.isFinite(v)) throw new Error(`${k} is not a valid number`)
+    }
     return { ...base, contact_id: form.contactId, payload: { fields } }
   }
   if (action === 'complete_task') return { ...base, task_id: form.taskId, payload: {} }

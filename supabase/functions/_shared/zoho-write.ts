@@ -131,13 +131,15 @@ export function buildZohoLeadFields(fields) {
   for (const [k, v] of Object.entries(fields)) {
     const kind = Object.prototype.hasOwnProperty.call(ZOHO_LEAD_FIELDS, k) ? ZOHO_LEAD_FIELDS[k] : null
     if (!kind) throw new Error(`Field not editable from Sales OS: ${k}`)
-    if (v === null) {
+    if (kind === 'bool') {
+      // A Zoho checkbox has no empty state, so null is refused too.
+      if (typeof v !== 'boolean') throw new Error('Pricing must be Dual pricing or Standard')
+      rec[k] = v
+    } else if (v === null) {
       rec[k] = null
     } else if (kind === 'number') {
-      if (typeof v !== 'number' || !Number.isFinite(v) || v < 0 || v > MAX_VOLUME) throw new Error(`${k} must be a number`)
-      rec[k] = v
-    } else if (kind === 'bool') {
-      if (typeof v !== 'boolean') throw new Error(`${k} must be true or false`)
+      if (typeof v !== 'number' || !Number.isFinite(v) || v < 0) throw new Error(`${k} must be a number`)
+      if (v > MAX_VOLUME) throw new Error(`${k} is out of range`)
       rec[k] = v
     } else if (typeof kind === 'object') {
       if (typeof v !== 'string' || !kind.options.includes(v)) throw new Error(`${k} is not one of the Zoho options`)
