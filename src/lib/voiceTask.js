@@ -205,7 +205,7 @@ export function parseRecordCommand(text, { now = Date.now(), nextTask = null, ta
     const stage = s.match(STAGE_RE)
     if (stage) {
       const want = norm(stage[1])
-      const hits = want ? targets.filter((t) => t.key !== 'lost' && norm(t.label) === want || norm(t.key) === want) : []
+      const hits = want ? targets.filter((t) => t.key !== 'lost' && (norm(t.label) === want || norm(t.key) === want)) : []
       // Exactly one stage, or it is not a stage command (ambiguous names fall to a note).
       if (hits.length === 1) return { kind: 'stage', target: hits[0].key, label: hits[0].label, preview: `Move to ${hits[0].label}. Confirm?` }
     }
