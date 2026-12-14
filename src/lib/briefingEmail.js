@@ -94,7 +94,7 @@ export function renderOwnerBriefing(m, { appUrl }) {
   ].filter(Boolean)
   const pc = m.pastClients || { count: 0, top: [] }
   const pd = m.partnersDue || { count: 0, top: [] }
-  const partnersDue = section('Partners due today', pd, '/bayway/partners')
+  const partnersDue = section('Partners due today', pd, '/people/partners')
   const mk = m.market
   const focusText = m.focus ? `This week's focus: ${m.focus.title} (${m.focus.done} of ${m.focus.total} done)` : null
   const lw = m.lastWrap
@@ -199,7 +199,7 @@ export function renderOwnerBriefing(m, { appUrl }) {
     heading(`Call first (${m.callFirstCount})`, url('/workbench')), callTable,
     ...(pc.count ? [heading(`Past clients to call (${pc.count})`, url('/bayway/opportunities')), pastTable] : []),
     ...(m.draftsWaiting ? [`<p style="font:14px Arial,sans-serif;margin:16px 0 0">${link(url('/bayway/drafts'), `Drafts waiting: ${m.draftsWaiting}`)} (review after 11)</p>`] : []),
-    ...(pd.count ? [heading(`Partners due today (${pd.count})`, url('/bayway/partners')), table([{ label: 'Partner', width: '34%' }, { label: 'What to do' }], blockRows(pd, (r) => [esc(r.name), esc(r.detail)]))] : []),
+    ...(pd.count ? [heading(`Partners due today (${pd.count})`, url('/people/partners')), table([{ label: 'Partner', width: '34%' }, { label: 'What to do' }], blockRows(pd, (r) => [esc(r.name), esc(r.detail)]))] : []),
     heading(m.nothingSlipping ? 'Slipping' : `Slipping (${slipCount})`, url('/workbench')), slipTable,
     `<p style="font:13px Arial,sans-serif;margin-top:24px">${link(url('/'), 'Open the dashboard')}</p>`,
     `</div>`,

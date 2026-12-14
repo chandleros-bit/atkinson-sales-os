@@ -67,6 +67,11 @@ describe('phone tabs', () => {
 })
 
 describe('locked chip', () => {
+  it('is absent for the assistant on /bayway/pipeline', async () => {
+    auth = { role: 'assistant', isDemoMode: false }
+    await render('/bayway/pipeline')
+    expect(host.querySelector('[data-locked-book]')).toBeNull()
+  })
   it('replaces the switch on People > Borrowers', async () => {
     await render('/people/borrowers')
     expect(host.querySelector('[data-locked-book="bay"]')).not.toBeNull()

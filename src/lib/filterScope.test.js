@@ -41,6 +41,7 @@ describe('lockedBook', () => {
     ['/mpg/pipeline', 'mpg'],
   ])('%s is locked to %s', (path, book) => {
     expect(lockedBook(path)).toBe(book)
+    expect(filterScope(path)).toBe('none')
   })
   it.each(['/', '/pipeline', '/people/activity', '/calendar', '/reports', '/settings', '/reference'])('%s is not locked', (path) => {
     expect(lockedBook(path)).toBeNull()

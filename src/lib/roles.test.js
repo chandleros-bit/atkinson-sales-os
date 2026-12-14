@@ -10,6 +10,9 @@ describe('roles', () => {
     for (const p of ['/workbench', '/priority', '/tasks', '/pipeline', '/bayway/pipeline', '/reference']) expect(canVisit('assistant', p)).toBe(true)
     for (const p of ['/', '/reports', '/analytics', '/bayway/loans', '/settings', '/sync', '/rate', '/calendar', '/contacts', '/activity', '/mpg/pipeline', '/pipelines', '/people', '/people/borrowers', '/people/activity', '/bayway/tune-up']) expect(canVisit('assistant', p)).toBe(false)
   })
+  it('keeps the assistant out of every People and one-book tab', () => {
+    for (const p of ['/people', '/people/borrowers', '/people/merchants', '/people/partners', '/people/activity', '/mpg/activity', '/bayway/partners', '/bayway/tune-up']) expect(canVisit('assistant', p)).toBe(false)
+  })
   it('lets nobody in without a role', () => {
     expect(canVisit(null, '/workbench')).toBe(false)
   })

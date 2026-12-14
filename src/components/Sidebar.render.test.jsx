@@ -53,6 +53,11 @@ describe('Sidebar', () => {
     expect(host.textContent).not.toContain('Super Admin')
   })
 
+  it('groups Saved lists with a label for the owner', async () => {
+    await render(<Sidebar />)
+    expect(host.querySelector('[aria-label="Saved lists"]')).not.toBeNull()
+  })
+
   it('shows the owner by their name from user_roles, Super Admin', async () => {
     auth = { role: 'owner', userName: 'Dana Reyes' }
     await render(<Sidebar />)

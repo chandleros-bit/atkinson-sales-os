@@ -135,7 +135,7 @@ export default function Sidebar({ onNavigate }) {
       <nav aria-label="Main" className="flex flex-1 flex-col gap-3">
         <div className="flex flex-col gap-px">{main.map(renderItem)}</div>
         {saved.length > 0 && (
-          <div className="flex flex-col gap-px">
+          <div role="group" aria-label="Saved lists" className="flex flex-col gap-px">
             <GroupLabel>Saved lists</GroupLabel>
             {saved.map(renderItem)}
           </div>
