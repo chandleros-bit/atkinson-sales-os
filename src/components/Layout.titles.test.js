@@ -29,3 +29,17 @@ describe('pageTitle', () => {
     expect(pageTitle('/dialer/abc-123')).toBe('Power Dialer')
   })
 })
+
+describe('titles after the slim-down', () => {
+  it.each([
+    ['/', 'Today'],
+    ['/people', 'People'],
+    ['/people/borrowers', 'Borrowers'],
+    ['/people/merchants', 'Merchants'],
+    ['/people/partners', 'Partners'],
+    ['/people/activity', 'Activity'],
+    ['/bayway/tune-up', 'Friday tune-up'],
+  ])('%s is %s', (path, title) => {
+    expect(pageTitle(path)).toBe(title)
+  })
+})

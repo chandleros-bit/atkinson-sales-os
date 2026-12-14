@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useState } from 'react'
-import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { Link, Outlet, useLocation } from 'react-router-dom'
 import Sidebar from './Sidebar'
 import Toaster from './Toaster'
 import ReminderHost from './ReminderHost'
@@ -18,18 +18,24 @@ import { usePriorityQueue } from '../lib/usePriorityQueue'
 import { useNow } from '../lib/useNow'
 import { lateLeadCount, titleFor } from '../lib/cardHealth'
 import { canVisit } from '../lib/roles'
-import { filterScope } from '../lib/filterScope'
+import LockedBook from './LockedBook'
+import { filterScope, lockedBook } from '../lib/filterScope'
 import { PageSkeleton } from './ui/Skeleton'
 
 // Under 640px (phones) the sidebar becomes a slide-in menu behind a top bar,
 // and the pages used most get a bottom tab bar, so pages get the full width.
 const TITLES = [
-  [/^\/$/, 'Overview'],
+  [/^\/$/, 'Today'],
   [/^\/(priority|workbench)/, 'Workbench'],
   [/^\/calendar/, 'Calendar'],
   [/^\/reports/, 'Reports'],
   [/^\/analytics/, 'Analytics'],
   [/^\/tasks/, 'Tasks'],
+  [/^\/people\/borrowers/, 'Borrowers'],
+  [/^\/people\/merchants/, 'Merchants'],
+  [/^\/people\/partners/, 'Partners'],
+  [/^\/people\/activity/, 'Activity'],
+  [/^\/people$/, 'People'],
   [/^\/activity/, 'Activity'],
   [/^\/pipeline/, 'Pipeline'],
   [/^\/contacts/, 'Contacts'],
@@ -42,7 +48,7 @@ const TITLES = [
   [/^\/bayway\/opportunities/, 'Opportunities'],
   [/^\/bayway\/partners/, 'Partners'],
   [/^\/bayway\/drafts/, 'Drafts'],
-  [/^\/bayway\/tune-up/, 'Tune-up'],
+  [/^\/bayway\/tune-up/, 'Friday tune-up'],
   [/^\/dialer\/queue/, 'Ready to Push'],
   [/^\/dialer\/settings/, 'Dialer settings'],
   [/^\/dialer/, 'Power Dialer'],
@@ -59,6 +65,7 @@ function MobileBar({ menuOpen, onMenu }) {
   const { pathname } = useLocation()
   const { role } = useAuth()
   const scope = filterScope(pathname)
+  const locked = lockedBook(pathname)
   return (
     <div className="sticky top-0 z-nav -mx-4 mb-4 flex items-center gap-2 border-b border-line bg-panel/95 px-4 py-2 backdrop-blur sm:hidden">
       <button
@@ -73,7 +80,8 @@ function MobileBar({ menuOpen, onMenu }) {
       <div className="min-w-0 flex-1 truncate text-ui font-semibold" data-page-title>
         {pageTitle(pathname)}
       </div>
-      {role !== 'assistant' && scope !== 'none' && (
+      {role !== 'assistant' && locked && <LockedBook book={locked} />}
+      {role !== 'assistant' && !locked && scope !== 'none' && (
         <div className={`flex-none ${scope === 'book' ? 'w-[132px] max-[379px]:w-[84px]' : 'w-[164px] max-[379px]:w-[124px]'}`}>
           <BusinessFilter compact books={scope === 'book'} />
         </div>
@@ -110,10 +118,12 @@ function TopBar() {
   const { pathname } = useLocation()
   const { role, isDemoMode } = useAuth()
   const scope = filterScope(pathname)
+  const locked = lockedBook(pathname)
   return (
     <div className="sticky top-0 z-nav -mx-10 mb-6 hidden h-[56px] items-center justify-end gap-3 border-b border-line bg-panel/95 px-10 backdrop-blur sm:flex">
       {isDemoMode && <DemoPill className="mr-auto" />}
-      {role !== 'assistant' && scope !== 'none' && (
+      {role !== 'assistant' && locked && <LockedBook book={locked} />}
+      {role !== 'assistant' && !locked && scope !== 'none' && (
         <div className={scope === 'book' ? 'w-[184px]' : 'w-[248px]'}>
           <BusinessFilter books={scope === 'book'} />
         </div>
@@ -123,36 +133,44 @@ function TopBar() {
   )
 }
 
-// Phone tab bar: the five pages used on the go. Pipeline follows the book
-// filter (/pipeline picks the book).
-function BottomNav() {
+// Phone tab bar (spec 2026-12-10): Today, Pipeline, People, Calendar, More.
+// More opens the same menu as the top-left button. The assistant gets her
+// Workbench in place of the pages she can't open.
+const TAB_LINKS = [
+  { to: '/', label: 'Today', icon: 'home', on: (p) => p === '/' },
+  { to: '/pipeline', label: 'Pipeline', icon: 'pipeline', on: (p) => /^\/((mpg|bayway)\/)?pipeline/.test(p) },
+  { to: '/people', label: 'People', icon: 'users', on: (p) => /^\/(people|contacts|(mpg|bayway)\/(contacts|activity|partners)|activity)/.test(p) },
+  { to: '/calendar', label: 'Calendar', icon: 'calendar', on: (p) => p.startsWith('/calendar') },
+]
+const ASSISTANT_TAB = { to: '/workbench', label: 'Workbench', icon: 'bench', on: (p) => /^\/(priority|workbench)/.test(p) }
+
+function BottomNav({ onMore }) {
   const { pathname } = useLocation()
   const { role } = useAuth()
-  const items = [
-    { to: '/', label: 'Home', icon: 'home', on: pathname === '/' },
-    { to: '/workbench', label: 'Workbench', icon: 'bench', on: /^\/(priority|workbench)/.test(pathname) },
-    { to: '/pipeline', label: 'Pipeline', icon: 'pipeline', on: /\/pipeline$/.test(pathname) },
-    { to: '/tasks', label: 'Tasks', icon: 'tasks', on: pathname.startsWith('/tasks') },
-    { to: '/calendar', label: 'Calendar', icon: 'calendar', on: pathname.startsWith('/calendar') },
-  ]
-  const shown = items.filter((it) => canVisit(role, it.to))
+  const links = [...(role === 'assistant' ? [ASSISTANT_TAB] : []), ...TAB_LINKS.filter((it) => canVisit(role, it.to))]
+  const cls = (on) =>
+    `flex min-h-[56px] flex-col items-center justify-center gap-0.5 text-micro font-semibold ${on ? 'text-[color:var(--chrome)]' : 'text-muted'}`
   return (
     <nav
-      aria-label="Main"
-      style={{ gridTemplateColumns: `repeat(${shown.length}, minmax(0, 1fr))` }}
-      className="fixed inset-x-0 bottom-0 z-nav grid border-t border-line bg-panel/95 pb-[env(safe-area-inset-bottom)] backdrop-blur sm:hidden"
+      aria-label="Tabs"
+      style={{ gridTemplateColumns: `repeat(${links.length + 1}, minmax(0, 1fr))` }}
+      className="fixed inset-x-0 bottom-0 z-nav grid border-t border-line bg-panel/95 pb-[env(safe-area-inset-bottom)] shadow-float backdrop-blur sm:hidden"
     >
-      {shown.map((it) => (
-        <NavLink
-          key={it.label}
-          to={it.to}
-          aria-current={it.on ? 'page' : undefined}
-          className={`flex min-h-[56px] flex-col items-center justify-center gap-0.5 text-micro font-semibold ${it.on ? 'text-[color:var(--text)]' : 'text-muted'}`}
-        >
-          <Icon name={it.icon} size={20} strokeWidth={1.9} />
-          {it.label}
-        </NavLink>
-      ))}
+      {links.map((it) => {
+        const on = it.on(pathname)
+        return (
+          <Link key={it.label} to={it.to} aria-current={on ? 'page' : undefined} className={cls(on)}>
+            <span aria-hidden="true" className={`mb-0.5 h-[3px] w-5 rounded-full ${on ? 'bg-[color:var(--chrome)]' : 'bg-transparent'}`} />
+            <Icon name={it.icon} size={20} strokeWidth={1.9} />
+            {it.label}
+          </Link>
+        )
+      })}
+      <button type="button" onClick={onMore} className={cls(false)}>
+        <span aria-hidden="true" className="mb-0.5 h-[3px] w-5" />
+        <Icon name="menu" size={20} strokeWidth={1.9} />
+        More
+      </button>
     </nav>
   )
 }
@@ -196,7 +214,7 @@ export default function Layout() {
           </Suspense>
         </ErrorBoundary>
       </main>
-      <BottomNav />
+      <BottomNav onMore={() => setMenuOpen(true)} />
       <Toaster />
       <ConfirmHost />
       <SearchPalette />
