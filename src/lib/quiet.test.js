@@ -64,6 +64,11 @@ describe('quietFor', () => {
     expect(quietFor(r, rules, NOW)).toBeNull()
     expect(quietFor(r, { ...rules, use_crm_last_activity_fallback: false }, NOW)).not.toBeNull()
   })
+  it('never for a funded loan: a funded deal is not going quiet', () => {
+    const funded = row({ stage: 'Funded this month', funded_on: '2026-12-01', last_outbound_at: daysAgo(20) })
+    expect(quietFor(funded, rules, NOW)).toBeNull()
+    expect(quietFor({ ...funded, funded_on: null }, rules, NOW)).not.toBeNull()
+  })
   it('is null with no touches and no created date', () => {
     expect(quietFor(row(), rules, NOW)).toBeNull()
   })

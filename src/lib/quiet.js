@@ -26,7 +26,8 @@ export function lastTouchAt(row, rules) {
 
 // { daysSinceTouch, limit, over, text } or null.
 export function quietFor(row, rules, now = Date.now()) {
-  if (!row || isLostStage(row.stage)) return null
+  // A funded loan (Closing's "Funded this month" cards) is done, not quiet.
+  if (!row || isLostStage(row.stage) || row.funded_on) return null
   const limit = quietLimitFor(row.stage, rules)
   if (limit == null) return null
   const since = lastTouchAt(row, rules) || row.crm_created_at || null
