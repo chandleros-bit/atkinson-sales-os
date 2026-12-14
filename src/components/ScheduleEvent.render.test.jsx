@@ -78,6 +78,15 @@ function setSelect(el, value) {
 }
 
 describe('ScheduleButton', () => {
+  it('the record variant is a Book button that opens the same form', async () => {
+    const host = await render(React.createElement(ScheduleButton, { businessId: 'bay', contactId: 'c1', contactName: 'Jane Doe', variant: 'record' }))
+    const book = host.querySelector('[data-action="book"]')
+    expect(book.textContent).toBe('Book')
+    await click(book)
+    await act(async () => {})
+    expect(document.querySelector('[role="dialog"][aria-label="Schedule call or meeting"]')).not.toBe(null)
+  })
+
   it('saves a call with the defaults and adds a note in Zoho', async () => {
     const dialog = await openForm()
     expect(dialog).not.toBe(null)

@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Sheet, Chip, SubmitButton, inputCls, quickActionTone } from './QuickActions'
 import { showToast } from './Toaster'
+import Button from './ui/Button'
 import { useWritebackFlags, invokeCrmAction } from '../lib/writeback'
 import { CRM_LABEL, buildActionRequest, summarizeResult, localDateKey } from '../lib/crmActions'
 import {
@@ -205,7 +206,11 @@ export function ScheduleButton({ businessId, contactId, contactName, variant = '
   if (!contactId || !['bay', 'mpg'].includes(businessId)) return null
   return (
     <>
-      {variant === 'icon' ? (
+      {variant === 'record' ? (
+        <Button variant="secondary" className={`rounded-full ${className}`} onClick={() => setOpen(true)} data-action="book">
+          Book
+        </Button>
+      ) : variant === 'icon' ? (
         <button
           type="button"
           aria-label={`Schedule call or meeting with ${contactName || 'contact'}`}
