@@ -16,7 +16,7 @@ export const FOLLOW_UP_PRESETS = [
   { key: 'pick', label: 'Pick a date' },
 ]
 
-const ACTIONS = new Set(['log_call', 'add_note', 'create_task', 'complete_task', 'push_task', 'set_stage', 'set_temperature', 'create_contact', 'promote_prospect'])
+const ACTIONS = new Set(['log_call', 'add_note', 'create_task', 'complete_task', 'push_task', 'set_stage', 'set_temperature', 'set_fields', 'create_contact', 'promote_prospect'])
 
 const pad = (n) => String(n).padStart(2, '0')
 
@@ -195,6 +195,11 @@ export function buildActionRequest(form) {
       payload: { due_date: form.dueDate, title: trimmed(form.title) || 'Follow up', type: form.type || 'Follow Up' },
     }
   }
+  if (action === 'set_fields') {
+    const fields = form.fields || {}
+    if (!Object.keys(fields).length) throw new Error('Nothing to save')
+    return { ...base, contact_id: form.contactId, payload: { fields } }
+  }
   if (action === 'complete_task') return { ...base, task_id: form.taskId, payload: {} }
   if (action === 'create_contact') {
     if (!['bay', 'mpg'].includes(form.businessId)) throw new Error('Pick Bayway or MPG')
@@ -258,6 +263,7 @@ const DONE = {
   push_task: 'task moved',
   set_stage: 'stage moved',
   set_temperature: 'temperature saved',
+  set_fields: 'facts saved',
   create_contact: 'lead created',
 }
 const LABEL = {
@@ -268,6 +274,7 @@ const LABEL = {
   push_task: 'Moving the task',
   set_stage: 'Moving the stage',
   set_temperature: 'Temperature tag',
+  set_fields: 'Save to Zoho',
   create_contact: 'Creating the lead',
 }
 

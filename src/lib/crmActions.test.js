@@ -365,3 +365,16 @@ describe('promote_prospect', () => {
     expect(buildActionRequest(base).client_action_id).not.toBe(buildActionRequest(base).client_action_id)
   })
 })
+
+describe('set_fields', () => {
+  it('builds the request', () => {
+    const r = buildActionRequest({ action: 'set_fields', contactId: 'c1', fields: { Software: 'Toast' } })
+    expect(r).toMatchObject({ action: 'set_fields', contact_id: 'c1', payload: { fields: { Software: 'Toast' } } })
+  })
+  it('refuses an empty save', () => {
+    expect(() => buildActionRequest({ action: 'set_fields', contactId: 'c1', fields: {} })).toThrow('Nothing to save')
+  })
+  it('summarizes a saved fact', () => {
+    expect(summarizeResult({ status: 'ok', results: [{ step: 'set_fields', ok: true }] }, 'mpg').text).toBe('Facts saved in Zoho')
+  })
+})
