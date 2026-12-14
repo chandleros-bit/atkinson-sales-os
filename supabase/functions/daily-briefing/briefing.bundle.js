@@ -538,7 +538,7 @@ function alert(id, tone, title, hint, people, book) {
 var late = (n) => n === 0 ? "due today" : `${n}d overdue`;
 function buildAlerts({ queue = [], signals = [], pipeline = [], tasks = [], workItems = [], rules, inBook = () => true, now = Date.now() }) {
   const person = (r, detail) => ({ id: r.id, name: r.name || "(no name)", book: r.business_id, detail });
-  const quietFor = (r) => {
+  const quietFor2 = (r) => {
     const days = daysSince2(humanTouchAt(r, rules), now);
     return days == null ? "No touch yet" : `${plural2(days, "day")} since a touch`;
   };
@@ -555,7 +555,7 @@ function buildAlerts({ queue = [], signals = [], pipeline = [], tasks = [], work
   const backs = workItems.filter((w) => w.status === "waiting" && w.check_back_on && overdueDays(w.check_back_on, now) >= 0);
   const list3 = [
     alert("new_leads", "neg", "New leads waiting", `Past ${rules.speed_to_lead_minutes}m, not called`, fresh.map((r) => person(r, speedToLead(r, rules, now).text)), null),
-    inBook("bay") && alert("quiet_apps", "neg", "Applications gone quiet", `Application Received, no touch in ${QUIET_APP_DAYS}+ days`, quiet.map((r) => person(r, quietFor(r))), "bay"),
+    inBook("bay") && alert("quiet_apps", "neg", "Applications gone quiet", `Application Received, no touch in ${QUIET_APP_DAYS}+ days`, quiet.map((r) => person(r, quietFor2(r))), "bay"),
     inBook("bay") && alert(
       "docs_aging",
       "warn",

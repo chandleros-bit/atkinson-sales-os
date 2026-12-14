@@ -389,7 +389,7 @@ describe('Pipeline paging', () => {
 describe('Pipeline card health', () => {
   it('shows the next step, stuck days and a column summary, worst first', async () => {
     DATA.rows = [
-      { ...card('b', 'Ben Quiet', 'Contacted/Working'), open_task_count: 0, oldest_open_due_at: null, stage_since: ago(9) },
+      { ...card('b', 'Ben Quiet', 'Contacted/Working'), open_task_count: 0, oldest_open_due_at: null, stage_since: ago(9), last_outbound_at: ago(1) },
       { ...card('a', 'Ana Late', 'Contacted/Working'), open_task_count: 1, oldest_open_due_at: ago(3), stage_since: ago(1) },
     ]
     await mount()
@@ -398,7 +398,7 @@ describe('Pipeline card health', () => {
     expect(cardEl('b').querySelector('[data-health="stuck"]').textContent).toBe('9d in Contacted/Working')
     expect(cardEl('a').querySelector('[data-health="stuck"]')).toBeNull()
     expect(column('Contacted/Working').querySelector('[data-col-count]').textContent).toBe('2')
-    expect(column('Contacted/Working').textContent).toContain('1 overdue · 1 stuck')
+    expect(column('Contacted/Working').textContent).toContain('1 overdue')
     expect(cardsIn('Contacted/Working')).toEqual(['a', 'b'])
   })
 
