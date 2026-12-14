@@ -332,6 +332,28 @@ var DEFAULT_RULES = {
     "Closed Non-Compatible": null,
     Nurture: null
   },
+  // Days without a human touch before a deal is "quiet" (spec 2026-12-10
+  // pipeline quiet limits): the card turns red and the deal joins Going
+  // quiet. Stages not listed use quiet_days; null = never quiet. Closing
+  // stages (Processing, Clear to Close) are the board's Arive columns.
+  // Mirrored into settings by migration 0084.
+  quiet_days_by_stage: {
+    "New Lead": 1,
+    Attempted: 2,
+    "Contacted/Working": 5,
+    "Application/Estimate Sent": 3,
+    "Application Received": 5,
+    "Pre-Approved": 8,
+    Disclosed: 3,
+    Processing: 5,
+    "Clear to Close": 2,
+    "Nurture / Credit Repair": 30,
+    "Not Contacted": 2,
+    "Initial Lead Follow Up": 2,
+    Open: 3,
+    Submitted: 5,
+    Approved: 7
+  },
   // Minutes before a new, uncalled lead's timer turns red (board + tab title).
   speed_to_lead_minutes: 5,
   daily_cap: 15,
