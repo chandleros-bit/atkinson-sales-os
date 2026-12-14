@@ -18,14 +18,18 @@ function currentStage(biz, stage, loan) {
 }
 
 export function stageTrack(biz, stage, loan) {
-  const groups = biz === 'mpg' ? MPG_GROUPS : BOARD_GROUPS
+  const groups = biz === 'mpg' ? MPG_GROUPS : biz === 'bay' ? BOARD_GROUPS : []
   const current = currentStage(biz, stage, loan)
   const flat = groups.flatMap((g) => g.stages)
   const at = flat.indexOf(current)
   const state = (s) => (at === -1 ? 'upcoming' : flat.indexOf(s) < at ? 'passed' : s === current ? 'current' : 'upcoming')
+  const offTrack = at === -1
+  const segLabel = current === 'Funded this month' ? 'Funded' : current
   return {
     current,
-    offTrack: at === -1,
+    currentLabel: current == null ? '' : segLabel,
+    offTrack,
+    offTrackStage: offTrack && current ? current : null,
     groups: groups.map((g) => ({
       key: g.key,
       label: g.label,
