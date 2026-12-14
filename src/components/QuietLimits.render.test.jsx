@@ -7,6 +7,7 @@ import { act } from 'react'
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 const upserts = []
+let gate = null
 const SAVED0 = { quiet_days: 7, stuck_days: 14, quiet_days_by_stage: { 'Pre-Approved': 8, Open: 3 } }
 let saved = SAVED0
 vi.mock('../lib/supabase', () => ({
@@ -16,6 +17,7 @@ vi.mock('../lib/supabase', () => ({
       select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { value: saved }, error: null }) }) }),
       upsert: async (row) => {
         upserts.push(row)
+        if (gate) await gate
         return { error: null }
       },
     }),
@@ -45,6 +47,7 @@ beforeEach(() => {
   document.body.innerHTML = ''
   upserts.length = 0
   saved = SAVED0
+  gate = null
 })
 
 describe('QuietLimits', () => {
@@ -86,6 +89,27 @@ describe('QuietLimits', () => {
     await click('Save limits')
     expect(upserts[0].value.daily_cap).toBe(99)
     expect(upserts[0].value.quiet_days_by_stage['Pre-Approved']).toBe(10)
+  })
+  it('shows the unit, clears the status on edit and Reset, and disables Save while saving', async () => {
+    await render()
+    expect(host.textContent).toContain('days')
+    expect(input('Open').getAttribute('aria-label')).toBe('Open: days without a touch')
+    await type(input('Open'), 'abc')
+    await click('Save limits')
+    expect(host.textContent).toContain('Not saved')
+    await type(input('Open'), '4')
+    expect(host.textContent).not.toContain('Not saved')
+    await type(input('Open'), 'x')
+    await click('Save limits')
+    await click('Reset to defaults')
+    expect(host.textContent).not.toContain('Not saved')
+    let release
+    gate = new Promise((r) => (release = r))
+    const saveBtn = [...host.querySelectorAll('button')].find((b) => b.textContent === 'Save limits')
+    await act(async () => saveBtn.click())
+    expect(saveBtn.disabled).toBe(true)
+    await act(async () => release())
+    expect(saveBtn.disabled).toBe(false)
   })
   it('Reset to defaults restores the approved numbers', async () => {
     await render()
