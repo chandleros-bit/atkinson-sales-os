@@ -176,7 +176,8 @@ describe('OutcomeSheet', () => {
       input.dispatchEvent(new Event('input', { bubbles: true }))
     })
     await click('Log call')
-    expect(sent[0].payload.follow_up.due_date ?? JSON.stringify(sent[0].payload)).toContain(future)
+    expect(sent[0].payload.next_step).toBe('follow_up')
+    expect(sent[0].payload.follow_up.due_date).toBe(future)
   })
   it('ignores Escape and the X while saving', async () => {
     let release
