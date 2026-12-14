@@ -30,6 +30,12 @@ describe('LockedBook', () => {
     expect(chip.textContent).toContain('MPG')
     expect(chip.getAttribute('style')).toContain('var(--mpg-ink)')
   })
+  it('reads its full sentence to screen readers', async () => {
+    await render(<LockedBook book="bay" />)
+    expect(host.querySelector('[data-locked-book]').textContent).toBe('This page is Bayway only')
+    await render(<LockedBook book="mpg" />)
+    expect(host.querySelector('[data-locked-book]').textContent).toBe('This page is MPG only')
+  })
   it('renders nothing without a book', async () => {
     await render(<LockedBook book={null} />)
     expect(host.innerHTML).toBe('')

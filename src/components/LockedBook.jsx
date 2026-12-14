@@ -19,7 +19,9 @@ export default function LockedBook({ book }) {
       style={{ color: b.ink }}
     >
       <Icon name="lock" size={14} strokeWidth={2} />
+      <span className="sr-only">This page is </span>
       {b.label}
+      <span className="sr-only"> only</span>
     </span>
   )
 }
