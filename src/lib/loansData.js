@@ -48,6 +48,14 @@ export async function fetchLoanBundle() {
   }
 }
 
+// Just the loans (the Pipeline board's Closing columns), so a failed settings
+// or sync_log read can't empty them. Before migration 0052: no loans.
+export async function fetchLoans() {
+  const res = await fetchAllSettled(() => supabase.from('loans').select(LOAN_COLUMNS).order('id'))
+  if (isMissingTable(res.error)) return { data: [], error: null }
+  return res.error ? { data: null, error: res.error } : { data: res.data || [], error: null }
+}
+
 // Bayway contacts for matching, only needed while importing.
 export function fetchBayContacts() {
   return fetchAllSettled(() => supabase.from('contacts').select('id, name, email, phone').eq('business_id', 'bay').order('id'))

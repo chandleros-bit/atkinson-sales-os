@@ -8,6 +8,7 @@ import { calendarDaysSince, overdueDays, stuckDaysFor } from './priorityQueue'
 import { isLostStage } from './pipeline'
 import { sortByAttention } from './overview'
 import { isCadenceStage } from './dialList'
+import { quietFor } from './quiet'
 import { TEMPERATURES, TEMP_LABEL, coldButActive } from './leadRatings'
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
@@ -75,6 +76,7 @@ export function cardHealth(row, rules, now = Date.now()) {
   return {
     next: nextStep(row, now),
     stuck: stuckFor(row, rules, now),
+    quiet: quietFor(row, rules, now),
     speed: speedToLead(row, rules, now),
     temp: TEMPERATURES.includes(row.temperature) ? row.temperature : null,
     coldActive: coldButActive(row.rating),
@@ -85,25 +87,27 @@ export function cardHealth(row, rules, now = Date.now()) {
 // data-health value; tone is neg (act now), warn (today), pos (on track) or
 // neutral. Speed-to-lead stands in for the next step on a new, uncalled lead.
 const TEMP_TONE = { hot: 'neg', warm: 'warn', cold: 'neutral' }
-const NEXT_TONE = { overdue: 'neg', today: 'warn', scheduled: 'pos', none: 'neutral', cadence: 'neutral' }
+// Next-step colors (spec 2026-12-10): late red, due today green, nothing
+// scheduled amber (the deals likeliest to slip), future grey.
+const NEXT_TONE = { overdue: 'neg', today: 'pos', none: 'warn', scheduled: 'neutral', cadence: 'neutral' }
 export function healthPills(h) {
   if (!h) return []
   const pills = []
   if (h.temp) pills.push({ key: 'temp', tone: TEMP_TONE[h.temp], text: TEMP_LABEL[h.temp] })
   if (h.speed) pills.push({ key: 'speed', tone: h.speed.late ? 'neg' : 'neutral', text: h.speed.text, late: h.speed.late })
   else if (h.next.state !== 'parked') pills.push({ key: h.next.state, tone: NEXT_TONE[h.next.state], text: h.next.text })
-  if (h.stuck) pills.push({ key: 'stuck', tone: 'neg', text: h.stuck.text })
+  if (h.quiet) pills.push({ key: 'quiet', tone: 'neg', text: h.quiet.text })
+  else if (h.stuck) pills.push({ key: 'stuck', tone: 'warn', text: h.stuck.text })
   if (h.coldActive) pills.push({ key: 'cold_active', tone: 'warn', text: 'Cold, but active' })
   return pills
 }
 
-// Smaller sorts first: uncalled new leads (late, then fresh), then overdue,
-// stuck, no next step, due today, scheduled.
-const NEXT_RANK = { overdue: 0, none: 2, today: 3, scheduled: 4, cadence: 4, parked: 5 }
+// Smaller sorts first (spec 2026-12-10): uncalled new leads (late, then
+// fresh), then overdue, due today, nothing scheduled, then the future
+// (scheduled or on the call cadence). Quiet tints the card; it doesn't move it.
+const NEXT_RANK = { overdue: 0, today: 1, none: 2, scheduled: 3, cadence: 3, parked: 5 }
 export function healthRank(h) {
   if (h.speed) return h.speed.late ? -2 : -1
-  if (h.next.state === 'overdue') return 0
-  if (h.stuck) return 1
   return NEXT_RANK[h.next.state]
 }
 
@@ -114,16 +118,16 @@ export function sortByHealth(cards, rules, now = Date.now()) {
   return sortByAttention(cards).sort((a, b) => rank.get(a) - rank.get(b))
 }
 
-// "4 overdue · 2 stuck" for a column header; '' when nothing needs saying.
+// "4 overdue · 2 quiet" for a column header; '' when nothing needs saying.
 export function columnSummary(cards, rules, now = Date.now()) {
   let overdue = 0
-  let stuck = 0
+  let quiet = 0
   for (const r of cards) {
     const h = cardHealth(r, rules, now)
     if (h.next.state === 'overdue') overdue += 1
-    if (h.stuck) stuck += 1
+    if (h.quiet) quiet += 1
   }
-  return [overdue && `${overdue} overdue`, stuck && `${stuck} stuck`].filter(Boolean).join(' · ')
+  return [overdue && `${overdue} overdue`, quiet && `${quiet} quiet`].filter(Boolean).join(' · ')
 }
 
 // How many new, uncalled leads are past speed_to_lead_minutes (any book).

@@ -318,3 +318,28 @@ describe('temperature in Up Next', () => {
     expect(q.map((r) => r.id)).toEqual(['hot', 'warm', 'none', 'cold'])
   })
 })
+
+describe('quiet_days_by_stage defaults', () => {
+  it('has the approved limits for both books', () => {
+    expect(DEFAULT_RULES.quiet_days_by_stage).toEqual({
+      'New Lead': 1,
+      Attempted: 2,
+      'Contacted/Working': 5,
+      'Application/Estimate Sent': 3,
+      'Application Received': 5,
+      'Pre-Approved': 8,
+      Disclosed: 3,
+      Processing: 5,
+      'Clear to Close': 2,
+      'Nurture / Credit Repair': 30,
+      'Not Contacted': 2,
+      'Initial Lead Follow Up': 2,
+      Open: 3,
+      Submitted: 5,
+      Approved: 7,
+    })
+  })
+  it('falls back to quiet_days (7)', () => {
+    expect(DEFAULT_RULES.quiet_days).toBe(7)
+  })
+})

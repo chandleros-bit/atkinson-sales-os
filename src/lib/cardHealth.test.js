@@ -79,9 +79,11 @@ describe('ordering and summary', () => {
   const today = row({ id: 'today', open_task_count: 1, oldest_open_due_at: daysAgo(0, '15:00:00') })
   const scheduled = row({ id: 'scheduled', open_task_count: 1, oldest_open_due_at: daysAgo(-2) })
 
-  it('ranks overdue, stuck, none, today, scheduled', () => {
+  it('ranks overdue, due today, nothing scheduled, then future (spec 2026-12-10)', () => {
     const ids = sortByHealth([scheduled, today, none, stuck, overdue], rules, NOW).map((r) => r.id)
-    expect(ids).toEqual(['overdue', 'stuck', 'none', 'today', 'scheduled'])
+    expect(ids.slice(0, 3)).toEqual(['overdue', 'today', 'none'])
+    // stuck has a future task: it sorts with the scheduled ones now.
+    expect(ids.slice(3).sort()).toEqual(['scheduled', 'stuck'])
   })
   it('keeps oldest-touch-first inside a rank', () => {
     const a = row({ id: 'a', last_touch_at: daysAgo(1) })
@@ -92,9 +94,10 @@ describe('ordering and summary', () => {
     const both = row({ open_task_count: 1, oldest_open_due_at: daysAgo(1), stage_since: daysAgo(30) })
     expect(healthRank(cardHealth(both, rules, NOW))).toBe(healthRank(cardHealth(overdue, rules, NOW)))
   })
-  it('summarises a column', () => {
-    expect(columnSummary([overdue, stuck, none], rules, NOW)).toBe('1 overdue · 1 stuck')
-    expect(columnSummary([none, scheduled], rules, NOW)).toBe('')
+  it('summarises a column with overdue and quiet counts', () => {
+    const quiet = row({ id: 'quiet', last_outbound_at: daysAgo(9) })
+    expect(columnSummary([overdue, quiet, none], rules, NOW)).toBe('1 overdue · 1 quiet')
+    expect(columnSummary([scheduled], rules, NOW)).toBe('')
   })
 })
 
@@ -164,13 +167,13 @@ describe('healthPills', () => {
     expect(healthPills(h({ next: { state: 'overdue', text: 'Follow-up 2 days overdue' } }))).toEqual([
       { key: 'overdue', tone: 'neg', text: 'Follow-up 2 days overdue' },
     ])
-    expect(healthPills(h({ next: { state: 'today', text: 'Due today' } }))[0].tone).toBe('warn')
-    expect(healthPills(h({ next: { state: 'scheduled', text: 'Next: Mon' } }))[0].tone).toBe('pos')
-    expect(healthPills(h())[0].tone).toBe('neutral')
+    expect(healthPills(h({ next: { state: 'today', text: 'Due today' } }))[0].tone).toBe('pos')
+    expect(healthPills(h({ next: { state: 'scheduled', text: 'Next: Mon' } }))[0].tone).toBe('neutral')
+    expect(healthPills(h())[0].tone).toBe('warn')
   })
   it('speed-to-lead replaces the next step; stuck rides along', () => {
     const pills = healthPills(h({ speed: { late: true, text: '9m · not called' }, stuck: { days: 3, text: '3d in New Lead' } }))
-    expect(pills.map((p) => [p.key, p.tone])).toEqual([['speed', 'neg'], ['stuck', 'neg']])
+    expect(pills.map((p) => [p.key, p.tone])).toEqual([['speed', 'neg'], ['stuck', 'warn']])
   })
   it('parked leads get no next-step pill', () => {
     expect(healthPills(h({ next: { state: 'parked', text: '' } }))).toEqual([])
@@ -192,5 +195,25 @@ describe('temperature pills', () => {
   })
   it('unrated cards are unchanged', () => {
     expect(healthPills(cardHealth(row(), rules, NOW)).map((p) => p.key)).toEqual(['none'])
+  })
+})
+
+describe('quiet in health', () => {
+  it('cardHealth carries quiet', () => {
+    const h = cardHealth(row({ last_outbound_at: daysAgo(9) }), rules, NOW)
+    expect(h.quiet).toEqual({ daysSinceTouch: 9, limit: 5, over: 4, text: 'Quiet 9d / limit 5' })
+  })
+  it('shows a quiet pill in place of a stuck one', () => {
+    const h = cardHealth(row({ last_outbound_at: daysAgo(9), stage_since: daysAgo(30), open_task_count: 1, oldest_open_due_at: daysAgo(-2) }), rules, NOW)
+    const keys = healthPills(h).map((p) => p.key)
+    expect(keys).toContain('quiet')
+    expect(keys).not.toContain('stuck')
+  })
+  it('colors the next step: overdue red, today green, none amber, scheduled grey', () => {
+    const tone = (r) => healthPills(cardHealth(r, rules, NOW)).find((p) => ['overdue', 'today', 'none', 'scheduled'].includes(p.key)).tone
+    expect(tone(row({ open_task_count: 1, oldest_open_due_at: daysAgo(2), last_outbound_at: daysAgo(0) }))).toBe('neg')
+    expect(tone(row({ open_task_count: 1, oldest_open_due_at: daysAgo(0, '15:00:00'), last_outbound_at: daysAgo(0) }))).toBe('pos')
+    expect(tone(row({ last_outbound_at: daysAgo(0) }))).toBe('warn')
+    expect(tone(row({ open_task_count: 1, oldest_open_due_at: daysAgo(-2), last_outbound_at: daysAgo(0) }))).toBe('neutral')
   })
 })

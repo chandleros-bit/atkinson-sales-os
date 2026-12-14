@@ -62,6 +62,10 @@ begin
   if n = 0 then raise exception 'FAIL: owner cannot read arive settings'; end if;
   select count(*) into n from public.user_roles;
   if n < 2 then raise exception 'FAIL: owner reads % user_roles rows (want all)', n; end if;
+  -- 0086: the owner can save priority_rules (Settings > Quiet limits).
+  update public.settings set value = value where key = 'priority_rules';
+  get diagnostics n = row_count;
+  if n = 0 then raise exception 'FAIL: owner cannot update priority_rules'; end if;
   raise notice 'owner RLS: all checks passed';
 end $$;
 
