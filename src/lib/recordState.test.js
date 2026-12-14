@@ -18,7 +18,7 @@ describe('nextStepFor', () => {
   })
   it('falls back to the call cadence, then to none', () => {
     expect(nextStepFor({ tasks: [], stage: 'Attempted', biz: 'bay', now: NOW })).toMatchObject({ kind: 'cadence', title: 'Next call attempt' })
-    expect(nextStepFor({ tasks: [], stage: 'Pre-Approved', biz: 'bay', now: NOW })).toEqual({ kind: 'none' })
+    expect(nextStepFor({ tasks: [], stage: 'Pre-Approved', biz: 'bay', now: NOW })).toEqual({ kind: 'none', label: 'No next step' })
   })
 })
 
@@ -49,5 +49,85 @@ describe('moveTargets', () => {
     expect(moveTargets('bay').map((t) => t.key)).not.toContain('lost')
     expect(moveTargets('bay')[0]).toEqual({ key: 'new_lead', label: 'New Lead' })
     expect(moveTargets('mpg').map((t) => t.label)).toContain('Initial Lead Follow Up')
+  })
+})
+
+describe('nextStepFor review fixes', () => {
+  const only = (due_at) => nextStepFor({ tasks: [{ id: 'a', title: 'x', due_at }], stage: 'Open', biz: 'mpg', now: NOW })
+  it('reads date-only dues as their calendar date, like the board', () => {
+    expect(only('2026-12-15T00:00:00+00:00').label).toBe('Due Tue, Dec 15')
+    expect(only('2026-12-10T00:00:00+00:00').label).toBe('Due today')
+    expect(only('2026-12-08T00:00:00+00:00')).toMatchObject({ overdue: 2, label: '2 days overdue' })
+    expect(only('2026-12-09T00:00:00+00:00').label).toBe('1 day overdue')
+  })
+  it('sorts by instant, unparseable or missing due last, ties by id', () => {
+    const none = { id: 'z', title: 'none', due_at: null }
+    const bad = { id: 'y', title: 'bad', due_at: 'nonsense' }
+    const b = { id: 'b', title: 'tie b', due_at: at('2026-12-12') }
+    const a = { id: 'a', title: 'tie a', due_at: at('2026-12-12') }
+    const c = { id: 'c', title: 'earlier instant', due_at: '2026-12-12T01:00:00+14:00' }
+    const pick = (tasks) => nextStepFor({ tasks, stage: 'Open', biz: 'mpg', now: NOW }).taskId
+    expect(pick([none, bad, b, a, c])).toBe('c')
+    expect(pick([none, bad, b, a])).toBe('a')
+    expect(pick([none, bad])).toBe('y')
+  })
+  it('a task with no due date keeps its label', () => {
+    expect(only(null)).toMatchObject({ kind: 'task', label: 'No due date', overdue: 0 })
+  })
+  it('none carries a label', () => {
+    expect(nextStepFor({ tasks: [], stage: 'Pre-Approved', biz: 'bay', now: NOW })).toEqual({ kind: 'none', label: 'No next step' })
+  })
+  it('parked stages still show an open task on the record page', () => {
+    expect(nextStepFor({ tasks: [{ id: 'a', title: 'Check in', due_at: at('2026-12-12') }], stage: 'Nurture / Credit Repair', biz: 'bay', now: NOW }))
+      .toMatchObject({ kind: 'task', title: 'Check in' })
+  })
+  it('MPG cadence stages fall back to the cadence', () => {
+    for (const stage of ['Not Contacted', 'Initial Lead Follow Up']) {
+      expect(nextStepFor({ tasks: [], stage, biz: 'mpg', now: NOW }).kind).toBe('cadence')
+    }
+  })
+  it('now defaults to the current time', () => {
+    expect(nextStepFor({ tasks: [{ id: 'a', title: 'x', due_at: at('2020-01-01') }], stage: 'Open', biz: 'mpg' }).overdue).toBeGreaterThan(100)
+  })
+})
+
+describe('botState review fixes', () => {
+  const now = new Date('2026-12-10T12:00:00Z').getTime()
+  const fresh = [{ created_at: '2026-12-09T10:00:00Z' }]
+  it('ignores drafts older than 14 days', () => {
+    expect(botState({ drafts: [{ created_at: '2026-11-20T10:00:00Z' }], lastTouchAt: null, name: 'Marcus', now })).toBeNull()
+    expect(botState({ drafts: [{ created_at: '2026-11-27T10:00:00Z' }], lastTouchAt: null, name: 'Marcus', now })).toMatchObject({ state: 'active' })
+  })
+  it('ignores unparseable draft dates', () => {
+    expect(botState({ drafts: [{ created_at: 'junk' }], lastTouchAt: null, name: 'Marcus', now })).toBeNull()
+    expect(botState({ drafts: [{ created_at: 'zzz' }, ...fresh], lastTouchAt: null, name: 'Marcus', now }).state).toBe('active')
+  })
+  it('a touch equal to the newest draft stays active', () => {
+    expect(botState({ drafts: fresh, lastTouchAt: '2026-12-09T10:00:00Z', name: 'Marcus', now }).state).toBe('active')
+  })
+  it('is neutral when the touch read failed', () => {
+    expect(botState({ drafts: fresh, lastTouchAt: null, name: 'Marcus Ramirez', now, touchKnown: false })).toEqual({ state: 'unknown', text: 'Bot has drafts for Marcus' })
+  })
+})
+
+describe('docsReminderText review fixes', () => {
+  it('empty docs give an empty text', () => {
+    expect(docsReminderText('Marcus', [])).toBe('')
+    expect(docsReminderText('Marcus', null)).toBe('')
+  })
+  it('a blank name says Hi there', () => {
+    expect(docsReminderText('  ', ['W-2s'])).toMatch(/^Hi there, /)
+    expect(docsReminderText(null, ['W-2s'])).toMatch(/^Hi there, /)
+  })
+})
+
+describe('moveTargets review fixes', () => {
+  it('Bayway leaves out Lost and the Arive closing stages', () => {
+    const labels = moveTargets('bay').map((t) => t.label)
+    expect(moveTargets('bay').map((t) => t.key)).not.toContain('lost')
+    for (const l of ['Processing', 'Clear to Close', 'Funded this month']) expect(labels).not.toContain(l)
+  })
+  it('MPG keys are exact', () => {
+    expect(moveTargets('mpg').map((t) => t.key)).toEqual(['not_contacted', 'follow_up', 'open', 'submitted', 'approved', 'closed_non_compatible', 'nurture'])
   })
 })
