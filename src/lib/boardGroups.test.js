@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { boardGroups } from './boardGroups'
+import { LOAN_FLOW_ORDER } from './pipeline'
 
 const col = (stage, cards = []) => ({ stage, cards })
 
@@ -24,5 +25,22 @@ describe('boardGroups', () => {
   })
   it('drops empty groups', () => {
     expect(boardGroups([col('New Lead')]).map((g) => g.key)).toEqual(['lead'])
+  })
+  it('keeps display order: Lost sits after Processing even when it arrives first', () => {
+    const groups = boardGroups([
+      col('New Lead'),
+      col('Lost', [{ id: 9 }]),
+      col('Processing', [{ id: 1 }]),
+    ])
+    expect(groups.map((g) => g.key)).toEqual(['lead', 'closing', 'other'])
+    expect(groups.flatMap((g) => g.columns).map((c) => c.stage)).toEqual(['New Lead', 'Processing', 'Lost'])
+  })
+  it('tracks the Bayway flow: every stage but Nurture lands in Lead or In process', () => {
+    const cols = LOAN_FLOW_ORDER.map((stage) => col(stage))
+    const groups = boardGroups(cols)
+    const other = groups.find((g) => g.key === 'other')
+    const placed = groups.filter((g) => g.key !== 'other').flatMap((g) => g.columns.map((c) => c.stage))
+    expect(other?.columns.map((c) => c.stage) ?? []).toEqual(['Nurture / Credit Repair'])
+    expect(placed).toEqual(LOAN_FLOW_ORDER.filter((s) => s !== 'Nurture / Credit Repair'))
   })
 })
