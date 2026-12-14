@@ -35,7 +35,7 @@ describe('where-it-stands helpers', () => {
   })
 })
 
-import { pickCandidates, isEndStage, summaryToWrite, runBudgeted } from './where-it-stands.ts'
+import { pickCandidates, isEndStage, decideWrite, runBudgeted } from './where-it-stands.ts'
 
 describe('cleanSummary sentences and post-check', () => {
   it('does not split on decimals or abbreviations, and keeps an unterminated last sentence', () => {
@@ -77,15 +77,54 @@ describe('pickCandidates', () => {
   })
 })
 
-describe('summaryToWrite', () => {
-  it('uses the model text when it passed', () => {
-    expect(summaryToWrite('Good.', true, 'T')).toBe('Good.')
+describe('cleanSummary allowed phrases', () => {
+  it('lets through the facts own stage names and rate lock', () => {
+    expect(cleanSummary('Her rate lock ends Dec 20.', { book: 'bay' })).toBe('Her rate lock ends Dec 20.')
+    expect(cleanSummary('The rate-locked loan closes soon.', { book: 'bay' })).not.toBeNull()
+    expect(cleanSummary('Marcus is in Pre-Approved.', { allow: ['Pre-Approved'], book: 'bay' })).toBe('Marcus is in Pre-Approved.')
+    expect(cleanSummary('Acme is in Approved.', { allow: ['Approved'], book: 'mpg' })).toBe('Acme is in Approved.')
+    expect(cleanSummary('Loan is Clear to Close.', { allow: [null, 'Clear to Close'], book: 'bay' })).toBe('Loan is Clear to Close.')
   })
-  it('keeps the existing row when the model failed or was rejected', () => {
-    expect(summaryToWrite(null, true, 'T')).toBeNull()
+  it('still rejects rates, approvals, savings, percents and dollars', () => {
+    for (const bad of ['Rates dropped this week.', 'He was approved for it.', 'He could save money.', 'Big savings here.', 'At 6% now.', 'Costs $400.']) {
+      expect(cleanSummary(bad, { allow: ['Approved'], book: 'mpg' }), bad).toBeNull()
+    }
   })
-  it('writes the template only when there is no row', () => {
-    expect(summaryToWrite(null, false, 'T')).toBe('T')
+  it('bans payments for Bayway only', () => {
+    expect(cleanSummary('Talk about the payment today.', { book: 'bay' })).toBeNull()
+    expect(cleanSummary('He wants to switch payment processors.', { book: 'mpg' })).toBe('He wants to switch payment processors.')
+  })
+})
+
+describe('isEndStage, Bayway closed and past-client names', () => {
+  it('also skips closed, funded, past client and other', () => {
+    for (const s of ['Closed', 'Funded this month', 'Past Client', 'Other']) expect(isEndStage(s)).toBe(true)
+  })
+})
+
+describe('decideWrite', () => {
+  const now = Date.parse('2026-12-14T12:00:00Z')
+  const age = (d) => new Date(now - d * 86_400_000).toISOString()
+  const base = { template: 'T', now }
+  it('writes the model text when it passed', () => {
+    expect(decideWrite({ ...base, modelText: 'Good.', hasKey: true, existingGeneratedAt: age(1) })).toEqual({ action: 'write', text: 'Good.', template: false })
+  })
+  it('without an API key always writes the fresh template', () => {
+    expect(decideWrite({ ...base, modelText: null, hasKey: false, existingGeneratedAt: age(1) })).toEqual({ action: 'write', text: 'T', template: true })
+  })
+  it('keeps a recent row when the model failed, and bumps the attempt', () => {
+    expect(decideWrite({ ...base, modelText: null, hasKey: true, existingGeneratedAt: age(2) })).toEqual({ action: 'keep' })
+  })
+  it('writes the template over an old row or when there is none', () => {
+    expect(decideWrite({ ...base, modelText: null, hasKey: true, existingGeneratedAt: age(3) })).toEqual({ action: 'write', text: 'T', template: true })
+    expect(decideWrite({ ...base, modelText: null, hasKey: true, existingGeneratedAt: null })).toEqual({ action: 'write', text: 'T', template: true })
+  })
+})
+
+describe('runBudgeted start', () => {
+  it('counts the budget from the given start', async () => {
+    const res = await runBudgeted([1, 2, 3], async () => {}, { concurrency: 1, budgetMs: 100, now: () => 500, start: 300 })
+    expect(res.left).toBe(3)
   })
 })
 

@@ -30,3 +30,9 @@ describe('migration 0087', () => {
     expect(sql).toMatch(/revoke execute on function public\.log_contact_stage\(\) from public, anon, authenticated/)
   })
 })
+
+describe('migration 0087 summaries', () => {
+  it('keeps a last-attempt time beside generated_at', () => {
+    expect(sql).toMatch(/attempted_at timestamptz/)
+  })
+})

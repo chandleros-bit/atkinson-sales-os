@@ -22,7 +22,10 @@ create table if not exists public.contact_summaries (
   contact_id   uuid primary key references public.contacts(id) on delete cascade,
   summary      text not null,
   source       text not null default 'nightly' check (source in ('nightly', 'after_call')),
-  generated_at timestamptz not null default now()
+  generated_at timestamptz not null default now(),
+  -- Last try, kept even when the model failed and the old text stayed, so the
+  -- stalest-first nightly order moves on.
+  attempted_at timestamptz
 );
 alter table public.contact_summaries enable row level security;
 drop policy if exists "owner read contact_summaries" on public.contact_summaries;

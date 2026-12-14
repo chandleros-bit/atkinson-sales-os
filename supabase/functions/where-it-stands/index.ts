@@ -9,14 +9,18 @@ import { serviceClient, logSync, fetchAll } from '../_shared/db.ts'
 import { denyUnlessCron, safeEqual } from '../_shared/cron-auth.ts'
 import { serveMonitored } from '../_shared/monitor.ts'
 import { withCors } from '../_shared/cors.ts'
-import { systemPrompt, userPrompt, cleanSummary, templateSummary, pickCandidates, summaryToWrite, runBudgeted, type StandFacts } from '../_shared/where-it-stands.ts'
+import { systemPrompt, userPrompt, cleanSummary, templateSummary, pickCandidates, decideWrite, runBudgeted, type StandFacts } from '../_shared/where-it-stands.ts'
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const MAX = 200
 const CONCURRENCY = 4
 const BUDGET_MS = 100_000 // stop starting contacts after ~100 s (the job's timeout is 150 s)
 const DAY = 86_400_000
-const days = (iso: string | null, now: number) => (iso ? Math.mafunction anthropicAsk(apiKey: string, model: string) {
+const days = (iso: string | null, now: number) => (iso ? Math.max(0, Math.floor((now - new Date(iso).getTime()) / DAY)) : null)
+const latest = (...xs: (string | null | undefined)[]) =>
+  xs.reduce<string | null>((a, b) => (!b ? a : !a || new Date(b) > new Date(a) ? b : a), null)
+
+function anthropicAsk(apiKey: string, model: string) {
   return async (system: string, user: string) => {
     const res = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
@@ -39,16 +43,16 @@ async function activeIds(db: any): Promise<string[]> {
   const [bay, mpg, sums] = await Promise.all([
     fetchAll(() => db.from('v_active_pipeline').select('id, stage').eq('business_id', 'bay').order('id')),
     fetchAll(() => db.from('v_mpg_contacts').select('id, stage').order('id')),
-    fetchAll(() => db.from('contact_summaries').select('contact_id, generated_at').order('contact_id')),
+    fetchAll(() => db.from('contact_summaries').select('contact_id, generated_at, attempted_at').order('contact_id')),
   ])
-  const generatedAt = new Map<string, string>(sums.map((r: { contact_id: string; generated_at: string }) => [r.contact_id, r.generated_at]))
+  // The last try counts, so a contact whose model call keeps failing doesn't
+  // sit at the front of the line every night.
+  const generatedAt = new Map<string, string>(
+    sums.map((r: { contact_id: string; generated_at: string; attempted_at: string | null }) => [r.contact_id, latest(r.generated_at, r.attempted_at) as string]),
+  )
   return pickCandidates({ bay, mpg, generatedAt, cap: MAX })
 }
 
-v_active_pipeline: ${bay.error.message}`)
-  if (mpg.error) throw new Error(`v_mpg_contacts: ${mpg.error.message}`)
-  return [...(bay.data ?? []), ...(mpg.data ?? [])].map((r: { id: string }) => r.id).slice(0, MAX)
-}
 
 // deno-lint-ignore no-explicit-any
 async function loadFacts(db: any, id: string, now: number): Promise<StandFacts | null> {
@@ -91,6 +95,7 @@ async function loadFacts(db: any, id: string, now: number): Promise<StandFacts |
 }
 
 serveMonitored('where-it-stands', withCors(async (req) => {
+  const requestStart = Date.now()
   const db = serviceClient()
   const denied = await denyUnlessCron(req, { db, allowOwner: true })
   if (denied) return denied
@@ -124,28 +129,35 @@ serveMonitored('where-it-stands', withCors(async (req) => {
       let model: string | null = null
       if (ask) {
         try {
-          model = cleanSummary(await ask(systemPrompt(), userPrompt(facts)))
+          model = cleanSummary(await ask(systemPrompt(), userPrompt(facts)), { allow: [facts.stage, facts.loan?.stage], book: facts.book })
         } catch (e) {
           console.error(`where-it-stands ${id}: ${(e as Error).message}`)
         }
       }
-      const { data: row, error: rErr } = await db.from('contact_summaries').select('contact_id').eq('contact_id', id).maybeSingle()
+      const { data: row, error: rErr } = await db.from('contact_summaries').select('generated_at').eq('contact_id', id).maybeSingle()
       if (rErr) throw new Error(`contact_summaries: ${rErr.message}`)
-      const text = summaryToWrite(model, !!row, templateSummary(facts))
-      if (!text) return // the model failed and an older summary stays
+      const nowIso = new Date().toISOString()
+      const decision = decideWrite({ modelText: model, hasKey: !!ask, existingGeneratedAt: row?.generated_at ?? null, template: templateSummary(facts), now: Date.now() })
+      if (decision.action === 'keep') {
+        // The model failed and a recent summary stays; note the try.
+        const { error } = await db.from('contact_summaries').update({ attempted_at: nowIso }).eq('contact_id', id)
+        if (error) throw new Error(`contact_summaries: ${error.message}`)
+        return
+      }
+      const text = decision.text
       const { error } = await db.from('contact_summaries').upsert(
-        { contact_id: id, summary: text, source: one ? 'after_call' : 'nightly', generated_at: new Date().toISOString() },
+        { contact_id: id, summary: text, source: one ? 'after_call' : 'nightly', generated_at: nowIso, attempted_at: nowIso },
         { onConflict: 'contact_id' },
       )
       if (error) throw new Error(`contact_summaries: ${error.message}`)
       written++
-      if (!model) template++
+      if (decision.template) template++
     } catch (e) {
       failed++
       firstError ||= (e as Error).message
       console.error(`where-it-stands ${id}: ${(e as Error).message}`)
     }
-  }, { concurrency: CONCURRENCY, budgetMs: BUDGET_MS })
+  }, { concurrency: CONCURRENCY, budgetMs: BUDGET_MS, start: requestStart })
   const allFailed = ids.length > 0 && failed === ids.length
   if (!one) {
     await logSync(db, 'where-it-stands', allFailed ? 'error' : 'ok', written,
