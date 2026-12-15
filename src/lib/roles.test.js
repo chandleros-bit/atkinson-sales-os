@@ -40,6 +40,8 @@ describe('record page route', () => {
   })
   it('only a single contact id, nothing after it', () => {
     expect(canVisit('assistant', '/people/0b9a3c2e-1f5d-4a8b-9c7e-2d4f6a8b0c1e/x')).toBe(false)
+    expect(canVisit('assistant', '/people/0B9A3C2E-1F5D-4A8B-9C7E-2D4F6A8B0C1E')).toBe(true)
+    expect(canVisit('assistant', '/people/0b9a3c2e-1f5d-4a8b-9c7e-2d4f6a8b0c1e/')).toBe(true)
     expect(canVisit('assistant', '/people/merchants')).toBe(false)
     expect(canVisit('assistant', '/people/partners')).toBe(false)
     expect(canVisit('assistant', '/people/activity')).toBe(false)

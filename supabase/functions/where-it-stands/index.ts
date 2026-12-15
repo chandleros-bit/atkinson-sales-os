@@ -10,6 +10,7 @@ import { denyUnlessCron, safeEqual } from '../_shared/cron-auth.ts'
 import { serveMonitored } from '../_shared/monitor.ts'
 import { withCors } from '../_shared/cors.ts'
 import { systemPrompt, userPrompt, cleanSummary, templateSummary, pickCandidates, decideWrite, runBudgeted, type StandFacts } from '../_shared/where-it-stands.ts'
+import { pickLoan, LOAN_PICK_COLUMNS } from '../_shared/loan-pick.ts'
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const MAX = 200
@@ -67,7 +68,7 @@ async function loadFacts(db: any, id: string, now: number): Promise<StandFacts |
       .in('type', ['call', 'text', 'email', 'note', 'appointment']).order('occurred_at', { ascending: false }).limit(5),
     db.from('v_tasks').select('title, due_at').eq('contact_id', id).order('due_at', { ascending: true }).limit(1),
     c.business_id === 'bay'
-      ? db.from('loans').select('stage, firm_closing_on, lock_expires_on, updated_at').eq('contact_id', id).order('updated_at', { ascending: false }).limit(1)
+      ? db.from('loans').select(`${LOAN_PICK_COLUMNS}, stage, firm_closing_on, lock_expires_on`).eq('contact_id', id).limit(50)
       : { data: [] },
     c.business_id === 'bay' ? db.from('v_active_pipeline').select('docs_outstanding').eq('id', id).maybeSingle() : { data: null },
   ])
@@ -77,7 +78,7 @@ async function loadFacts(db: any, id: string, now: number): Promise<StandFacts |
   const t = touches.data
   const touch = latest(t?.last_outbound_at, t?.last_inbound_at, t?.crm_last_activity_at)
   const task = tasks.data?.[0]
-  const l = loans.data?.[0]
+  const l = pickLoan(loans.data, id)
   return {
     firstName: String(c.name || '').split(/\s+/)[0] || 'This lead',
     book: c.business_id,

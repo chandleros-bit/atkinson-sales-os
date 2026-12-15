@@ -192,7 +192,7 @@ describe('RecordHost', () => {
 })
 
 describe('RecordHost: a narrowing window', () => {
-  it('an open panel becomes the full-screen page when the window drops below 768px', async () => {
+  it('an open panel becomes the full-screen page when the window drops below 640px', async () => {
     await render()
     await act(async () => openPerson('c1'))
     await act(async () => setPhone(true))

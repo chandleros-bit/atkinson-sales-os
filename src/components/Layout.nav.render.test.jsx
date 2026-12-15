@@ -102,13 +102,13 @@ describe('the record page (/people/:id)', () => {
       expect(tabBar()).not.toBeNull()
     }
   })
-  it('lifts toasts above the thumb bar there while it shows (under 768px), back down from md', async () => {
+  it('lifts toasts above the thumb bar there while it shows (under 640px), back down from sm', async () => {
     await render('/people/c1')
     await act(async () => showToast({ tone: 'error', text: 'Not saved' }))
     const cls = toasts().className.split(/\s+/)
     expect(cls).toContain('bottom-[calc(88px+env(safe-area-inset-bottom))]')
-    expect(cls).toContain('md:bottom-4')
-    expect(cls).not.toContain('sm:bottom-4')
+    expect(cls).toContain('sm:bottom-4')
+    expect(cls).not.toContain('md:bottom-4')
     document.body.innerHTML = ''
     await render('/pipeline')
     await act(async () => showToast({ tone: 'error', text: 'Not saved' }))

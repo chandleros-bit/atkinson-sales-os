@@ -11,7 +11,7 @@ import { onOpenPerson } from '../lib/openPerson'
 import { isDemoMode } from '../lib/supabase'
 import { demoPerson } from '../lib/demoData'
 
-const PHONE = '(max-width: 767px)'
+const PHONE = '(max-width: 639px)'
 const isPhone = () => typeof window !== 'undefined' && !!window.matchMedia?.(PHONE).matches
 const recordUrl = (id) => `/people/${encodeURIComponent(id)}`
 // A ?person= value from outside the app: a contact id (uuid), or a sample

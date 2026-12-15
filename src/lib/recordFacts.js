@@ -2,7 +2,7 @@
 // Bayway with an Arive file: read-only loan facts. Bayway without one: four
 // quick fields saved in lead_quick_facts. MPG: Zoho Leads fields, written back
 // through crm-action set_fields. Pure, no I/O.
-import { isScenario, isOpen } from './loans'
+import { pickLoan } from '../../supabase/functions/_shared/loan-pick.ts'
 import { localDateKey } from './crmActions'
 
 export const QUICK_FIELDS = [
@@ -35,18 +35,8 @@ const day = (iso) => {
   return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 }
 
-// The best Arive loan for this contact: not a scenario, not assisted; open
-// loans first, then newest updated_at, then id (so the pick is stable).
-export function matchLoan(loans, contactId) {
-  const mine = (loans || []).filter((l) => l.contact_id === contactId && !isScenario(l) && l.role !== 'assisted')
-  mine.sort(
-    (a, b) =>
-      Number(isOpen(b)) - Number(isOpen(a)) ||
-      String(b.updated_at || '').localeCompare(String(a.updated_at || '')) ||
-      String(b.id || '').localeCompare(String(a.id || '')),
-  )
-  return mine[0] || null
-}
+// The best Arive loan for this contact (shared with where-it-stands).
+export const matchLoan = pickLoan
 
 const termLabel = (m) => (m % 12 === 0 ? `${m / 12} yr` : `${m} mo`)
 const programLabel = (l) => [l.loan_type, l.term_months ? termLabel(Number(l.term_months)) : null].filter(Boolean).join(' ')

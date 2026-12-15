@@ -50,7 +50,7 @@
 
 ## Files
 
-- **Create:** `supabase/migrations/0087_queue_snoozes.sql`, `src/lib/queueMigration.test.js`
+- **Create:** `supabase/migrations/0089_queue_snoozes.sql`, `src/lib/queueMigration.test.js`
 - **Create:** `src/lib/snooze.js`, `src/lib/queueSnoozes.test.js`
 - **Modify:**
   - `src/lib/dialList.js`, `src/lib/dialList.test.js`
@@ -77,9 +77,9 @@ Commands: `npx vitest run <path>`, `npx vitest run`, `npx vite build`.
 
 ---
 
-### Task 1: Migration 0087 (`queue_snoozes`)
+### Task 1: Migration 0089 (`queue_snoozes`)
 
-**Files:** Create `supabase/migrations/0087_queue_snoozes.sql`, `src/lib/queueMigration.test.js`
+**Files:** Create `supabase/migrations/0089_queue_snoozes.sql`, `src/lib/queueMigration.test.js`
 
 - [ ] **Step 1: Write the failing test**
 
@@ -88,9 +88,9 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
-const sql = readFileSync(fileURLToPath(new URL('../../supabase/migrations/0087_queue_snoozes.sql', import.meta.url)), 'utf8')
+const sql = readFileSync(fileURLToPath(new URL('../../supabase/migrations/0089_queue_snoozes.sql', import.meta.url)), 'utf8')
 
-describe('migration 0087', () => {
+describe('migration 0089', () => {
   it('creates queue_snoozes keyed by user and item', () => {
     expect(sql).toMatch(/create table if not exists public\.queue_snoozes/)
     expect(sql).toMatch(/primary key \(user_id, item_key\)/)
@@ -108,7 +108,7 @@ describe('migration 0087', () => {
 Run: `npx vitest run src/lib/queueMigration.test.js`
 Expected: FAIL, file not found.
 
-- [ ] **Step 3: Write the migration** (`supabase/migrations/0087_queue_snoozes.sql`)
+- [ ] **Step 3: Write the migration** (`supabase/migrations/0089_queue_snoozes.sql`)
 
 ```sql
 -- Today's Snooze (spec 2026-12-10 Today, section 6): one row per queue item
@@ -141,8 +141,8 @@ Expected: PASS.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add supabase/migrations/0087_queue_snoozes.sql src/lib/queueMigration.test.js
-git commit -m "feat(today): migration 0087 queue_snoozes"
+git add supabase/migrations/0089_queue_snoozes.sql src/lib/queueMigration.test.js
+git commit -m "feat(today): migration 0089 queue_snoozes"
 ```
 
 ---
@@ -2148,6 +2148,6 @@ git commit -m "feat(today): Today at /, saved lists as filters, Overview to Repo
   - Reports opens on **Month** with Overview's cards.
   - Phone width shows the list chips and the swipe hint.
 - [ ] **Step 4:** After merge:
-  1. Apply 0087.
+  1. Apply 0089.
   2. Work a few rows live: Done on a call (outcome sheet), Snooze Tomorrow on a file (check its work item shows waiting), the fifth-try stop on a test lead (check the FUB tag Nurture).
   3. Check the batch rolls to Batch 2.

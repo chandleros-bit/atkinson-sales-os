@@ -54,7 +54,8 @@ the first and last four characters), never by pasting it.
 | `GMAIL_USER`, `GMAIL_APP_PASSWORD` | The daily briefing's sender (`_shared/gmail-smtp.ts`). |
 | `BRIEFING_TEST_KEY` | Sending a test briefing by hand. |
 | `SLACK_WEBHOOK_BAY`, `SLACK_WEBHOOK_MPG` | `slack-alerts`, `dialer-crm-push`. |
-| `ANTHROPIC_API_KEY`, `OPPORTUNITY_MODEL` (optional) | `opportunity-nightly`. |
+| `ANTHROPIC_API_KEY`, `OPPORTUNITY_MODEL` (optional) | `opportunity-nightly`; the key also `where-it-stands`. |
+| `WHERE_MODEL` (optional, default `claude-haiku-5-5`) | `where-it-stands` (nightly "Where it stands" summaries). |
 | `ALLOWED_USER_ID` | The owner's auth user id: `bot-repo`, `dialer-crm-*`, `enrichment-import`. |
 | `GITHUB_BOTS_TOKEN`, `BOTS_REPO` | `bot-repo`. |
 | `SENTRY_DSN` | Optional: function error reports. |

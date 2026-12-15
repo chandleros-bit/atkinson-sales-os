@@ -8,7 +8,7 @@ import RecordPage from '../components/record/RecordPage'
 import { useAuth } from '../context/AuthContext'
 import { canVisit, homeFor } from '../lib/roles'
 
-const query = '(max-width: 767px)'
+const query = '(max-width: 639px)'
 const phoneNow = () => typeof window !== 'undefined' && !!window.matchMedia?.(query).matches
 
 export default function PersonPage() {

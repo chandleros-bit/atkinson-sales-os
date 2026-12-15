@@ -2,7 +2,7 @@
 // database enforces it (RLS, crm-action); this only keeps the app from
 // offering what the server would refuse.
 // Plus one person's record page, /people/<contact id> (not the People tabs).
-const ASSISTANT_PATHS = /^\/(?:(?:workbench|priority|tasks|pipeline|bayway\/pipeline|reference)(?:\/|$)|people\/[0-9a-f-]{36}$)/
+const ASSISTANT_PATHS = /^\/(?:(?:workbench|priority|tasks|pipeline|bayway\/pipeline|reference)(?:\/|$)|people\/[0-9a-f-]{36}\/?$)/i
 
 export const ASSISTANT_QUICK_ACTIONS = ['note', 'followup', 'done']
 

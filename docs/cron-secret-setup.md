@@ -88,3 +88,11 @@ select vault.update_secret((select id from vault.secrets where name = 'cron_secr
 1. Call `denyUnlessCron(req)` as the first thing in its handler.
 2. Have its cron job send the header, the same way as the jobs in `0080`:
    `'x-cron-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'cron_secret')`.
+
+## Added later
+
+- `where-it-stands` (record page, migration 0088) is gated the same way:
+  pg_cron sends `x-cron-secret` for the nightly batch at 09:30 UTC, and the
+  owner's signed-in app may ask for one contact right after a call. Deploy it
+  `--no-verify-jwt` like the others (the CI workflow does this from
+  `supabase/functions/deploy.json`).
