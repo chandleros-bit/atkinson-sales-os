@@ -9,8 +9,8 @@ import { ATTEMPTS } from './dialList'
 
 export const CALL_OUTCOMES = [
   { key: 'talked', label: 'Talked', crm: 'Interested', hint: 'Pick the next follow-up' },
-  { key: 'voicemail', label: 'Voicemail', crm: 'Left Message', hint: 'Try again in 2 days' },
-  { key: 'no_answer', label: 'No answer', crm: 'No Answer', hint: 'Try again tomorrow' },
+  { key: 'voicemail', label: 'Voicemail', crm: 'Left Message', hint: 'No follow-up task' },
+  { key: 'no_answer', label: 'No answer', crm: 'No Answer', hint: 'No follow-up task' },
   { key: 'bad_number', label: 'Bad number', crm: 'Bad Number', hint: 'No follow-up' },
 ]
 
@@ -60,7 +60,8 @@ export const fiveTryLine = (name) => `${firstWord(name) || 'Lead'} moved to nurt
 // completes the task.
 // onCadence: the lead is on the new-lead call cadence; attempt: the attempt
 // this call is (1-5). On the cadence, Voicemail and No answer keep the
-// cadence's own timing instead of a follow-up task.
+// cadence's own timing instead of a follow-up task. Off it, they log the call
+// and make no follow-up task at all (owner, 2026-12-15).
 export function outcomeRequest({ outcome, contactId, name, biz, stage, note, choice, picked, completeTaskId, role, onCadence = false, attempt = null, now = new Date() }) {
   if (role === 'assistant') {
     if (!completeTaskId) throw new Error('Pick the task to complete')
@@ -70,8 +71,9 @@ export function outcomeRequest({ outcome, contactId, name, biz, stage, note, cho
   if (!o) throw new Error('Pick how the call went')
   if (!contactId) throw new Error('Missing contact')
   const stop = onCadence && stopsAfter({ outcome, attempt })
-  const cadence = !stop && onCadence && (outcome === 'voicemail' || outcome === 'no_answer')
-  const due = stop || cadence ? null : followUpFor(outcome, { choice, picked, now })
+  const missed = outcome === 'voicemail' || outcome === 'no_answer'
+  const cadence = !stop && onCadence && missed
+  const due = stop || missed ? null : followUpFor(outcome, { choice, picked, now })
   return buildActionRequest({
     action: 'log_call',
     contactId,
@@ -79,7 +81,7 @@ export function outcomeRequest({ outcome, contactId, name, biz, stage, note, cho
     note,
     nextStep: cadence ? 'cadence' : due ? 'follow_up' : 'none',
     followUp: due ? { dueDate: due, title: defaultFollowUpTitle(name) } : undefined,
-    noNextStepReason: stop ? PARK_REASON : due || cadence ? undefined : 'Bad number',
+    noNextStepReason: stop ? PARK_REASON : due || cadence ? undefined : missed ? 'Other' : 'Bad number',
     completeTaskId,
     setStage: callStageAdvance(biz, stage) || undefined,
   })

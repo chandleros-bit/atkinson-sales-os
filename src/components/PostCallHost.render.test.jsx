@@ -191,14 +191,14 @@ describe('PostCallHost', () => {
     expect(sent[0].payload.note).toMatch(/^Wants a rate quote Friday\n\nTexted: Hi Sam, this is Chandler/)
   })
 
-  it('off the cadence, No Answer defaults to a follow-up task', async () => {
+  it('off the cadence, No Answer logs the call with no follow-up task', async () => {
     db.stage = 'Disclosed'
     await openSheet()
     await act(async () => buttonNamed('No answer').click())
     expect(dialog().textContent).not.toContain('Next call attempt')
     await act(async () => buttonNamed('Log call').click())
-    expect(sent[0].payload.next_step).toBe('follow_up')
-    expect(sent[0].payload.follow_up.due_date).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+    expect(sent[0].payload.next_step).toBe('none')
+    expect(sent[0].payload.follow_up).toBeUndefined()
   })
 
   it('the fifth try with no answer parks the lead and says so', async () => {

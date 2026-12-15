@@ -87,12 +87,12 @@ describe('Dialer', () => {
     expect(button('Mark Lost')).toBeTruthy()
   })
 
-  it('off the cadence, No answer sets a follow-up for tomorrow', async () => {
+  it('off the cadence, No answer logs the call with no follow-up task', async () => {
     await open([item({ kind: 'nurture', step: null, label: 'Nurture check-in', textKey: null, row: { ...item().row, stage: 'Nurture' } })])
     await click(button('No answer'))
     const p = invoke.mock.calls[0][1].body.payload
-    expect(p).toMatchObject({ outcome: 'No Answer', next_step: 'follow_up' })
-    expect(p.follow_up.due_date).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+    expect(p).toMatchObject({ outcome: 'No Answer', next_step: 'none' })
+    expect(p.follow_up).toBeUndefined()
   })
 
   it('a quick Bad number flags the number; a failed flag still moves on', async () => {

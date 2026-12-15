@@ -53,11 +53,12 @@ beforeEach(() => {
 })
 
 describe('OutcomeSheet', () => {
-  it('Voicemail logs Left Message with a follow-up and refreshes the summary', async () => {
+  it('Voicemail logs Left Message, completes the task and refreshes the summary', async () => {
     await render()
     await click('Voicemail')
     await click('Log call')
-    expect(sent[0].payload).toMatchObject({ outcome: 'Left Message', next_step: 'follow_up', complete_task_id: 't1' })
+    expect(sent[0].payload).toMatchObject({ outcome: 'Left Message', next_step: 'none', complete_task_id: 't1' })
+    expect(sent[0].payload.follow_up).toBeUndefined()
     expect(refreshed).toEqual([['c1', 'owner']])
   })
   it('Bad number flags the number with the phone, then closes', async () => {
@@ -294,7 +295,7 @@ describe('OutcomeSheet', () => {
     await render({ attempt: 5 })
     await click('No answer')
     expect(document.body.textContent).not.toContain('Fifth try')
-    expect(document.body.textContent).toContain('Try again tomorrow')
+    expect(document.body.textContent).toContain('No follow-up task')
   })
   it('Talked on the fifth try is a conversation, not a stop', async () => {
     const onLogged = vi.fn()

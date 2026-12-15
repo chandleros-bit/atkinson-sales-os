@@ -67,12 +67,12 @@ Done on a call item (and Call when `PostCallHost` comes back) asks for the outco
 | Outcome | Next follow-up | Logged as |
 |---|---|---|
 | **Talked** | Chandler picks: Tomorrow, 3 days, 1 week or Pick a date, with an optional one-line note | Conversation (counts toward calls and conversations) |
-| **Voicemail** | Try again in 2 days | Call |
-| **No answer** | Try again tomorrow | Call |
+| **Voicemail** | No follow-up task (owner, 2026-12-15) | Call |
+| **No answer** | No follow-up task (owner, 2026-12-15) | Call |
 | **Bad number** | No follow-up; flags the contact's number | Call |
 
 - Bad number is kept from the current `PostCallHost` options.
-- Every outcome writes the call to FUB or Zoho through `crm-action`, creates the follow-up task there, and counts toward the business's daily numbers (`dialer_daily_numbers`).
+- Every outcome writes the call to FUB or Zoho through `crm-action`, creates the follow-up task there when the outcome has one, and counts toward the business's daily numbers (`dialer_daily_numbers`).
 - Same rules for both businesses.
 - **New leads on the call cadence** (`dialList.js`) keep the cadence's own timing for attempts 1 to 5 (as soon as it arrives, +3 hours, next business day, day 3, day 5) instead of the Voicemail and No answer rules above, because speed to lead beats "try tomorrow". The cadence drops attempt 6 so it matches the 5-try stop.
 
