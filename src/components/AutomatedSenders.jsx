@@ -1,11 +1,12 @@
 // Settings card: senders that never count as a reply (Arive, title, lender
 // systems). Full addresses or @domain. noreply, no-reply, notifications and
 // mailer-daemon are always ignored. Spec 2026-12-10 Replies.
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { supabase, isDemoMode } from '../lib/supabase'
 import Button from './ui/Button'
 
-const VALID = /^(@[a-z0-9.-]+\.[a-z]{2,}|[^@\s]+@[a-z0-9.-]+\.[a-z]{2,})$/
+const VALID = /^(@[a-z0-9.-]+\.[a-z]{2,}|[^@\s<>,]+@[a-z0-9.-]+\.[a-z]{2,})$/
+const validAddress = (v) => VALID.test(v) && !v.includes('..')
 
 export default function AutomatedSenders() {
   const [list, setList] = useState([])
@@ -13,35 +14,51 @@ export default function AutomatedSenders() {
   const [msg, setMsg] = useState(null)
   // Saving waits for the stored list: saving over a failed or pending load would erase it.
   const [loaded, setLoaded] = useState(isDemoMode)
+  // One save at a time: a second click while one is in flight could overwrite it.
+  const [saving, setSaving] = useState(false)
+  const alive = useRef(true)
 
   useEffect(() => {
-    if (isDemoMode) return
+    alive.current = true
+    if (isDemoMode) return undefined
     Promise.resolve(supabase.from('settings').select('value').eq('key', 'automated_senders').maybeSingle())
       .then(({ data, error }) => {
+        if (!alive.current) return undefined
         if (error) return setMsg(`Could not load the saved list: ${error.message}`)
         setList(data?.value?.addresses || [])
         setLoaded(true)
       })
-      .catch((e) => setMsg(`Could not load the saved list: ${e?.message || e}`))
+      .catch((e) => alive.current && setMsg(`Could not load the saved list: ${e?.message || e}`))
+    return () => {
+      alive.current = false
+    }
   }, [])
 
   const save = async (next) => {
-    if (!loaded) return
+    if (!loaded || saving) return false
+    setSaving(true)
     let error
     try {
       ;({ error } = await supabase.from('settings').upsert({ key: 'automated_senders', value: { addresses: next } }, { onConflict: 'key' }))
     } catch (e) {
       error = e
     }
-    if (error) return setMsg(`Not saved: ${error.message || error}`)
+    if (!alive.current) return false
+    setSaving(false)
+    if (error) {
+      setMsg(`Not saved: ${error.message || error}`)
+      return false
+    }
     setList(next)
     setMsg(null)
+    return true
   }
-  const add = () => {
+  const add = async () => {
     const v = draft.trim().toLowerCase()
-    if (!VALID.test(v)) return setMsg('Use a full address or @domain')
-    setDraft('')
-    if (!list.includes(v)) save([...list, v])
+    if (!validAddress(v)) return setMsg('Use a full address or @domain')
+    if (list.includes(v)) return setMsg('Already listed')
+    // The draft stays until the save lands, so a failed save can be retried.
+    if (await save([...list, v])) setDraft('')
   }
 
   return (
@@ -52,7 +69,7 @@ export default function AutomatedSenders() {
         {list.map((a) => (
           <li key={a} className="flex items-center justify-between border-b border-line py-2 text-body last:border-b-0">
             <span>{a}</span>
-            <button type="button" aria-label={`Remove ${a}`} onClick={() => save(list.filter((x) => x !== a))} className="text-caption font-semibold text-muted hover:text-[color:var(--text)]">
+            <button type="button" aria-label={`Remove ${a}`} onClick={() => save(list.filter((x) => x !== a))} disabled={saving || !loaded} className="text-caption font-semibold text-muted hover:text-[color:var(--text)] disabled:opacity-50">
               Remove
             </button>
           </li>
@@ -67,7 +84,7 @@ export default function AutomatedSenders() {
           onKeyDown={(e) => e.key === 'Enter' && add()}
           className="min-w-0 flex-1 rounded-lg border border-line2 bg-panel px-3 py-2 text-body"
         />
-        <Button variant="secondary" className="rounded-full" onClick={add}>
+        <Button variant="secondary" className="rounded-full" onClick={add} disabled={saving || !loaded}>
           Add address
         </Button>
       </div>

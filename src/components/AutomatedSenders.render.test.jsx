@@ -7,6 +7,7 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true
 const upserts = []
 let failNext = false
 let loadFails = false
+let gate = null
 vi.mock('../lib/supabase', () => ({
   isDemoMode: false,
   supabase: {
@@ -14,6 +15,7 @@ vi.mock('../lib/supabase', () => ({
       select: () => ({ eq: () => ({ maybeSingle: async () => (loadFails ? { data: null, error: { message: 'offline' } } : { data: { value: { addresses: ['@titleco.com'] } }, error: null }) }) }),
       upsert: async (row) => {
         upserts.push(row)
+        if (gate) await gate
         const fail = failNext
         failNext = false
         return { error: fail ? { message: 'denied' } : null }
@@ -36,6 +38,7 @@ beforeEach(async () => {
   document.body.innerHTML = ''
   upserts.length = 0
   failNext = false
+  gate = null
   host = document.createElement('div')
   document.body.appendChild(host)
   await act(async () => createRoot(host).render(<AutomatedSenders />))
@@ -81,5 +84,41 @@ describe('AutomatedSenders', () => {
     await click('Add address')
     expect(upserts).toHaveLength(0)
     expect(host.textContent).toContain('Use a full address or @domain')
+  })
+  it('says a repeated address is already listed, keeps the draft, and saves nothing', async () => {
+    await set(host.querySelector('input[aria-label="Address or @domain"]'), 'Desk@UWM.com')
+    await click('Add address')
+    expect(upserts).toHaveLength(1)
+    await set(host.querySelector('input[aria-label="Address or @domain"]'), '@TitleCo.com')
+    await click('Add address')
+    expect(upserts).toHaveLength(1)
+    expect(host.textContent).toContain('Already listed')
+    expect(host.querySelector('input[aria-label="Address or @domain"]').value).toBe('@TitleCo.com')
+  })
+  it('accepts an @domain and rejects odd local parts and double dots', async () => {
+    await set(host.querySelector('input[aria-label="Address or @domain"]'), '@lender.example.com')
+    await click('Add address')
+    expect(upserts[0].value.addresses).toContain('@lender.example.com')
+    for (const bad of ['a<b@x.com', 'a,b@x.com', 'a@x..com', '@x..com']) {
+      await set(host.querySelector('input[aria-label="Address or @domain"]'), bad)
+      await click('Add address')
+    }
+    expect(upserts).toHaveLength(1)
+    expect(host.textContent).toContain('Use a full address or @domain')
+  })
+  it('keeps the draft when a save fails, and locks the buttons while one is pending', async () => {
+    failNext = true
+    await set(host.querySelector('input[aria-label="Address or @domain"]'), 'desk@uwm.com')
+    await click('Add address')
+    expect(host.querySelector('input[aria-label="Address or @domain"]').value).toBe('desk@uwm.com')
+    let release
+    gate = new Promise((r) => (release = r))
+    await click('Add address')
+    expect([...host.querySelectorAll('button')].every((b) => b.disabled)).toBe(true)
+    await click('Add address')
+    expect(upserts).toHaveLength(2)
+    await act(async () => release())
+    expect(host.textContent).toContain('desk@uwm.com')
+    expect([...host.querySelectorAll('button')].some((b) => b.disabled)).toBe(false)
   })
 })
