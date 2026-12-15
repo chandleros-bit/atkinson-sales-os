@@ -406,7 +406,7 @@ function GroupTitle({ g, count, children }) {
 // info(item) -> { loan, value } (Workbench). openKey / onOpenKey: Workbench can
 // open a file (Next up, Start first file); order: the Files items in the day's
 // order, for Done and next file.
-export default function WorkLane({ groups, onChanged, info = null, openKey = null, onOpenKey = null, order = null }) {
+export default function WorkLane({ groups, onChanged, info = null, openKey = null, onOpenKey = null, order = null, sheetOnly = false }) {
   const flags = useWritebackFlags()
   // The assistant login can't move stages (estimate sent, review outcomes).
   const { role } = useAuth() || {}
@@ -473,6 +473,42 @@ export default function WorkLane({ groups, onChanged, info = null, openKey = nul
     />
   )
 
+  const sheet = updating && (
+    <FileSheet
+      key={updating.key}
+      item={updating}
+      info={info ? info(updating) : null}
+      assistant={assistant}
+      canReview={flags[updating.book] === true && !assistant}
+      hasNext={!!nextAfter(updating.key)}
+      onFinish={async (choice, reason, notes, next) => {
+        const item = updating
+        const following = next ? nextAfter(item.key) : null
+        setUpdating(null)
+        const extra = notes ? { notes } : undefined
+        if (choice.action === 'stage') {
+          const label = choice.target === 'estimate_sent' || choice.target === 'application_sent' ? `${item.name} moved to ${choice.label} in FollowUpBoss` : OUTCOMES.find((o) => o.key === choice.target)?.done(item.name)
+          await run(item, buildActionRequest({ action: 'set_stage', contactId: item.contactId, target: choice.target, reason }), label, extra)
+        } else if (choice.action === 'complete') {
+          await run(item, buildActionRequest({ action: 'complete_task', taskId: item.taskId }), null, extra)
+        } else {
+          setBusy(item.key)
+          await record(item, choice.action === 'reviewed' ? `${item.name} reviewed. Back in 3 days, or sooner if docs change.` : `Done: ${item.title}`, extra)
+          setBusy(null)
+          onChanged?.()
+        }
+        if (following) setUpdating(following)
+      }}
+      onClose={() => setUpdating(null)}
+      onSaved={() => {
+        setUpdating(null)
+        onChanged?.()
+      }}
+    />
+  )
+
+  if (sheetOnly) return sheet || null
+
   return (
     <div className="flex flex-col pb-2">
       {groups.map((g) => {
@@ -530,39 +566,7 @@ export default function WorkLane({ groups, onChanged, info = null, openKey = nul
           </div>
         </Sheet>
       )}
-      {updating && (
-        <FileSheet
-          key={updating.key}
-          item={updating}
-          info={info ? info(updating) : null}
-          assistant={assistant}
-          canReview={flags[updating.book] === true && !assistant}
-          hasNext={!!nextAfter(updating.key)}
-          onFinish={async (choice, reason, notes, next) => {
-            const item = updating
-            const following = next ? nextAfter(item.key) : null
-            setUpdating(null)
-            const extra = notes ? { notes } : undefined
-            if (choice.action === 'stage') {
-              const label = choice.target === 'estimate_sent' || choice.target === 'application_sent' ? `${item.name} moved to ${choice.label} in FollowUpBoss` : OUTCOMES.find((o) => o.key === choice.target)?.done(item.name)
-              await run(item, buildActionRequest({ action: 'set_stage', contactId: item.contactId, target: choice.target, reason }), label, extra)
-            } else if (choice.action === 'complete') {
-              await run(item, buildActionRequest({ action: 'complete_task', taskId: item.taskId }), null, extra)
-            } else {
-              setBusy(item.key)
-              await record(item, choice.action === 'reviewed' ? `${item.name} reviewed. Back in 3 days, or sooner if docs change.` : `Done: ${item.title}`, extra)
-              setBusy(null)
-              onChanged?.()
-            }
-            if (following) setUpdating(following)
-          }}
-          onClose={() => setUpdating(null)}
-          onSaved={() => {
-            setUpdating(null)
-            onChanged?.()
-          }}
-        />
-      )}
+      {sheet}
       {personId && <PersonSheet id={personId} onClose={() => setPersonId(null)} />}
     </div>
   )
