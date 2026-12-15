@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 const writes = []
 const saved = []
-const mock = { demo: false, failTable: null, failWorkItem: false }
+const mock = { demo: false, failTable: null, failWorkItem: false, rows: [] }
 vi.mock('./supabase', () => ({
   get isDemoMode() {
     return mock.demo
@@ -15,7 +15,11 @@ vi.mock('./supabase', () => ({
           writes.push({ table, row, opts })
           return { error: mock.failTable === table ? new Error(`${table} failed`) : null }
         },
-        select: async () => ({ data: [], error: null }),
+        select: () => ({
+          order: () => ({
+            range: async () => (mock.failTable === `read:${table}` ? { data: null, error: new Error('read failed') } : { data: mock.rows, error: null }),
+          }),
+        }),
       }),
     }
   },
@@ -27,7 +31,7 @@ vi.mock('./workItems', () => ({
   },
 }))
 
-const { SNOOZE_CHOICES, snoozeUntil, isSnoozed, snoozeTag, sideWrites, snoozeItem } = await import('./snooze')
+const { SNOOZE_CHOICES, loadSnoozes, snoozeUntil, isSnoozed, snoozeTag, sideWrites, snoozeItem } = await import('./snooze')
 
 // Thu 2026-12-10, 09:00 local.
 const THU = new Date('2026-12-10T09:00:00')
@@ -40,6 +44,7 @@ beforeEach(() => {
   mock.demo = false
   mock.failTable = null
   mock.failWorkItem = false
+  mock.rows = []
 })
 
 describe('snoozeUntil', () => {
@@ -155,5 +160,17 @@ describe('snoozeItem', () => {
     const res = await snoozeItem({ key: 'estimate:c1', kind: 'file', src: { key: 'estimate:c1' } }, 'next_week', { now: THU })
     expect(res.count).toBe(1)
     expect(res.error).toBeTruthy()
+  })
+})
+
+describe('loadSnoozes', () => {
+  it('returns the rows, [] in demo mode, and throws on a read error', async () => {
+    mock.rows = [{ item_key: 'contact:c1', until: '2026-12-11T14:00:00Z', count: 1 }]
+    expect(await loadSnoozes()).toEqual(mock.rows)
+    mock.demo = true
+    expect(await loadSnoozes()).toEqual([])
+    mock.demo = false
+    mock.failTable = 'read:queue_snoozes'
+    await expect(loadSnoozes()).rejects.toThrow('read failed')
   })
 })

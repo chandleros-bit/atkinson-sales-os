@@ -5,6 +5,7 @@
 import { supabase, isDemoMode } from './supabase'
 import { localDateKey, offWeekend } from './crmActions'
 import { saveWorkItem } from './workItems'
+import { fetchAllSettled } from './fetchAll'
 
 export const SNOOZE_CHOICES = [
   { key: 'later', label: 'Later today' },
@@ -59,7 +60,8 @@ export function sideWrites(item, until, now = new Date()) {
 
 export async function loadSnoozes() {
   if (isDemoMode) return []
-  const { data, error } = await supabase.from('queue_snoozes').select('item_key, until, count')
+  // item_key is unique per user (RLS), so it is a stable page order.
+  const { data, error } = await fetchAllSettled(() => supabase.from('queue_snoozes').select('item_key, until, count').order('item_key'))
   if (error) throw error
   return data || []
 }
