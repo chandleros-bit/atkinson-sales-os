@@ -17,8 +17,6 @@ let auth = { role: 'owner' }
 vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ signOut: () => {}, isDemoMode: false, ...auth }) }))
 vi.mock('../context/BusinessContext', () => ({ useBusiness: () => ({ biz: filter, book }) }))
 let pq = []
-let replyCount = 0
-vi.mock('../lib/useReplies', () => ({ useReplyCount: () => replyCount }))
 vi.mock('../lib/usePriorityQueue', () => ({ usePriorityQueue: () => ({ queue: pq }) }))
 vi.mock('../lib/useSyncHealth', () => ({ useSyncHealth: () => ({ fub: { finished_at: new Date().toISOString(), status: 'ok' } }) }))
 vi.mock('../lib/syncHealth', () => ({ syncHealth: () => ({ state: 'ok', text: 'Synced 2m ago', detail: [] }) }))
@@ -43,7 +41,6 @@ beforeEach(() => {
   book = 'bay'
   auth = { role: 'owner' }
   pq = []
-  replyCount = 0
   localStorage.clear()
 })
 
@@ -194,16 +191,12 @@ describe('BookPage', () => {
 })
 
 describe('Today badge', () => {
-  // Which replies count (book, done, snoozed, owner only) is useReplyCount's
-  // job and is tested with it in useReplies.test.jsx.
+  // Leads needing action only: replies show on the page, not in the badge.
   const badge = () => host.querySelector('a[href="/"] [data-badge]')?.textContent ?? null
-  it('counts replies with the urgent leads', async () => {
-    replyCount = 2
+  it('counts the leads needing action', async () => {
+    pq = [{ bucket: 'new_lead' }, { bucket: 'overdue' }]
     await render(<Sidebar />, '/pipeline')
     expect(badge()).toBe('2')
-    pq = [{ bucket: 'new_lead' }]
-    await render(<Sidebar />, '/pipeline')
-    expect(badge()).toBe('3')
   })
   it('shows no badge at zero', async () => {
     await render(<Sidebar />, '/pipeline')
@@ -212,7 +205,6 @@ describe('Today badge', () => {
   it('does not change the assistant\'s Workbench badge', async () => {
     auth = { role: 'assistant' }
     pq = [{ bucket: 'new_lead' }]
-    replyCount = 3
     await render(<Sidebar />)
     expect(host.querySelector('a[href="/workbench"]').textContent).toBe('Workbench1')
   })

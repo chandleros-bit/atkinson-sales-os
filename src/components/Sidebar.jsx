@@ -15,7 +15,6 @@ import { canVisit, roleLabel } from '../lib/roles'
 import { peopleHref } from '../lib/navRedirects'
 import { themeForDay } from '../lib/dialThemes'
 import { SAVED_LISTS } from '../lib/todayQueue'
-import { useReplyCount } from '../lib/useReplies'
 
 // Navigation slim-down (spec 2026-12-10): five main links, Saved lists, and
 // More at the foot. Pipeline and People follow the business switch; each
@@ -24,7 +23,7 @@ import { useReplyCount } from '../lib/useReplies'
 // one open lights, Today lights only when no filter is on. Drafts and Past
 // clients also light on their own pages, which still open.
 const MAIN = [
-  { to: '/', icon: 'home', label: 'Today', on: /^\/$/, urgent: true, replies: true },
+  { to: '/', icon: 'home', label: 'Today', on: /^\/$/, urgent: true },
   { to: '/pipeline', icon: 'pipeline', label: 'Pipeline', on: /^\/((mpg|bayway)\/)?pipeline/ },
   { to: '/people', icon: 'users', label: 'People', on: /^\/(people|contacts|activity|(mpg|bayway)\/(contacts|activity|partners))(\/|$)/ },
   { to: '/calendar', icon: 'calendar', label: 'Calendar', on: /^\/calendar/ },
@@ -104,7 +103,6 @@ export default function Sidebar({ onNavigate }) {
   // "Act now" count (buckets 1-3) for the current filter; same data as /priority.
   const { queue } = usePriorityQueue(biz)
   const urgent = urgentCount(queue)
-  const replyCount = useReplyCount(biz)
   // The assistant sees only what she can open (lib/roles).
   const allowed = (list) => list.filter((it) => canVisit(role, it.to) && (!it.only || it.only === role))
   const main = allowed(MAIN)
@@ -122,7 +120,7 @@ export default function Sidebar({ onNavigate }) {
       to={it.label === 'People' ? peopleHref(pathname) : it.to}
       icon={it.icon}
       on={isOn(it)}
-      badge={it.urgent ? urgent + (it.replies ? replyCount : 0) || null : null}
+      badge={it.urgent ? urgent || null : null}
       sync={it.sync}
     >
       {it.list === 'theme' ? themeLabel(it.label) : it.label}
