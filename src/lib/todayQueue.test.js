@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { GROUPS, SAVED_LISTS, queueItems, visibleQueue, groupOf } from './todayQueue'
+import { GROUPS, SAVED_LISTS, queueItems, visibleQueue, groupOf, doneKey, isFileDoneKey } from './todayQueue'
 import { itemKey } from './workNext'
 
 // Thu 2026-12-10 10:00 local.
@@ -253,5 +253,40 @@ describe('bad numbers keep people who just called in', () => {
     expect(items.find((i) => i.contactId === 'r1')).toMatchObject({ group: 'replied' })
     expect(items.find((i) => i.contactId === 'a1')).toMatchObject({ group: 'replied' })
     expect(items.some((i) => i.contactId === 'o1')).toBe(false)
+  })
+})
+
+describe('done marks are per try', () => {
+  const attempt = (step, dueAt) => queueItems({ lists: [{ key: 'calls', items: [{ id: 'a1', book: 'bay', calls: step - 1, kind: 'attempt', step, dueAt, label: `Attempt ${step}`, row: { id: 'a1', name: 'Ann', phone: '1' } }] }], now: NOW })[0]
+  it('a call done at attempt 1 comes back as attempt 2', () => {
+    const one = attempt(1, day('2026-12-10', '08:00:00'))
+    const two = attempt(2, day('2026-12-10', '11:00:00'))
+    expect(one.key).toBe(two.key)
+    expect(doneKey(one)).not.toBe(doneKey(two))
+    const done = new Set([doneKey(one)])
+    expect(visibleQueue([one], { done, now: NOW })).toEqual([])
+    expect(visibleQueue([two], { done, now: NOW }).map((i) => i.key)).toEqual(['contact:a1'])
+  })
+  it('a call whose try and time are unchanged stays done; files keep their own key', () => {
+    const theme = all().find((i) => i.key === 'contact:t1')
+    expect(visibleQueue([theme], { done: new Set([doneKey(theme)]), now: NOW })).toEqual([])
+    const file = all().find((i) => i.kind === 'file')
+    expect(doneKey(file)).toBe('estimate:f1')
+    expect(isFileDoneKey('estimate:f1')).toBe(true)
+    expect(isFileDoneKey(doneKey(theme))).toBe(false)
+    expect(isFileDoneKey('draft:d1')).toBe(false)
+  })
+})
+
+describe('move to Nurture is the last try on the cadence', () => {
+  const mn = { id: 'm1', book: 'bay', calls: 5, kind: 'move_nurture', step: 5, dueAt: day('2026-12-09'), label: '5 attempts, move to Nurture', row: { id: 'm1', name: 'Mo Nurture', phone: '1' } }
+  it('a move_nurture dial item is on the cadence at attempt 5', () => {
+    const it_ = queueItems({ lists: [{ key: 'calls', items: [mn] }], now: NOW })[0]
+    expect(it_).toMatchObject({ cadence: true, attempt: 5 })
+  })
+  it('so is a promoted Up Next row that carries it', () => {
+    const up = { id: 'm1', bucket: 'overdue', reasons: ['overdue'], business_id: 'bay', name: 'Mo Nurture', phone: '1', oldest_open_due_at: iso('2026-12-08', '12:00:00') }
+    const it_ = queueItems({ lists: [{ key: 'calls', items: [mn] }], queue: [up], now: NOW })[0]
+    expect(it_).toMatchObject({ group: 'overdue', cadence: true, attempt: 5 })
   })
 })

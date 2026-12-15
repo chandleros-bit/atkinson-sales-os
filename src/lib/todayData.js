@@ -11,13 +11,14 @@ import { hardDates } from './bookFlags'
 import { quietDeals } from './quiet'
 import { queueItems } from './todayQueue'
 
+const BAY_TARGET = 15
 const MPG_TARGET = 40
 
-// rules.daily_targets, per business, falling back to daily_cap (Bayway) and
-// 40 (MPG) when a saved priority_rules has no or a partial daily_targets.
+// rules.daily_targets, per business, falling back to 15 (Bayway) and 40 (MPG)
+// when a saved priority_rules has no or a partial daily_targets.
 export function dailyTargets(rules) {
   const t = rules?.daily_targets || {}
-  return { bay: t.bay ?? rules?.daily_cap ?? 15, mpg: t.mpg ?? MPG_TARGET }
+  return { bay: t.bay ?? BAY_TARGET, mpg: t.mpg ?? MPG_TARGET }
 }
 
 // Today's walk-in visits (mpg_touches rows) that add to MPG's "done": each

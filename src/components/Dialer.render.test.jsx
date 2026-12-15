@@ -252,6 +252,14 @@ describe('Dialer', () => {
     expect(heard).toEqual([])
   })
 
+  it('a lead due to move to Nurture parks on No answer, with no second Move to Nurture', async () => {
+    await open([item({ kind: 'move_nurture', step: 5, calls: 5, label: '5 attempts, move to Nurture', textKey: null, row: { ...item().row, stage: 'Attempted' } })])
+    await click(button('No answer'))
+    expect(invoke.mock.calls[0][1].body.payload).toMatchObject({ outcome: 'No Answer', next_step: 'none', set_stage: 'nurture' })
+    expect(document.querySelector('[role="status"]').textContent).toBe('Sam moved to nurture after 5 tries.')
+    expect(button('Move to Nurture')).toBe(undefined)
+  })
+
   it('shows a CRM error with Retry and stays on the lead', async () => {
     invoke.mockResolvedValue({ data: { status: 'error', results: [{ step: 'log_call', ok: false, error: 'FUB down' }] }, error: null })
     await open([item()])

@@ -26,6 +26,8 @@ async function render(props = {}) {
   await act(async () => root.render(<Probe {...base} {...props} />))
 }
 const stored = () => JSON.parse(window.localStorage.getItem('today-batch') || 'null')
+// Done marks without the call's try (doneKey's @attempt:dueAt).
+const plain = () => stored().done.map((k) => k.split('@')[0])
 const keys = () => api.batch.map((i) => i.key)
 
 beforeEach(async () => {
@@ -40,8 +42,8 @@ describe('useTodayBatch', () => {
     const early = api
     await render({ view: 'files' })
     expect(stored().views.files.keys).toEqual(['estimate:f'])
-    await act(async () => early.finishKeys(['contact:a']))
-    expect(stored().done).toEqual(['contact:a'])
+    await act(async () => early.finishItems([ITEMS[0]]))
+    expect(plain()).toEqual(['contact:a'])
     expect(stored().views.files.keys).toEqual(['estimate:f'])
     expect(stored().views.main.keys).toEqual(['contact:b', 'estimate:f'])
   })
@@ -50,10 +52,10 @@ describe('useTodayBatch', () => {
     await render()
     const early = api
     await act(async () => {
-      early.finishKeys(['contact:a'])
-      early.finishKeys(['contact:b'])
+      early.finishItems([ITEMS[0]])
+      early.finishItems([ITEMS[1]])
     })
-    expect(stored().done).toEqual(['contact:a', 'contact:b'])
+    expect(plain()).toEqual(['contact:a', 'contact:b'])
     expect(keys()).toEqual(['estimate:f'])
     expect(api.doneCount).toBe(2)
   })
@@ -63,11 +65,12 @@ describe('useTodayBatch', () => {
     await render({ ready: false })
     expect(api.ready).toBe(false)
     expect(stored().day).toBe('2026-12-09')
-    await act(async () => api.finishKeys(['contact:a']))
-    expect(stored()).toMatchObject({ day: DAY, done: ['contact:a'] })
+    await act(async () => api.finishItems([ITEMS[0]]))
+    expect(stored().day).toBe(DAY)
+    expect(plain()).toEqual(['contact:a'])
     await render({ ready: true })
     expect(keys()).toEqual(['contact:b', 'estimate:f'])
-    expect(stored().done).toEqual(['contact:a'])
+    expect(plain()).toEqual(['contact:a'])
   })
 
   it('keeps the last batch when a later reload fails, without saving', async () => {
@@ -82,7 +85,7 @@ describe('useTodayBatch', () => {
   it('clearContact clears every call row for that person', async () => {
     await render({ items: [...ITEMS, item('quiet:a', { group: 'overdue', onlyIn: 'quiet' })] })
     await act(async () => api.clearContact('a', 'Ann moved to nurture after 5 tries.'))
-    expect(stored().done).toEqual(['contact:a', 'quiet:a'])
+    expect(plain()).toEqual(['contact:a', 'quiet:a'])
     expect(api.lines).toEqual(['Ann moved to nurture after 5 tries.'])
   })
 
@@ -123,11 +126,11 @@ describe('useTodayBatch', () => {
 
   it('done marks only grow, through finishes and new batches', async () => {
     await render()
-    await act(async () => api.finishKeys(['contact:a']))
+    await act(async () => api.finishItems([ITEMS[0]]))
     await render({ items: [...ITEMS, item('contact:c', { urgent: true, group: 'replied' })] })
-    await act(async () => api.finishKeys(['contact:b']))
+    await act(async () => api.finishItems([ITEMS[1]]))
     await render({ view: 'files' })
-    expect(stored().done).toEqual(['contact:a', 'contact:b'])
+    expect(plain()).toEqual(['contact:a', 'contact:b'])
     expect(api.doneCount).toBe(2)
   })
 
@@ -139,5 +142,27 @@ describe('useTodayBatch', () => {
     })
     expect(n).toBe(0)
     expect(api.lines).toEqual([])
+  })
+
+  it('a call finished at one try comes back at the next; the done count keeps both', async () => {
+    const a1 = item('contact:a', { cadence: true, attempt: 1, dueAt: NOW - 3_600_000 })
+    await render({ items: [a1] })
+    await act(async () => api.finishItems([a1]))
+    expect(keys()).toEqual([])
+    expect(api.left).toBe(0)
+    const a2 = item('contact:a', { cadence: true, attempt: 2, dueAt: NOW + 3 * 3_600_000 })
+    await render({ items: [a2] })
+    expect(keys()).toEqual(['contact:a'])
+    expect(api.doneCount).toBe(1)
+    await act(async () => api.clearContact('a'))
+    expect(keys()).toEqual([])
+    expect(api.doneCount).toBe(2)
+  })
+
+  it('filesDone counts only finished files', async () => {
+    await render()
+    await act(async () => api.finishItems(ITEMS))
+    expect(api.doneCount).toBe(3)
+    expect(api.filesDone).toBe(1)
   })
 })

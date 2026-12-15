@@ -21,6 +21,7 @@ import { useAuth } from '../context/AuthContext'
 import { firstWord } from '../lib/names'
 import { flagBadNumber, shouldFlagBadNumber } from '../lib/badNumbers'
 import { announceCallLogged } from '../lib/callLogged'
+import { cadenceOf } from '../lib/todayQueue'
 
 // Lead cadence kinds (dialList.js); theme calls (dialThemes.js) never park or lose anyone.
 const LEAD_KINDS = new Set(['attempt', 'move_nurture', 'nurture', 'cold', 'credit_repair'])
@@ -64,8 +65,8 @@ export default function Dialer({ items, start = 0, onClose, skipToday, agents = 
   // The three quick outcomes, through the same rules as everywhere else
   // (cadence timing, the 5-try stop). key: 'no_answer' | 'voicemail' | 'bad_number'
   const logOutcome = (key) => {
-    const onCadence = it.kind === 'attempt'
-    const attempt = onCadence ? it.step : null
+    // An attempt, or "move to Nurture" as the last try (todayQueue's cadenceOf).
+    const { cadence: onCadence, attempt } = cadenceOf(it)
     let request
     try {
       request = outcomeRequest({ outcome: key, contactId: it.id, name: r.name, biz: it.book, stage: r.stage, onCadence, attempt })
@@ -148,8 +149,8 @@ export default function Dialer({ items, start = 0, onClose, skipToday, agents = 
           <OutcomeForm
             key={it.id}
             person={{ id: it.id, name: r.name, biz: it.book, stage: r.stage, phone: r.phone }}
-            onCadence={it.kind === 'attempt'}
-            attempt={it.kind === 'attempt' ? it.step : null}
+            onCadence={cadenceOf(it).cadence}
+            attempt={cadenceOf(it).attempt}
             preset="talked"
             agent={buyerAgent}
             onLogged={({ line } = {}) => {
@@ -165,7 +166,7 @@ export default function Dialer({ items, start = 0, onClose, skipToday, agents = 
       {phase === 'after' && (
         <div className="mt-4 flex flex-col gap-2">
           {line && <div role="status" className="rounded-lg bg-panel2 px-3 py-2 text-body">{line}</div>}
-          {parkPrompt && <button type="button" disabled={busy} onClick={() => move('nurture')} className="min-h-[42px] rounded-lg text-body font-bold text-white" style={{ background: t.accent }}>Move to Nurture</button>}
+          {parkPrompt && !line && <button type="button" disabled={busy} onClick={() => move('nurture')} className="min-h-[42px] rounded-lg text-body font-bold text-white" style={{ background: t.accent }}>Move to Nurture</button>}
           {text && smsHref(r.phone, text) && (
             <>
               <div className="rounded-lg bg-panel2 px-3 py-2 text-body">{text}</div>

@@ -136,7 +136,7 @@ export default function Today() {
       }
       if (res?.error) return showToast({ tone: 'error', text: `Couldn't save: ${res.error.message}` })
     }
-    q.finishKeys([item.key])
+    q.finishItems([item])
   }
 
   // The row hides at once; a failed snooze brings it back (useTodayBatch).
@@ -175,7 +175,7 @@ export default function Today() {
     ? buildWrap({
         saved: morning.saved,
         lists: data.lists || [],
-        filesDone: q.doneCount,
+        filesDone: q.filesDone,
         callsLogged: data.touchedToday,
         moved: movedToday([...(data.dial?.rows || []), ...(data.work?.pipeline || [])], { now: data.now, valueOf: (id) => itemValue({ id }, index) }),
         hardOpen: (data.hard || []).length,
@@ -328,7 +328,7 @@ export default function Today() {
           item={outcome.item}
           task={outcome.task}
           onClose={() => setOutcome(null)}
-          onLogged={({ line } = {}) => q.clearContact(outcome.item.contactId, line) || q.finishKeys([outcome.item.key], line)}
+          onLogged={({ line } = {}) => q.clearContact(outcome.item.contactId, line) || q.finishItems([outcome.item], line)}
         />
       )}
       <WorkLane

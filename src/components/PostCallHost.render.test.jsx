@@ -38,7 +38,7 @@ function query(table) {
   for (const m of ['select', 'eq', 'lte', 'gt', 'order', 'limit']) q[m] = () => q
   q.then = (resolve) =>
     resolve({
-      data: table === 'v_dial_contacts' ? (db.stage ? [{ stage: db.stage, outbound_calls: db.calls ?? 0 }] : []) : table === 'v_tasks' && db.task ? [db.task] : [],
+      data: table === 'v_dial_contacts' ? (db.stage ? [{ stage: db.stage, outbound_calls: db.calls ?? 0, ...(db.extra || {}) }] : []) : table === 'v_tasks' && db.task ? [db.task] : [],
       error: null,
     })
   return q
@@ -87,6 +87,7 @@ beforeEach(async () => {
   db.book = 'bay'
   db.calls = 0
   db.task = null
+  db.extra = null
   saveGate = null
   saveResult = null
   auth.role = 'owner'
@@ -236,6 +237,26 @@ describe('PostCallHost', () => {
     window.removeEventListener('call:logged', on)
     expect(heard).toEqual([])
     expect(dialog()).not.toBe(null)
+  })
+
+  it("uses the dial list's rules: a lead already reached is off the cadence", async () => {
+    db.stage = 'New Lead'
+    db.calls = 1
+    db.extra = { crm_created_at: '2026-12-01T10:00:00Z', first_outbound_call_at: '2026-12-01T11:00:00Z', last_outbound_call_at: '2026-12-01T11:00:00Z', connected_at: '2026-12-01T11:05:00Z' }
+    await openSheet()
+    await act(async () => buttonNamed('No answer').click())
+    await act(async () => buttonNamed('Log call').click())
+    expect(sent[0].payload.next_step).not.toBe('cadence')
+  })
+
+  it('a lead due to move to Nurture parks on any outcome but Talked', async () => {
+    db.stage = 'Attempted'
+    db.calls = 5
+    db.extra = { crm_created_at: '2026-12-01T10:00:00Z', first_outbound_call_at: '2026-12-01T11:00:00Z', last_outbound_call_at: '2026-12-06T11:00:00Z' }
+    await openSheet()
+    await act(async () => buttonNamed('Voicemail').click())
+    await act(async () => buttonNamed('Log call').click())
+    expect(sent[0].payload).toMatchObject({ next_step: 'none', set_stage: 'nurture' })
   })
 
   it("completes the contact's task due today with the call", async () => {

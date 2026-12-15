@@ -53,7 +53,8 @@ export const snoozeTag = (count) => (count >= 3 ? `snoozed ${count}x` : null)
 export function sideWrites(item, until, now = new Date()) {
   const day = localDateKey(new Date(until))
   if (day <= localDateKey(new Date(now))) return {}
-  if (item.kind === 'call' && item.contactId) return { dialSkip: day }
+  // Only a dial-list row (contact:<id>); a quiet deal or a pick isn't on it.
+  if (item.kind === 'call' && item.contactId && String(item.key || '').startsWith('contact:')) return { dialSkip: day }
   if (item.kind === 'file' && item.src?.key) return { workItem: { status: 'waiting', check_back_on: day } }
   return {}
 }

@@ -30,7 +30,8 @@ vi.mock('../components/NewMenu', () => ({ default: () => <button type="button">+
 vi.mock('../components/TodayAgenda', () => ({ default: () => <div data-agenda /> }))
 vi.mock('../components/Dialer', () => ({ default: ({ items }) => <div data-dialer={items.map((i) => i.id).join(',')} /> }))
 vi.mock('../components/Toaster', () => ({ showToast: vi.fn() }))
-vi.mock('./Workbench', () => ({ NewLeadBanner: () => null, HardDates: () => null, WrapSheet: () => <div data-wrap-sheet /> }))
+let wrap = null
+vi.mock('./Workbench', () => ({ NewLeadBanner: () => null, HardDates: () => null, WrapSheet: (p) => { wrap = p; return <div data-wrap-sheet /> } }))
 vi.mock('../lib/snooze', async (orig) => ({ ...(await orig()), snoozeItem: vi.fn(async () => ({ until: new Date(), count: 1 })) }))
 
 const { queueItems } = await import('../lib/todayQueue')
@@ -48,7 +49,7 @@ const make = (o = {}) => {
     { key: 'calls', items: [call('a', 'Ann First'), call('b', 'Ben Second')] },
     { key: 'files', items: [{ key: 'estimate:f', kind: 'estimate', book: 'bay', contactId: 'f', name: 'Fay File', title: 'Work estimate', why: '', late: false }, ...(o.files || [])] },
     { key: 'partners', items: [] },
-  ]
+  ].map((l) => ({ ...l, count: l.items.length }))
   return {
     biz: 'all', now: NOW, loading: false, error: null, extraError: null, ready: true,
     items: queueItems({ lists, quiet: quietIn, drafts: [{ id: 'd1', business_id: 'bay', bot: 'crm', draft_type: 'email', to_name: 'Hank Handoff', created_at: new Date(NOW).toISOString() }], now: NOW }),
@@ -77,6 +78,8 @@ const groupLabels = () => [...host.querySelectorAll('[data-group]')].map((g) => 
 const rowKeys = () => [...host.querySelectorAll('[data-row]')].map((r) => r.getAttribute('data-row'))
 const button = (text) => [...host.querySelectorAll('button')].find((b) => b.textContent === text)
 const stored = () => JSON.parse(window.localStorage.getItem('today-batch') || 'null')
+// Done marks without the call's try (doneKey's @attempt:dueAt).
+const plain = () => stored().done.map((k) => k.split('@')[0])
 const pointer = (el, type, x, y = 0) => el.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y }))
 
 beforeEach(() => {
@@ -439,7 +442,7 @@ describe('Today', () => {
     await render()
     await act(async () => host.querySelector('[data-row="contact:a"] [aria-label^="Done"]').click())
     await act(async () => button('Log it').click())
-    expect(stored().done).toEqual(['contact:a', 'quiet:a'])
+    expect(plain()).toEqual(['contact:a', 'quiet:a'])
     await rerender('/?list=quiet')
     expect(host.querySelector('[data-row="quiet:a"]')).toBeNull()
   })
@@ -463,7 +466,7 @@ describe('Today', () => {
     expect(saveWorkItem).toHaveBeenCalledTimes(2)
     await act(async () => waits['custom:w2']())
     await act(async () => waits['custom:w1']())
-    expect([...stored().done].sort()).toEqual(['custom:w1', 'custom:w2'])
+    expect([...plain()].sort()).toEqual(['custom:w1', 'custom:w2'])
     expect(host.querySelector('[data-done-today]').textContent).toBe('2 done today')
     saveWorkItem.mockImplementation(async () => ({}))
   })
@@ -489,6 +492,40 @@ describe('Today', () => {
     await act(async () => host.querySelector('[data-row="pick:p1"] [aria-label^="Done"]').click())
     await act(async () => button('Log it').click())
     expect(host.querySelector('[data-row="pick:p1"]')).toBeNull()
-    expect(stored().done).toEqual(['pick:p1'])
+    expect(plain()).toEqual(['pick:p1'])
+  })
+
+  it('a cadence call logged at attempt 1 comes back as attempt 2 the same day', async () => {
+    const lists = (step) => [{ key: 'calls', items: [call('a', 'Ann First', { step, label: `Attempt ${step}`, dueAt: step === 1 ? NOW - 3600_000 : NOW + 3 * 3600_000 })] }, { key: 'files', items: [] }, { key: 'partners', items: [] }]
+    DATA = make({ lists: lists(1), items: queueItems({ lists: lists(1), now: NOW }) })
+    await render()
+    await act(async () => host.querySelector('[data-row="contact:a"] [aria-label^="Done"]').click())
+    await act(async () => button('Log it').click())
+    expect(host.querySelector('[data-row="contact:a"]')).toBeNull()
+    DATA = make({ lists: lists(2), items: queueItems({ lists: lists(2), now: NOW }) })
+    await rerender()
+    expect(host.querySelector('[data-row="contact:a"]')).not.toBeNull()
+    expect(host.querySelector('[data-row="contact:a"]').textContent).toContain('Attempt 2')
+    expect(host.querySelector('[data-done-today]').textContent).toBe('1 done today')
+  })
+
+  it('a call with the same try stays done after a reload', async () => {
+    await render()
+    await act(async () => host.querySelector('[data-row="contact:b"] [aria-label^="Done"]').click())
+    await act(async () => button('Log it').click())
+    DATA = make()
+    await rerender()
+    expect(host.querySelector('[data-row="contact:b"]')).toBeNull()
+  })
+
+  it("the wrap's files done counts only files", async () => {
+    DATA = make({ files: [{ key: 'custom:w1', kind: 'custom', book: 'bay', contactId: null, name: 'Order appraisal', title: 'Order appraisal', why: '', late: false }] })
+    await render()
+    await act(async () => host.querySelector('[data-row="custom:w1"] [aria-label^="Done"]').click())
+    await act(async () => host.querySelector('[data-row="contact:a"] [aria-label^="Done"]').click())
+    await act(async () => button('Log it').click())
+    expect(host.querySelector('[data-done-today]').textContent).toBe('2 done today')
+    await act(async () => button('Wrap up the day').click())
+    expect(wrap.model.counts.find((c) => c.key === 'files').done).toBe(1)
   })
 })

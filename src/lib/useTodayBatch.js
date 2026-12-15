@@ -17,7 +17,7 @@
 // items: queueItems() rows; snoozes: queue_snoozes rows; view: 'main' or a
 // saved-list key; day: YYYY-MM-DD; now: ms.
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { visibleQueue } from './todayQueue'
+import { visibleQueue, doneKey, isFileDoneKey } from './todayQueue'
 import { resolveBatch, markDone, loadBatchState, saveBatchState } from './todayBatch'
 import { isSnoozed } from './snooze'
 
@@ -65,23 +65,30 @@ export function useTodayBatch({ ready = false, items, snoozes, view = 'main', da
   const shown = r || lastGood.current.get(view) || null
   const stale = !r && !!shown
 
+  // keys: done marks (doneKey()); finishItems takes the rows themselves.
   const finishKeys = (keys, line = null) => {
     let s = latest.current
     if (s?.day !== day) s = fresh(day)
-    for (const k of keys) s = markDone(s, k)
+    for (const k of keys) {
+      s = markDone(s, k)
+      // A call's mark carries its try (k = key@try); its row leaves every batch by key.
+      const key = String(k).split('@')[0]
+      if (key !== k) s = { ...markDone(s, key), done: s.done }
+    }
     keep(s)
     if (line) setLines((l) => [...l, line])
     window.dispatchEvent(new Event('today:changed'))
   }
+  const finishItems = (rows, line = null) => finishKeys(rows.map(doneKey), line)
   // A logged call clears every call row for that person (an Up Next row, a
   // cadence step, a quiet deal, a past-client pick). -> how many rows.
   const itemsRef = useRef(items)
   itemsRef.current = items
   const clearContact = (contactId, line = null) => {
-    const keys = (itemsRef.current || []).filter((i) => i.kind === 'call' && contactId && i.contactId === contactId).map((i) => i.key)
+    const rows = (itemsRef.current || []).filter((i) => i.kind === 'call' && contactId && i.contactId === contactId)
     // None: the caller decides (Today's sheet finishes its own row).
-    if (keys.length) finishKeys(keys, line)
-    return keys.length
+    if (rows.length) finishItems(rows, line)
+    return rows.length
   }
 
   const [pending, setPending] = useState(() => new Set())
@@ -115,7 +122,7 @@ export function useTodayBatch({ ready = false, items, snoozes, view = 'main', da
   }
   const endLocal = (key) => finishing.current.delete(key)
 
-  const batch = shown ? shown.batch.filter((i) => !pending.has(i.key) && !done.has(i.key)) : []
+  const batch = shown ? shown.batch.filter((i) => !pending.has(i.key) && !done.has(doneKey(i))) : []
   const left = shown ? visible.filter((i) => !pending.has(i.key)).length : 0
   return {
     ready: !!shown,
@@ -124,9 +131,11 @@ export function useTodayBatch({ ready = false, items, snoozes, view = 'main', da
     n: shown?.n ?? 0,
     left,
     doneCount: done.size,
+    filesDone: [...done].filter(isFileDoneKey).length,
     lines,
     pending,
     finishKeys,
+    finishItems,
     clearContact,
     startSnooze,
     endSnooze,

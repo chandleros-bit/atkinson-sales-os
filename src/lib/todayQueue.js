@@ -14,6 +14,7 @@ import { reasonText } from './priorityQueue'
 import { botLabel, TYPE_LABEL } from './drafts'
 import { isSnoozed } from './snooze'
 import { itemKey } from './workNext'
+import { ATTEMPTS } from './dialList'
 
 export const GROUPS = [
   { key: 'handed', label: 'Handed to you' },
@@ -34,6 +35,22 @@ export const SAVED_LISTS = [
   { key: 'past_clients', label: 'Past clients' },
   { key: 'drafts', label: 'Drafts' },
 ]
+
+// On the call cadence, and which try: an attempt is its step; "move to
+// Nurture" is the last try (any outcome but Talked parks the lead).
+export function cadenceOf(dial) {
+  if (dial?.kind === 'attempt') return { cadence: true, attempt: dial.step ?? null }
+  if (dial?.kind === 'move_nurture') return { cadence: true, attempt: ATTEMPTS }
+  return { cadence: false, attempt: null }
+}
+
+// What a done mark records. A call is done for its current try only (a
+// cadence lead logged at attempt 1 is back as attempt 2 later the same day),
+// so its mark carries the attempt and due time; everything else is its key.
+export const doneKey = (item) => (item?.kind === 'call' ? `${item.key}@${item.attempt ?? ''}:${item.dueAt ?? ''}` : item?.key)
+// A done mark for a file (workbench.js file keys), for the wrap's count.
+const FILE_KEY = /^(estimate|application|disclosed|mpg_task|custom):[^@]*$/
+export const isFileDoneKey = (k) => FILE_KEY.test(String(k || ''))
 
 // A time in ms, or null when missing or unreadable. A date-only value
 // (YYYY-MM-DD) reads as noon that day.
@@ -87,8 +104,7 @@ function callItem(c, list, today0, now) {
     at: ms(row.crm_created_at),
     dueAt,
     phone: row.phone || null,
-    cadence: c.kind === 'attempt',
-    attempt: c.kind === 'attempt' ? c.step : null,
+    ...cadenceOf(c),
     stage: row.stage ?? c.stage ?? null,
     dial: c,
     src: c,
@@ -104,8 +120,7 @@ function withDial(item, d) {
     ...item,
     list,
     theme: !!dial.theme,
-    cadence: dial.kind === 'attempt',
-    attempt: dial.kind === 'attempt' ? dial.step : null,
+    ...cadenceOf(dial),
     dial,
   }
 }
@@ -272,13 +287,14 @@ export function inList(item, list) {
   return true
 }
 
-// The rows to show: in the saved list (or the main queue), not done, not
+// The rows to show: in the saved list (or the main queue), not done (done:
+// doneKey() marks), not
 // snoozed, in group order. snoozeCount: times snoozed (for "snoozed 3x").
 export function visibleQueue(items, { list = null, snoozes, done, now = Date.now() } = {}) {
   const sn = new Map((snoozes || []).map((s) => [s.item_key, s]))
   const finished = done || new Set()
   return (items || [])
-    .filter((i) => inList(i, list) && !finished.has(i.key) && !isSnoozed(sn.get(i.key), now))
+    .filter((i) => inList(i, list) && !finished.has(doneKey(i)) && !isSnoozed(sn.get(i.key), now))
     .sort(compare)
     .map((i) => ({ ...i, snoozeCount: sn.get(i.key)?.count || 0 }))
 }

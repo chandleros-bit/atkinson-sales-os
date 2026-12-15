@@ -439,3 +439,42 @@ describe('OutcomeSheet', () => {
     })
   })
 })
+
+describe('call:logged', () => {
+  const heard = []
+  const on = (e) => heard.push(e.detail)
+  beforeEach(() => {
+    heard.length = 0
+    window.addEventListener('call:logged', on)
+  })
+  it('the sheet announces a saved call (the record page reaches Today)', async () => {
+    await render()
+    await click('Voicemail')
+    await click('Log call')
+    window.removeEventListener('call:logged', on)
+    expect(heard).toEqual([{ contactId: 'c1', line: null }])
+  })
+  it('and a partly saved one', async () => {
+    reply = { status: 'ok', results: [{ step: 'log_call', ok: true }, { step: 'complete_task', ok: false, error: 'FUB is down' }] }
+    await render()
+    await click('Voicemail')
+    await click('Log call')
+    window.removeEventListener('call:logged', on)
+    expect(heard).toEqual([{ contactId: 'c1', line: null }])
+  })
+  it('not a refused one, and the bare form never announces', async () => {
+    reply = { status: 'refused', error: 'Write-back is off for Bayway' }
+    await render()
+    await click('Voicemail')
+    await click('Log call')
+    document.body.innerHTML = ''
+    reply = { status: 'ok', results: [{ step: 'log_call', ok: true }] }
+    const host2 = document.createElement('div')
+    document.body.appendChild(host2)
+    await act(async () => createRoot(host2).render(<OutcomeForm person={person} onClose={() => {}} onLogged={() => {}} />))
+    await click('Voicemail')
+    await click('Log call')
+    window.removeEventListener('call:logged', on)
+    expect(heard).toEqual([])
+  })
+})

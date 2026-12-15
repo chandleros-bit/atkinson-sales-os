@@ -90,9 +90,9 @@ describe('assembleToday', () => {
     expect(out.numbers).toEqual({ bay: { done: 3, target: 20 }, mpg: { done: 9, target: 50 } })
   })
 
-  it('numbers fall back per business: Bayway to daily_cap, MPG to 40', () => {
+  it('numbers fall back per business to 15 and 40 (daily_cap is not a target)', () => {
     const noTargets = { ...RULES, daily_targets: undefined, daily_cap: 12 }
-    expect(assembleToday(base({ pq: { queue: upNext, signals, rules: noTargets } })).numbers).toEqual({ bay: { done: 3, target: 12 }, mpg: { done: 9, target: 40 } })
+    expect(assembleToday(base({ pq: { queue: upNext, signals, rules: noTargets } })).numbers).toEqual({ bay: { done: 3, target: 15 }, mpg: { done: 9, target: 40 } })
     const partial = { ...RULES, daily_targets: { bay: 18 } }
     expect(assembleToday(base({ pq: { queue: upNext, signals, rules: partial } })).numbers.mpg.target).toBe(40)
   })

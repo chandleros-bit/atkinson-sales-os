@@ -31,7 +31,8 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import { firstWord } from '../lib/names'
 import { quickActionsFor } from '../lib/roles'
-import { isCadenceStage } from '../lib/dialList'
+import { dialItem } from '../lib/dialList'
+import { cadenceOf } from '../lib/todayQueue'
 import { callFromTarget, savePendingCall, readPendingCall, markCallLeft, clearPendingCall, postCallNote } from '../lib/pendingCall'
 import { Loading, SkeletonLines } from './ui/Skeleton'
 
@@ -77,7 +78,10 @@ export default function PostCallHost() {
   return <PostCallSheet key={`${call.id}-${call.at}`} call={call} onClose={close} />
 }
 
-// The lead's board stage and logged outbound calls: v_dial_contacts (Bayway's
+// What dialItem() (dialList.js) needs to place the lead on the cadence.
+const DIAL_COLS = 'id, business_id, stage, stage_since, crm_created_at, outbound_calls, first_outbound_call_at, last_outbound_call_at, connected_at, tags, outbound_calls_since_stage'
+
+// The lead's board stage and v_dial_contacts row (Bayway's
 // stage is derived from FUB), else the contact's own stage; and the oldest
 // open task due today or earlier, which the call completes. undefined while
 // loading; stage null when unknown.
@@ -86,17 +90,17 @@ function useCallInfo(contactId) {
   useEffect(() => {
     let alive = true
     if (!supabase) {
-      setInfo({ stage: null, calls: 0, task: null })
+      setInfo({ stage: null, dial: null, task: null })
       return undefined
     }
     const one = (q) => Promise.resolve(q).then(({ data }) => data?.[0] || null, () => null)
     Promise.all([
-      one(supabase.from('v_dial_contacts').select('stage, outbound_calls').eq('id', contactId).limit(1)),
+      one(supabase.from('v_dial_contacts').select(DIAL_COLS).eq('id', contactId).limit(1)),
       one(supabase.from('contacts').select('person_stage').eq('id', contactId).limit(1)),
       loadCallTask(contactId),
     ]).then(
       ([dial, contact, task]) =>
-        alive && setInfo({ stage: dial?.stage ?? contact?.person_stage ?? null, calls: Number(dial?.outbound_calls) || 0, task }),
+        alive && setInfo({ stage: dial?.stage ?? contact?.person_stage ?? null, dial, task }),
     )
     return () => {
       alive = false
@@ -115,7 +119,9 @@ function PostCallSheet({ call, onClose }) {
   const t = quickActionTone(call.book)
 
   const texts = <TextTemplates call={call} texted={texted} onText={setTexted} />
-  const cadence = info ? isCadenceStage(info.stage, call.book) : false
+  // The dial list's own rules: the next try for this lead, if it's on the
+  // cadence (an attempt, or move to Nurture as the last try).
+  const { cadence, attempt } = cadenceOf(info?.dial ? dialItem({ business_id: call.book, ...info.dial, id: call.id }) : null)
 
   return (
     <Sheet title={`After the call with ${call.name || 'contact'}`} subtitle={formatPhone(call.phone) || call.phone} t={t} onClose={onClose}>
@@ -130,7 +136,7 @@ function PostCallSheet({ call, onClose }) {
             person={{ id: call.id, name: call.name, biz: call.book, stage: info.stage, phone: call.phone }}
             completeTaskId={info.task?.id}
             onCadence={cadence}
-            attempt={cadence ? info.calls + 1 : null}
+            attempt={attempt}
             noteSuffix={texted ? `Texted: ${texted}` : ''}
             onLogged={({ summary, line }) => {
               showToast(line ? { tone: 'ok', text: line } : summary)

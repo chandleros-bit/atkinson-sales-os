@@ -3,7 +3,8 @@
 // New Lead's move to Attempted. Talked is logged as FUB's "Interested" (FUB
 // allows six outcomes; Interested counts as a conversation). All four map to
 // Zoho's Call_Result too, so MPG logs the same values. Pure.
-import { PARK_REASON, buildActionRequest, callStageAdvance, defaultFollowUpTitle, firstName, localDateKey, offWeekend } from './crmActions'
+import { PARK_REASON, buildActionRequest, callStageAdvance, defaultFollowUpTitle, localDateKey, offWeekend } from './crmActions'
+import { firstWord } from './names'
 import { ATTEMPTS } from './dialList'
 
 export const CALL_OUTCOMES = [
@@ -53,7 +54,7 @@ export const FIVE_TRIES = ATTEMPTS
 // Whether logging this outcome on this attempt ends the cadence. Callers pass
 // attempt only for a lead on the cadence; outcomeRequest also checks onCadence.
 export const stopsAfter = ({ outcome, attempt }) => attempt != null && attempt >= FIVE_TRIES && outcome !== 'talked'
-export const fiveTryLine = (name) => `${firstName(name) || 'Lead'} moved to nurture after ${FIVE_TRIES} tries.`
+export const fiveTryLine = (name) => `${firstWord(name) || 'Lead'} moved to nurture after ${FIVE_TRIES} tries.`
 
 // role 'assistant': she can't log calls (crm-action refuses it), so Done only
 // completes the task.

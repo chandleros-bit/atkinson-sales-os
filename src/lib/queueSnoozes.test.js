@@ -101,7 +101,11 @@ describe('isSnoozed and the tag', () => {
 describe('sideWrites', () => {
   const until = snoozeUntil('tomorrow', THU)
   it('a call to another day also writes dial_skips (comes back that day)', () => {
-    expect(sideWrites({ kind: 'call', contactId: 'c1' }, until, THU)).toEqual({ dialSkip: '2026-12-11' })
+    expect(sideWrites({ key: 'contact:c1', kind: 'call', contactId: 'c1' }, until, THU)).toEqual({ dialSkip: '2026-12-11' })
+  })
+  it('a quiet deal or a past-client pick writes no dial skip', () => {
+    expect(sideWrites({ key: 'quiet:c1', kind: 'call', contactId: 'c1' }, until, THU)).toEqual({})
+    expect(sideWrites({ key: 'pick:p1', kind: 'call', contactId: 'c1' }, until, THU)).toEqual({})
   })
   it('a file to another day parks the work item until then', () => {
     expect(sideWrites({ kind: 'file', src: { key: 'estimate:c1' } }, until, THU)).toEqual({ workItem: { status: 'waiting', check_back_on: '2026-12-11' } })
@@ -110,7 +114,7 @@ describe('sideWrites', () => {
     expect(sideWrites({ kind: 'file', src: { key: 'estimate:c1' } }, snoozeUntil('later', THU), THU)).toEqual({})
   })
   it('Later today writes nothing else', () => {
-    expect(sideWrites({ kind: 'call', contactId: 'c1' }, snoozeUntil('later', THU), THU)).toEqual({})
+    expect(sideWrites({ key: 'contact:c1', kind: 'call', contactId: 'c1' }, snoozeUntil('later', THU), THU)).toEqual({})
   })
 })
 

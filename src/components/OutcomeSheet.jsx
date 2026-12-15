@@ -1,6 +1,7 @@
 // How the call went: Talked, Voicemail, No answer, Bad number (outcomes.js).
 // OutcomeForm is the body (PostCallHost and the Dialer embed it); OutcomeSheet
-// wraps it in a sheet (record page, Today).
+// wraps it in a sheet (the record page) and announces call:logged, so Today
+// clears the row.
 // One crm-action log_call writes the call, the follow-up and a New Lead's
 // move to Attempted; then Where it stands is rewritten for this person.
 // On the call cadence (onCadence, attempt 1-5) Voicemail and No answer keep
@@ -27,6 +28,7 @@ import { refreshSummary } from '../lib/summaries'
 import { flagBadNumber, shouldFlagBadNumber } from '../lib/badNumbers'
 import { firstWord } from '../lib/names'
 import { useAuth } from '../context/AuthContext'
+import { announceCallLogged } from '../lib/callLogged'
 
 const pill = (on) =>
   `min-h-[48px] rounded-full border px-4 text-body font-semibold ${on ? 'border-[color:var(--chrome)] bg-[color:var(--chrome)] text-white' : 'border-line2 bg-panel text-ink2 hover:bg-hoverbg'}`
@@ -201,7 +203,22 @@ export default function OutcomeSheet({ person, completeTaskId, onCadence, attemp
   }
   return (
     <Sheet title="How did the call go?" subtitle={person.name} t={quickActionTone(person.biz)} onClose={close}>
-      <OutcomeForm person={person} completeTaskId={completeTaskId} onCadence={onCadence} attempt={attempt} preset={preset} onLogged={onLogged} onClose={onClose} onBusy={onBusy} />
+      <OutcomeForm
+        person={person}
+        completeTaskId={completeTaskId}
+        onCadence={onCadence}
+        attempt={attempt}
+        preset={preset}
+        onLogged={(res) => {
+          onLogged?.(res)
+          // The record page's calls reach Today. Only this sheet announces:
+          // PostCallHost, the Dialer and Today use OutcomeForm and announce
+          // (or finish) themselves.
+          announceCallLogged(person.id, res?.line)
+        }}
+        onClose={onClose}
+        onBusy={onBusy}
+      />
     </Sheet>
   )
 }
