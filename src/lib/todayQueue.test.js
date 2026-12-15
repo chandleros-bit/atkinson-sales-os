@@ -182,3 +182,76 @@ describe('saved lists', () => {
     expect(only(null)).not.toContain('Quinn Quiet')
   })
 })
+
+describe('order details', () => {
+  it('orders several quiet deals by days over, most first', () => {
+    const q = [
+      { ...quiet[0], contactId: 'q1', name: 'One Over', over: 1 },
+      { ...quiet[0], contactId: 'q5', name: 'Five Over', over: 5 },
+      { ...quiet[0], contactId: 'q3', name: 'Three Over', over: 3 },
+    ]
+    const v = visibleQueue(queueItems({ quiet: q, now: NOW }), { list: 'quiet', now: NOW })
+    expect(v.map((i) => i.name)).toEqual(['Five Over', 'Three Over', 'One Over'])
+  })
+  it('puts rows with no time, or an unreadable one, last in their group', () => {
+    const files = [
+      { key: 'custom:x1', kind: 'custom', book: 'bay', contactId: null, name: 'No Date', title: 'Call back', why: '', late: true, since: null },
+      { key: 'custom:x2', kind: 'custom', book: 'bay', contactId: null, name: 'Bad Date', title: 'Call back', why: '', late: true, since: 'not a date', dueOn: 'garbage' },
+      { key: 'custom:x3', kind: 'custom', book: 'bay', contactId: null, name: 'Has Date', title: 'Call back', why: '', late: true, since: iso('2026-12-01', '09:00:00') },
+    ]
+    const items = queueItems({ lists: [{ key: 'files', items: files }], now: NOW })
+    const bad = items.find((i) => i.name === 'Bad Date')
+    expect(bad.at).toBeNull()
+    expect(bad.dueAt).toBeNull()
+    expect(visibleQueue(items, { now: NOW }).map((i) => i.name)).toEqual(['Has Date', 'No Date', 'Bad Date'])
+  })
+  it('a late file due on a date sorts among overdue calls by that day', () => {
+    const late = { key: 'mpg_task:k1', kind: 'mpg_task', book: 'mpg', contactId: 'k1', name: 'Kim Task', title: 'Zoho task', why: 'Due 5 days ago', late: true, dueOn: '2026-12-05' }
+    const L = [lists[0], { key: 'files', items: [late] }, lists[2]]
+    const v = visibleQueue(queueItems({ lists: L, now: NOW }), { now: NOW })
+    expect(v.filter((i) => i.group === 'overdue').map((i) => i.name)).toEqual(['Olga Older', 'Kim Task', 'Omar Overdue', 'Al Late'])
+  })
+  it('in Due today a theme item comes first even when due later', () => {
+    const theme = { ...lists[0].items[3], dueAt: day('2026-12-10', '17:00:00') }
+    const v = visibleQueue(queueItems({ lists: [{ key: 'calls', items: [lists[0].items[4], theme] }], now: NOW }), { now: NOW })
+    expect(v.map((i) => i.name)).toEqual(['Theo Theme', 'Ann Attempt'])
+  })
+  it('a promoted row whose dial item is on Partners shows under Partners, not Calls', () => {
+    const partner = { id: 'pr1', book: 'bay', calls: 0, kind: 'new_realtor', theme: 'new_realtor', step: null, dueAt: day('2026-12-10'), label: 'New realtor', row: { id: 'pr1', name: 'Pat Partner', phone: '1' } }
+    const L = [lists[0], lists[1], { key: 'partners', items: [partner] }]
+    const queue = [{ id: 'pr1', bucket: 'reached_out', reasons: ['reached_out'], business_id: 'bay', name: 'Pat Partner', phone: '1', last_inbound_at: iso('2026-12-10', '09:00:00') }]
+    const items = queueItems({ lists: L, queue, now: NOW })
+    expect(visibleQueue(items, { list: 'partners', now: NOW }).map((i) => `${i.group}:${i.name}`)).toEqual(['replied:Pat Partner'])
+    expect(visibleQueue(items, { list: 'calls', now: NOW }).map((i) => i.name)).not.toContain('Pat Partner')
+  })
+})
+
+describe('inputs', () => {
+  it('leaves its inputs as they were', () => {
+    const args = { lists, queue: [{ id: 'a1', bucket: 'reached_out', business_id: 'bay', name: 'Ann', last_inbound_at: iso('2026-12-10', '09:30:00') }], drafts, replies, picks, quiet, now: NOW }
+    const before = structuredClone(args)
+    const items = queueItems(args)
+    const snoozes = [{ item_key: 'contact:o1', until: new Date(NOW + 3600_000).toISOString(), count: 1 }]
+    const snBefore = structuredClone(snoozes)
+    const itemsBefore = items.map((i) => i.key)
+    visibleQueue(items, { snoozes, now: NOW })
+    expect(args).toEqual(before)
+    expect(snoozes).toEqual(snBefore)
+    expect(items.map((i) => i.key)).toEqual(itemsBefore)
+  })
+  it('takes null for any list', () => {
+    expect(queueItems({ lists: null, queue: null, drafts: null, replies: null, picks: null, quiet: null, badNumbers: null, now: NOW })).toEqual([])
+    expect(queueItems({ lists: [{ key: 'calls', items: null }], now: NOW })).toEqual([])
+    expect(visibleQueue(all(), { snoozes: null, done: null, now: NOW }).length).toBeGreaterThan(0)
+  })
+})
+
+describe('bad numbers keep people who just called in', () => {
+  it('keeps a reached-out row, drops the same flag elsewhere', () => {
+    const queue = [{ id: 'a1', bucket: 'reached_out', reasons: ['reached_out'], business_id: 'bay', name: 'Ann Attempt', phone: '1', last_inbound_at: iso('2026-12-10', '09:30:00') }]
+    const items = all({ queue, badNumbers: new Set(['r1', 'a1', 'o1']) })
+    expect(items.find((i) => i.contactId === 'r1')).toMatchObject({ group: 'replied' })
+    expect(items.find((i) => i.contactId === 'a1')).toMatchObject({ group: 'replied' })
+    expect(items.some((i) => i.contactId === 'o1')).toBe(false)
+  })
+})

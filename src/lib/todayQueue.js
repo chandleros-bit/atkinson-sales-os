@@ -34,11 +34,14 @@ export const SAVED_LISTS = [
   { key: 'drafts', label: 'Drafts' },
 ]
 
+// A time in ms, or null when missing or unreadable. A date-only value
+// (YYYY-MM-DD) reads as noon that day.
 const ms = (v) => {
   if (v == null || v === '') return null
-  if (typeof v === 'number') return v
+  if (typeof v === 'number') return Number.isFinite(v) ? v : null
   const s = String(v)
-  return new Date(s.length === 10 ? `${s}T12:00:00` : s).getTime()
+  const t = new Date(s.length === 10 ? `${s}T12:00:00` : s).getTime()
+  return Number.isFinite(t) ? t : null
 }
 const startOfDay = (now) => {
   const d = new Date(now)
@@ -53,17 +56,41 @@ function callItem(c, list, today0, now) {
     const reached = c.bucket === 'reached_out'
     const due = ms(row.oldest_open_due_at)
     return {
-      key: itemKey(c), kind: 'call', list, group: reached ? 'replied' : 'overdue', book: row.business_id,
-      contactId: c.id, name: row.name || '(no name)', why: reasonText(c, now), at: ms(row.last_inbound_at) ?? due, dueAt: due,
-      phone: row.phone || null, urgent: reached, stage: row.stage ?? null, src: c,
+      key: itemKey(c),
+      kind: 'call',
+      list,
+      group: reached ? 'replied' : 'overdue',
+      book: row.business_id,
+      contactId: c.id,
+      name: row.name || '(no name)',
+      why: reasonText(c, now),
+      at: ms(row.last_inbound_at) ?? due,
+      dueAt: due,
+      phone: row.phone || null,
+      urgent: reached,
+      stage: row.stage ?? null,
+      src: c,
     }
   }
+  const dueAt = ms(c.dueAt)
   return {
-    key: itemKey(c), kind: 'call', list, group: c.dueAt != null && c.dueAt < today0 ? 'overdue' : 'today',
-    theme: !!c.theme, book: c.book, contactId: c.id, name: row.name || '(no name)',
-    why: [c.label, c.hint].filter(Boolean).join(' · '), at: ms(row.crm_created_at), dueAt: c.dueAt ?? null,
-    phone: row.phone || null, cadence: c.kind === 'attempt', attempt: c.kind === 'attempt' ? c.step : null,
-    stage: row.stage ?? c.stage ?? null, dial: c, src: c,
+    key: itemKey(c),
+    kind: 'call',
+    list,
+    group: dueAt != null && dueAt < today0 ? 'overdue' : 'today',
+    theme: !!c.theme,
+    book: c.book,
+    contactId: c.id,
+    name: row.name || '(no name)',
+    why: [c.label, c.hint].filter(Boolean).join(' · '),
+    at: ms(row.crm_created_at),
+    dueAt,
+    phone: row.phone || null,
+    cadence: c.kind === 'attempt',
+    attempt: c.kind === 'attempt' ? c.step : null,
+    stage: row.stage ?? c.stage ?? null,
+    dial: c,
+    src: c,
   }
 }
 
@@ -71,13 +98,30 @@ function callItem(c, list, today0, now) {
 // fields of the same contact's dial / theme item, if any.
 function withDial(item, d) {
   if (!d) return item
-  return { ...item, list: d.list, theme: !!d.item.theme, cadence: d.item.kind === 'attempt', attempt: d.item.kind === 'attempt' ? d.item.step : null, dial: d.item }
+  const { item: dial, list } = d
+  return {
+    ...item,
+    list,
+    theme: !!dial.theme,
+    cadence: dial.kind === 'attempt',
+    attempt: dial.kind === 'attempt' ? dial.step : null,
+    dial,
+  }
 }
 
 function fileItem(f) {
   return {
-    key: itemKey(f), kind: 'file', list: 'files', group: f.late ? 'overdue' : 'today', book: f.book, contactId: f.contactId || null,
-    name: f.name || f.title, why: [f.title, f.why].filter(Boolean).join(' · '), at: ms(f.since), dueAt: ms(f.dueOn), src: f,
+    key: itemKey(f),
+    kind: 'file',
+    list: 'files',
+    group: f.late ? 'overdue' : 'today',
+    book: f.book,
+    contactId: f.contactId || null,
+    name: f.name || f.title,
+    why: [f.title, f.why].filter(Boolean).join(' · '),
+    at: ms(f.since),
+    dueAt: ms(f.dueOn),
+    src: f,
   }
 }
 
@@ -90,31 +134,55 @@ const PROMOTED = new Set(['reached_out', 'overdue'])
 // drafts: waiting bot_drafts; replies: the Replies plan's rows ({ id,
 // contact_id, business_id, name, email, at, why }); picks: today's pending
 // opportunity_picks; quiet: quietDeals() rows with name and phone merged in;
-// badNumbers: contact ids whose number is flagged bad, whose calls are left out.
-// One row per key: the first pushed (highest group) wins.
-export function queueItems({ lists = [], queue = [], drafts = [], replies = [], picks = [], quiet = [], badNumbers = new Set(), now = Date.now() }) {
+// badNumbers: contact ids whose number is flagged bad. Their calls are left
+// out, except a row for someone who just called in (their line works).
+// One row per key: the first pushed (highest group) wins. Inputs are not
+// changed. Any input may be null.
+export function queueItems({ lists, queue, drafts, replies, picks, quiet, badNumbers, now = Date.now() } = {}) {
   const today0 = startOfDay(now)
+  const bad = badNumbers || new Set()
   const out = []
   const seen = new Set()
   const push = (it) => {
     if (!it || seen.has(it.key)) return
-    if (it.kind === 'call' && it.contactId && badNumbers.has(it.contactId)) return
+    if (it.kind === 'call' && it.group !== 'replied' && it.contactId && bad.has(it.contactId)) return
     seen.add(it.key)
     out.push(it)
   }
-  const list = (key) => lists.find((l) => l.key === key)?.items || []
+  const list = (key) => (lists || []).find((l) => l?.key === key)?.items || []
 
-  for (const d of drafts) {
+  for (const d of drafts || []) {
+    const type = (TYPE_LABEL[d.draft_type] || 'a draft').toLowerCase()
     push({
-      key: `draft:${d.id}`, kind: 'handoff', list: 'drafts', group: 'handed', book: d.business_id, contactId: d.contact_id || null,
-      name: d.to_name || '(no name)', why: `${botLabel(d.bot)} drafted ${(TYPE_LABEL[d.draft_type] || 'a draft').toLowerCase()}`,
-      at: ms(d.created_at), dueAt: null, urgent: true, src: d,
+      key: `draft:${d.id}`,
+      kind: 'handoff',
+      list: 'drafts',
+      group: 'handed',
+      book: d.business_id,
+      contactId: d.contact_id || null,
+      name: d.to_name || '(no name)',
+      why: `${botLabel(d.bot)} drafted ${type}`,
+      at: ms(d.created_at),
+      dueAt: null,
+      urgent: true,
+      src: d,
     })
   }
-  for (const r of replies) {
+  for (const r of replies || []) {
     push({
-      key: `reply:${r.id}`, kind: 'reply', list: 'calls', group: 'replied', book: r.business_id, contactId: r.contact_id,
-      name: r.name || '(no name)', why: r.why || 'Replied by email', at: ms(r.at), dueAt: null, email: r.email || null, urgent: true, src: r,
+      key: `reply:${r.id}`,
+      kind: 'reply',
+      list: 'calls',
+      group: 'replied',
+      book: r.business_id,
+      contactId: r.contact_id,
+      name: r.name || '(no name)',
+      why: r.why || 'Replied by email',
+      at: ms(r.at),
+      dueAt: null,
+      email: r.email || null,
+      urgent: true,
+      src: r,
     })
   }
   const dialById = new Map()
@@ -122,7 +190,7 @@ export function queueItems({ lists = [], queue = [], drafts = [], replies = [], 
     for (const c of list(key)) if (!c.bucket && !dialById.has(c.id)) dialById.set(c.id, { item: c, list: key })
   }
   const promote = (r) => withDial(callItem(r, 'calls', today0, now), dialById.get(r.id))
-  const promoted = (queue || []).filter((r) => PROMOTED.has(r.bucket))
+  const promoted = (queue || []).filter((r) => PROMOTED.has(r?.bucket))
   for (const r of promoted.filter((r) => r.bucket === 'reached_out')) push(promote(r))
   for (const r of promoted.filter((r) => r.bucket === 'overdue')) push(promote(r))
   for (const c of list('calls')) push(callItem(c, 'calls', today0, now))
@@ -131,19 +199,41 @@ export function queueItems({ lists = [], queue = [], drafts = [], replies = [], 
   // One row per person: a past client already on the queue as a call keeps
   // that row (it is due today anyway).
   const called = new Set(out.filter((i) => i.kind === 'call' && i.key.startsWith('contact:')).map((i) => i.contactId))
-  for (const p of picks) {
+  for (const p of picks || []) {
     if (called.has(p.contact_id)) continue
     push({
-      key: `pick:${p.id}`, kind: 'call', list: 'past_clients', group: 'today', book: 'bay', contactId: p.contact_id,
-      name: p.contacts?.name || '(no name)', why: p.ai_note?.headline || 'Past client check-in', at: ms(p.created_at), dueAt: null,
-      phone: p.contacts?.phone || null, stage: null, src: p,
+      key: `pick:${p.id}`,
+      kind: 'call',
+      list: 'past_clients',
+      group: 'today',
+      book: 'bay',
+      contactId: p.contact_id,
+      name: p.contacts?.name || '(no name)',
+      why: p.ai_note?.headline || 'Past client check-in',
+      at: ms(p.created_at),
+      dueAt: null,
+      phone: p.contacts?.phone || null,
+      stage: null,
+      src: p,
     })
   }
-  for (const q of quiet) {
+  for (const q of quiet || []) {
     push({
-      key: `quiet:${q.contactId}`, kind: 'call', list: 'quiet', group: 'overdue', book: q.biz, contactId: q.contactId,
-      name: q.name || '(no name)', why: `${q.stage} · quiet ${q.daysSinceTouch} days / limit ${q.limit}`, at: null, dueAt: null,
-      phone: q.phone || null, stage: q.stage ?? null, onlyIn: 'quiet', over: q.over, src: q,
+      key: `quiet:${q.contactId}`,
+      kind: 'call',
+      list: 'quiet',
+      group: 'overdue',
+      book: q.biz,
+      contactId: q.contactId,
+      name: q.name || '(no name)',
+      why: `${q.stage} · quiet ${q.daysSinceTouch} days / limit ${q.limit}`,
+      at: null,
+      dueAt: null,
+      phone: q.phone || null,
+      stage: q.stage ?? null,
+      onlyIn: 'quiet',
+      over: q.over,
+      src: q,
     })
   }
   return out
@@ -151,11 +241,17 @@ export function queueItems({ lists = [], queue = [], drafts = [], replies = [], 
 
 const nullsLast = (a, b) => (a == null ? (b == null ? 0 : 1) : b == null ? -1 : a - b)
 
+// A strict order: group; in Overdue, quiet deals after the rest (most days
+// over first), the rest most overdue first; in Due today, the theme first,
+// then earliest due; then oldest. Missing times go last.
 function compare(a, b) {
   const g = RANK[a.group] - RANK[b.group]
   if (g) return g
   if (a.group === 'overdue') {
-    if (a.onlyIn === 'quiet' && b.onlyIn === 'quiet') return (b.over || 0) - (a.over || 0)
+    const qa = a.onlyIn === 'quiet' ? 1 : 0
+    const qb = b.onlyIn === 'quiet' ? 1 : 0
+    if (qa !== qb) return qa - qb
+    if (qa) return (b.over || 0) - (a.over || 0)
     return nullsLast(a.dueAt, b.dueAt) || nullsLast(a.at, b.at)
   }
   if (a.group === 'today') return (b.theme ? 1 : 0) - (a.theme ? 1 : 0) || nullsLast(a.dueAt, b.dueAt) || nullsLast(a.at, b.at)
@@ -177,10 +273,11 @@ export function inList(item, list) {
 
 // The rows to show: in the saved list (or the main queue), not done, not
 // snoozed, in group order. snoozeCount: times snoozed (for "snoozed 3x").
-export function visibleQueue(items, { list = null, snoozes = [], done = new Set(), now = Date.now() } = {}) {
-  const sn = new Map(snoozes.map((s) => [s.item_key, s]))
-  return items
-    .filter((i) => inList(i, list) && !done.has(i.key) && !isSnoozed(sn.get(i.key), now))
+export function visibleQueue(items, { list = null, snoozes, done, now = Date.now() } = {}) {
+  const sn = new Map((snoozes || []).map((s) => [s.item_key, s]))
+  const finished = done || new Set()
+  return (items || [])
+    .filter((i) => inList(i, list) && !finished.has(i.key) && !isSnoozed(sn.get(i.key), now))
     .sort(compare)
     .map((i) => ({ ...i, snoozeCount: sn.get(i.key)?.count || 0 }))
 }
