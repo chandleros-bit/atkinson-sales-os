@@ -45,7 +45,7 @@ export function Card({ title, children, className = '', ...rest }) {
 // state is unknown rather than absent. heading: 'h1' on a page, 'h2' in the
 // side panel. links: extra links for the phone and email line (the CRM link,
 // Log visit), kept out of the fixed action row.
-export function RecordHeader({ person, biz, subtitle, stageChip, rating, health, bot, botFailed, role, onMove, moveTargets, phone, heading = 'h1', links }) {
+export function RecordHeader({ person, biz, subtitle, stageChip, rating, health, bot, botFailed, role, onMove, moveTargets, phone, heading = 'h1', headingId, links }) {
   const c = BIZ[biz] || BIZ.bay
   const Name = heading === 'h2' ? 'h2' : 'h1'
   const [moving, setMoving] = useState(false)
@@ -85,7 +85,7 @@ export function RecordHeader({ person, biz, subtitle, stageChip, rating, health,
           {initials(person.name)}
         </span>
         <div className="min-w-0">
-          <Name className="truncate text-title font-semibold text-[color:var(--heading)]">{person.name || '(no name)'}</Name>
+          <Name id={headingId} className="truncate text-title font-semibold text-[color:var(--heading)]">{person.name || '(no name)'}</Name>
           <div className="truncate text-body text-muted">{subtitle}</div>
         </div>
       </div>

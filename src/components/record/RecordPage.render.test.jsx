@@ -529,6 +529,10 @@ describe('RecordPage: review fixes', () => {
     await again('full')
     expect(host.querySelector('[data-record-header] h1').textContent).toBe('Marcus Ramirez')
   })
+  it('puts headingId on the name, so the host can label the panel by it', async () => {
+    await render('panel', 'c1', { onClose, onExpand, headingId: 'record-name-c1' })
+    expect(host.querySelector('[data-record-header] h2').id).toBe('record-name-c1')
+  })
   it('the empty status line takes no space; a message shows in it', async () => {
     reply = { status: 'refused', error: 'Write-back is off for Bayway' }
     await render()

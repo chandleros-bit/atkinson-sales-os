@@ -61,8 +61,8 @@ function Toast({ toast, onDismiss }) {
   )
 }
 
-// raised: on the record page, above its phone thumb bar at every width
-// (the thumb bar shows below 768px; the sm: lift starts at 640px).
+// raised: on the record page, above its phone thumb bar while that shows
+// (below 768px, md); the normal lift drops to the edge from 640px (sm).
 export default function Toaster({ raised = false }) {
   const [toasts, setToasts] = useState([])
 
@@ -84,7 +84,7 @@ export default function Toaster({ raised = false }) {
   return (
     <div
       className={`pointer-events-none fixed left-1/2 z-toast flex -translate-x-1/2 flex-col items-center gap-2 ${
-        raised ? 'bottom-[calc(88px+env(safe-area-inset-bottom))]' : 'bottom-[calc(72px+env(safe-area-inset-bottom))] sm:bottom-4'
+        raised ? 'bottom-[calc(88px+env(safe-area-inset-bottom))] md:bottom-4' : 'bottom-[calc(72px+env(safe-area-inset-bottom))] sm:bottom-4'
       }`}
     >
       {toasts.map((t) => (

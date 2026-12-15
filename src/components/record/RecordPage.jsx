@@ -75,7 +75,8 @@ function PanelFrame({ onExpand, onClose, canExpand, children, footer }) {
   )
 }
 
-export default function RecordPage({ id, layout = 'panel', onClose, onExpand }) {
+// headingId: the id for the person's name, so a host can label itself by it.
+export default function RecordPage({ id, layout = 'panel', onClose, onExpand, headingId }) {
   const { role } = useAuth() || {}
   const limited = role === 'assistant'
   const rec = useRecord(id, { readOnly: limited })
@@ -213,6 +214,7 @@ export default function RecordPage({ id, layout = 'panel', onClose, onExpand }) 
       moveTargets={targets}
       phone={layout === 'phone'}
       heading={layout === 'panel' ? 'h2' : 'h1'}
+      headingId={headingId}
       links={links}
     />
   )

@@ -11,12 +11,14 @@ export { openPerson }
 // (one at a time, Esc, Expand, full screen on a phone), and let the caller
 // forget it at once so the same person can be opened again.
 export default function PersonSheet({ id, onClose }) {
-  const sent = useRef(false)
+  // The id last handed over: a shim still mounted when its id changes opens
+  // the new person; StrictMode's second effect run opens nothing.
+  const sent = useRef(null)
   const close = useRef(onClose)
   close.current = onClose
   useEffect(() => {
-    if (sent.current || !id) return
-    sent.current = true
+    if (!id || sent.current === id) return
+    sent.current = id
     openPerson(id)
     close.current?.()
   }, [id])

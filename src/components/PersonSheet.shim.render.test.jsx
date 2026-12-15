@@ -31,4 +31,14 @@ describe('PersonSheet shim', () => {
     expect(onClose).toHaveBeenCalledTimes(1)
     expect(host.innerHTML).toBe('')
   })
+  it('a shim still mounted when its id changes opens the new person too', async () => {
+    opened.length = 0
+    const host = document.createElement('div')
+    const root = createRoot(host)
+    // A caller that never clears its id (no onClose).
+    await act(async () => root.render(<PersonSheet id="c1" />))
+    await act(async () => root.render(<PersonSheet id="c2" />))
+    await act(async () => root.render(<PersonSheet id="c2" />))
+    expect(opened).toEqual(['c1', 'c2'])
+  })
 })

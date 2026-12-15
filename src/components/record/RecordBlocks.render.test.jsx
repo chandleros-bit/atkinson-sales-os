@@ -107,6 +107,14 @@ describe('RecordHeader', () => {
     expect(el.querySelector('[data-contact-line] [data-extra-link]').textContent).toBe('Open in Zoho ↗')
   })
 
+  it('gives the name the id it is asked for (the side panel is labelled by it)', async () => {
+    let el = await render(header({ heading: 'h2', headingId: 'record-name-c1' }))
+    expect(el.querySelector('h2').id).toBe('record-name-c1')
+    document.body.innerHTML = ''
+    el = await render(header())
+    expect(el.querySelector('h1').hasAttribute('id')).toBe(false)
+  })
+
   it('the assistant gets Call, Text, Email only, and a read-only temperature', async () => {
     const el = await render(header({ role: 'assistant', rating: { temperature: 'hot' } }))
     expect(el.querySelector('[data-action="book"]')).toBe(null)
