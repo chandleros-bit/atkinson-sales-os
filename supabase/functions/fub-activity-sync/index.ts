@@ -300,7 +300,8 @@ serveMonitored('fub-activity-sync', async (req) => {
           .eq('source_crm', 'fub')
           .eq('type', 'bot_note')
           .not('contact_id', 'is', null)
-          .gte('occurred_at', sinceDraft),
+          .gte('occurred_at', sinceDraft)
+          .order('id'),
       )
       if (botNotes.length) {
         const byId = new Map()

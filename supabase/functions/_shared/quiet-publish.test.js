@@ -9,6 +9,9 @@ describe('quiet-publish helpers', () => {
     expect(fieldNameFor([{ label: 'CA Quiet Info', name: 'customCAQuietInfo' }], INFO_LABEL)).toBe('customCAQuietInfo')
     expect(() => fieldNameFor([], INFO_LABEL)).toThrow('Create the FUB custom field "CA Quiet Info" first')
   })
+  it('rejects a field name that is not a plain identifier', () => {
+    expect(() => fieldNameFor([{ label: 'CA Quiet Info', name: 'custom,raw->x' }], INFO_LABEL)).toThrow('not a plain identifier')
+  })
   it('tags quiet contacts, refreshes the line, and untags the rest; other tags untouched', () => {
     const contacts = [
       { id: 'a', external_id: '1', tags: ['Working Estimate'] },

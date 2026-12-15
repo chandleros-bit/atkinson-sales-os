@@ -9,6 +9,8 @@ export const infoLine = (q) => `${q.stage} · ${q.daysSinceTouch}d without a tou
 export function fieldNameFor(customFields, label) {
   const f = (customFields || []).find((x) => String(x.label || '').trim().toLowerCase() === label.toLowerCase())
   if (!f?.name) throw new Error(`Create the FUB custom field "${label}" first`)
+  // The name goes into a PostgREST select string, so it must be a plain word.
+  if (!/^\w+$/.test(String(f.name))) throw new Error(`FUB field name "${f.name}" is not a plain identifier`)
   return f.name
 }
 
