@@ -177,10 +177,11 @@ export const CommandBox = forwardRef(function CommandBox({ rec, biz, nextTask, t
         // A reschedule moves the task's own calendar entry; with none to move
         // (or none she may change), it adds one and says so.
         const resched = cmd.kind === 'reschedule'
-        const { error, moved } = resched ? await moveFollowUpEvent(row) : await insertContactEvent(row)
+        const dueAt = nextTask?.id === cmd.taskId ? nextTask.dueAt : undefined
+        const { error, moved: movedEntry } = resched ? await moveFollowUpEvent(row, { dueAt }) : await insertContactEvent(row)
         if (error) sum = { ...sum, tone: 'partial', text: `${sum.text}. It is not on the calendar: ${error.message || 'could not save it'}.` }
         else {
-          if (resched && !moved) sum = { ...sum, text: `${sum.text}. No calendar entry to move, so it was added to the calendar.` }
+          if (resched && !movedEntry) sum = { ...sum, text: `${sum.text}. No calendar entry to move, so it was added to the calendar.` }
           notifyContactEventsChanged()
         }
       }

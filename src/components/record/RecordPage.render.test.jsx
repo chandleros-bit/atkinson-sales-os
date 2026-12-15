@@ -59,6 +59,15 @@ vi.mock('../../lib/writeback', () => ({
 }))
 const refreshed = []
 vi.mock('../../lib/summaries', () => ({ refreshSummary: (id, role) => refreshed.push([id, role]) }))
+const moves = []
+vi.mock('../../lib/contactEvents', async (orig) => ({
+  ...(await orig()),
+  moveFollowUpEvent: async (row, opts) => {
+    moves.push({ row, opts })
+    return { data: {}, error: null, moved: true }
+  },
+  notifyContactEventsChanged: () => {},
+}))
 let supported = true
 const speech = { listening: false, interim: '', error: null, start: vi.fn(), stop: vi.fn() }
 vi.mock('../../lib/useSpeech', () => ({ useSpeech: () => speech, speechSupported: () => supported }))
@@ -658,5 +667,26 @@ describe('RecordPage: lead form (PersonSheet features brought back)', () => {
     REC = base({ firstNote: null, failed: ['firstNote'] })
     await render()
     expect(lead().querySelector('[data-block-failed="lead-form"]')).not.toBeNull()
+  })
+})
+
+describe('RecordPage: timed reschedule', () => {
+  it('passes the next task\'s due date to the calendar move', async () => {
+    const due = ago(-2)
+    REC = base({ tasks: [{ id: 't1', title: 'Call about the lock', due_at: due }] })
+    reply = { status: 'ok', results: [{ step: 'push_task', ok: true }] }
+    moves.length = 0
+    await render('full')
+    const box = host.querySelector('input[aria-label="Add a note or a command"]')
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(box, 'push the lock call to tomorrow at 10am')
+      box.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await act(async () => box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })))
+    await click(btn('Confirm', host))
+    expect(sent.at(-1)).toMatchObject({ action: 'push_task', task_id: 't1' })
+    expect(moves).toHaveLength(1)
+    expect(moves[0].opts).toEqual({ dueAt: due })
+    expect(moves[0].row).toMatchObject({ note: 'Call about the lock', kind: 'follow_up' })
   })
 })

@@ -26,8 +26,8 @@ vi.mock('../../lib/contactEvents', async (orig) => ({
     events.push(row)
     return insertResult
   },
-  moveFollowUpEvent: async (row) => {
-    events.push({ moved: row })
+  moveFollowUpEvent: async (row, opts) => {
+    events.push({ moved: row, opts })
     return moveResult
   },
   notifyContactEventsChanged: () => events.push('notified'),
@@ -334,6 +334,26 @@ describe('CommandBox, more commands and state', () => {
     expect(events[0]).toMatchObject({ moved: { kind: 'follow_up', contact_id: 'c1', note: 'Lock call' } })
     expect(events.filter((e) => e.kind === 'follow_up')).toHaveLength(0)
     expect(events).toContain('notified')
+  })
+
+  it('a timed reschedule tells the mover the task\'s due date, so it picks this task\'s entry', async () => {
+    reply = { status: 'ok', results: [{ step: 'push_task', ok: true }] }
+    await render(box({ nextTask: { id: 't9', title: 'Lock call', dueAt: '2026-12-15T00:00:00Z' } }))
+    await type(input(), 'push the lock call to tomorrow at 10am')
+    await enter()
+    await act(async () => btn('Confirm').click())
+    expect(events[0].opts).toEqual({ dueAt: '2026-12-15T00:00:00Z' })
+  })
+
+  it('a timed reschedule whose move failed says it is not on the calendar', async () => {
+    reply = { status: 'ok', results: [{ step: 'push_task', ok: true }] }
+    moveResult = { data: null, error: { message: 'row-level security' }, moved: false }
+    await render(box({ nextTask: { id: 't9', title: 'Lock call' } }))
+    await type(input(), 'push the lock call to tomorrow at 10am')
+    await enter()
+    await act(async () => btn('Confirm').click())
+    expect(document.body.textContent).toMatch(/not on the calendar: row-level security/i)
+    expect(document.body.textContent).not.toMatch(/added to the calendar/i)
   })
 
   it('a timed reschedule with no entry to move says it was added', async () => {

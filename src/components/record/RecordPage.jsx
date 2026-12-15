@@ -145,7 +145,8 @@ export default function RecordPage({ id, layout = 'panel', onClose, onExpand, he
   const daysIn = calendarDaysSince(rec.board?.stage_since, now)
   const step = nextStepFor({ tasks: rec.tasks, stage, biz, now })
   const taskId = step.kind === 'task' ? step.taskId : null
-  const nextTask = taskId ? { id: taskId, title: step.title } : null
+  // dueAt (before any push) lets a timed reschedule find this task's calendar entry.
+  const nextTask = taskId ? { id: taskId, title: step.title, dueAt: step.dueAt || null } : null
   const facts = factsFor({ biz, loan: rec.loan, quick: rec.quick, raw: rec.raw, source: rec.signal?.lead_source, now })
   const track = stageTrack(biz, stage, rec.loan)
   const bot = botState({

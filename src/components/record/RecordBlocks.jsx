@@ -402,7 +402,6 @@ export function FactsBlock({ facts, onSave, readOnly, failed }) {
   )
 }
 
-// people: [{ key, role, name, contactId?, phone? }]
 // The lead form's first note (Bayway, no Arive file yet): the scenario the
 // lead asked about (Credit, Loan type, State, Amount), or a short snippet when
 // the note has no labelled facts. lead: loanView({ firstNote }) from contactCard.
@@ -430,6 +429,7 @@ export function LeadFormBlock({ lead, failed }) {
   )
 }
 
+// people: [{ key, role, name, contactId?, phone? }]
 export function PeopleBlock({ people, failed }) {
   if (failed) {
     return (

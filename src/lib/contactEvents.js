@@ -5,6 +5,7 @@
 // Spec: docs/superpowers/specs/2026-10-29-contact-events-design.md
 import { supabase, isDemoMode } from './supabase'
 import { localDateKey } from './crmActions'
+import { dueDayKey } from './tasks'
 
 export const KINDS = [
   { key: 'call', label: 'Call' },
@@ -172,32 +173,42 @@ export async function insertContactEvent(row) {
 
 // A timed reschedule (record page command box) moves the task's calendar entry
 // instead of adding a second one (owner, 2026-12-14). contact_events has no task
-// link, but followUpEventRow puts the task title in note, so the entry is the
-// newest scheduled follow_up for this contact with that note. RLS (0045, 0056,
-// 0082) lets a user select and update only her own rows, so someone else's
-// entry is never found or moved: then, or when the update changes no row, it
-// inserts as before. gcal-push keys the Google event on the row id, so the
-// moved row updates its Google event in place.
+// link, but followUpEventRow puts the task title in note, so the candidates are
+// this contact's scheduled follow_ups with that note, from the start of the
+// task's due day (dueAt, before the push; today when it has none). The one on
+// the due day wins, else the earliest after it; one before the due day is
+// never rewritten. RLS (0045, 0056, 0082) lets a user select and update only
+// her own rows: someone else's entry is never found, and an update that
+// changes no row inserts instead. A real update error is returned as is (no
+// insert, so no duplicate). gcal-push keys the Google event on the row id, so
+// the moved row updates its Google event in place.
 // row: a followUpEventRow. -> { data, error, moved }
-export async function moveFollowUpEvent(row) {
+export async function moveFollowUpEvent(row, { dueAt, now = new Date() } = {}) {
   if (row.note) {
+    const known = dueAt && !Number.isNaN(new Date(dueAt).getTime())
+    const dueDay = known ? dueDayKey(dueAt) : localDateKey(now)
+    const [y, m, d] = dueDay.split('-').map(Number)
     const { data: found, error: findErr } = await supabase
       .from('contact_events')
-      .select('id')
+      .select('id, starts_at')
       .eq('contact_id', row.contact_id)
       .eq('kind', 'follow_up')
       .eq('status', 'scheduled')
       .eq('note', row.note)
-      .order('starts_at', { ascending: false })
-      .limit(1)
-    const id = !findErr && found?.[0]?.id
-    if (id) {
+      .gte('starts_at', new Date(y, m - 1, d).toISOString())
+      .order('starts_at', { ascending: true })
+      .limit(20)
+    const dayOf = (e) => localDateKey(new Date(e.starts_at))
+    const fromDue = (findErr ? [] : found || []).filter((e) => dayOf(e) >= dueDay).sort((p, q) => new Date(p.starts_at) - new Date(q.starts_at))
+    const pick = fromDue.find((e) => dayOf(e) === dueDay) || fromDue[0]
+    if (pick) {
       const { data, error } = await supabase
         .from('contact_events')
         .update({ starts_at: row.starts_at, duration_min: row.duration_min, remind_min: row.remind_min, reminded_at: null })
-        .eq('id', id)
+        .eq('id', pick.id)
         .select(COLUMNS)
-      if (!error && data?.length) return { data: data[0], error: null, moved: true }
+      if (error) return { data: null, error, moved: false }
+      if (data?.length) return { data: data[0], error: null, moved: true }
     }
   }
   const res = await insertContactEvent(row)

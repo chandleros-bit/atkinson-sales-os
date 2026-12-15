@@ -230,47 +230,89 @@ describe('followUpEventRow', () => {
 // A fake supabase: records each query's ops; reads answer with `found`, updates
 // with `updated`, inserts with `inserted`.
 describe('moveFollowUpEvent', () => {
-  const row = { business_id: 'bay', contact_id: 'c1', kind: 'follow_up', starts_at: '2026-12-15T16:00:00.000Z', duration_min: 15, remind_min: 10, note: 'Lock call' }
+  // The task was due Tue Dec 15 (local); he is moving it to Thu Dec 17, 10 AM.
+  const NOW_D = local(2026, 12, 14, 9, 0)
+  const DUE = local(2026, 12, 15, 0, 0).toISOString()
+  const iso = (d, h) => local(2026, 12, d, h, 0).toISOString()
+  const row = { business_id: 'bay', contact_id: 'c1', kind: 'follow_up', starts_at: iso(17, 10), duration_min: 15, remind_min: 10, note: 'Lock call' }
+  const opts = { dueAt: DUE, now: NOW_D }
+  const updatedId = () => db.queries.flatMap((q) => (q.ops.some((o) => o[0] === 'update') ? q.ops.filter((o) => o[0] === 'eq' && o[1] === 'id') : [])).map((o) => o[2])
 
   it('moves the task\'s existing calendar entry instead of adding a second', async () => {
-    db.found = { data: [{ id: 'e1' }], error: null }
+    db.found = { data: [{ id: 'e1', starts_at: iso(15, 14) }], error: null }
     db.updated = { data: [{ id: 'e1', starts_at: row.starts_at }], error: null }
-    const res = await moveFollowUpEvent(row)
+    const res = await moveFollowUpEvent(row, opts)
     expect(res).toMatchObject({ moved: true, error: null })
     const [find, upd] = db.queries
     expect(find.ops).toEqual(expect.arrayContaining([
       ['eq', 'contact_id', 'c1'], ['eq', 'kind', 'follow_up'], ['eq', 'status', 'scheduled'], ['eq', 'note', 'Lock call'],
+      ['gte', 'starts_at', local(2026, 12, 15).toISOString()], ['order', 'starts_at', { ascending: true }],
     ]))
     expect(upd.ops).toContainEqual(['update', { starts_at: row.starts_at, duration_min: 15, remind_min: 10, reminded_at: null }])
     expect(upd.ops).toContainEqual(['eq', 'id', 'e1'])
     expect(db.queries.some((q) => q.ops.some((o) => o[0] === 'insert'))).toBe(false)
   })
 
+  it('with duplicate titles, moves the entry on the task\'s due day, not a later one', async () => {
+    db.found = { data: [{ id: 'later', starts_at: iso(16, 9) }, { id: 'mine', starts_at: iso(15, 14) }], error: null }
+    db.updated = { data: [{ id: 'mine' }], error: null }
+    await moveFollowUpEvent(row, opts)
+    expect(updatedId()).toEqual(['mine'])
+  })
+
+  it('with none on the due day, moves the earliest one after it', async () => {
+    db.found = { data: [{ id: 'b', starts_at: iso(18, 9) }, { id: 'a', starts_at: iso(16, 9) }], error: null }
+    db.updated = { data: [{ id: 'a' }], error: null }
+    await moveFollowUpEvent(row, opts)
+    expect(updatedId()).toEqual(['a'])
+  })
+
+  it('never rewrites a stale entry from before the due day', async () => {
+    db.found = { data: [{ id: 'stale', starts_at: iso(10, 9) }], error: null }
+    db.inserted = { data: { id: 'new' }, error: null }
+    const res = await moveFollowUpEvent(row, opts)
+    expect(res).toMatchObject({ moved: false, data: { id: 'new' } })
+    expect(updatedId()).toEqual([])
+  })
+
+  it('with no due date, only entries from today on count', async () => {
+    db.found = { data: [], error: null }
+    db.inserted = { data: { id: 'new' }, error: null }
+    await moveFollowUpEvent(row, { now: NOW_D })
+    expect(db.queries[0].ops).toContainEqual(['gte', 'starts_at', local(2026, 12, 14).toISOString()])
+  })
+
   it('with no entry for that task, inserts one as before', async () => {
     db.found = { data: [], error: null }
     db.inserted = { data: { id: 'new' }, error: null }
-    const res = await moveFollowUpEvent(row)
+    const res = await moveFollowUpEvent(row, opts)
     expect(res).toMatchObject({ moved: false, error: null, data: { id: 'new' } })
     expect(db.queries.flatMap((q) => q.ops).filter((o) => o[0] === 'update')).toHaveLength(0)
     expect(db.queries.at(-1).ops).toContainEqual(['insert', row])
   })
 
-  it('falls back to an insert when the update is refused or changes no row (RLS: own rows only)', async () => {
-    db.found = { data: [{ id: 'e1' }], error: null }
+  it('an update that changes no row (RLS: own rows only) falls back to an insert', async () => {
+    db.found = { data: [{ id: 'e1', starts_at: iso(15, 14) }], error: null }
     db.updated = { data: [], error: null }
     db.inserted = { data: { id: 'new' }, error: null }
-    expect(await moveFollowUpEvent(row)).toMatchObject({ moved: false, data: { id: 'new' } })
-    db.queries.length = 0
-    db.updated = { data: null, error: { message: 'row-level security' } }
-    expect(await moveFollowUpEvent(row)).toMatchObject({ moved: false, data: { id: 'new' } })
+    expect(await moveFollowUpEvent(row, opts)).toMatchObject({ moved: false, data: { id: 'new' } })
   })
 
-  it('a failed lookup or a blank title also inserts', async () => {
+  it('a real update error is returned, with no insert', async () => {
+    db.found = { data: [{ id: 'e1', starts_at: iso(15, 14) }], error: null }
+    db.updated = { data: null, error: { message: 'row-level security' } }
+    db.inserted = { data: { id: 'new' }, error: null }
+    const res = await moveFollowUpEvent(row, opts)
+    expect(res).toMatchObject({ moved: false, data: null, error: { message: 'row-level security' } })
+    expect(db.queries.some((q) => q.ops.some((o) => o[0] === 'insert'))).toBe(false)
+  })
+
+  it('a failed lookup or a blank title inserts', async () => {
     db.found = { data: null, error: { message: 'boom' } }
     db.inserted = { data: { id: 'new' }, error: null }
-    expect(await moveFollowUpEvent(row)).toMatchObject({ moved: false })
+    expect(await moveFollowUpEvent(row, opts)).toMatchObject({ moved: false })
     db.queries.length = 0
-    expect(await moveFollowUpEvent({ ...row, note: null })).toMatchObject({ moved: false })
+    expect(await moveFollowUpEvent({ ...row, note: null }, opts)).toMatchObject({ moved: false })
     expect(db.queries).toHaveLength(1)
   })
 })
