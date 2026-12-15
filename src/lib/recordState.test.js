@@ -158,12 +158,21 @@ describe('peopleFor', () => {
     expect(out.map((p) => [p.role, p.name, p.contactId || null])).toEqual([["Buyer's agent", 'Alan', 'a1'], ['Title company', 'Acme Title', null], ['Co-borrower', 'Pat', null]])
   })
   // A Zoho Lead IS the merchant contact (First_Name/Last_Name, role in
-  // Designation), shown in the header. raw.Owner is the Zoho record owner
-  // (Chandler), not the merchant's owner, so it is not listed.
-  it('MPG: the business only, never the Zoho record owner', () => {
-    const out = peopleFor({ biz: 'mpg', raw: { Company: 'Joe Cafe', First_Name: 'Joe', Last_Name: 'Diaz', Designation: 'Owner', Owner: { name: 'Chandler Atkinson' } } })
-    expect(out).toEqual([{ key: 'co', role: 'Business', name: 'Joe Cafe' }])
+  // Designation). raw.Owner is the Zoho record owner (Chandler), not the
+  // merchant's owner, so it is never listed.
+  it('MPG: the business, then the lead contact under their Designation; never the Zoho record owner', () => {
+    const raw = { Company: 'Lee Cafe', First_Name: 'Lee', Last_Name: 'Park', Designation: 'Owner', Owner: { name: 'Chandler Atkinson' } }
+    const out = peopleFor({ biz: 'mpg', raw, name: 'Lee Park' })
+    expect(out).toEqual([{ key: 'co', role: 'Business', name: 'Lee Cafe' }, { key: 'contact', role: 'Owner', name: 'Lee Park' }])
     expect(JSON.stringify(out)).not.toContain('Chandler')
+    // No name passed: Zoho's own name fields.
+    expect(peopleFor({ biz: 'mpg', raw: { ...raw, Designation: ' Manager ' } })[1]).toEqual({ key: 'contact', role: 'Manager', name: 'Lee Park' })
+    expect(peopleFor({ biz: 'mpg', raw: { ...raw, Full_Name: 'Lee J Park' } })[1].name).toBe('Lee J Park')
+  })
+  it('MPG: no Designation (or a blank one) lists the business only', () => {
+    expect(peopleFor({ biz: 'mpg', raw: { Company: 'Joe Cafe', First_Name: 'Joe' }, name: 'Joe' })).toEqual([{ key: 'co', role: 'Business', name: 'Joe Cafe' }])
+    expect(peopleFor({ biz: 'mpg', raw: { Company: 'Joe Cafe', Designation: '  ' }, name: 'Joe' })).toHaveLength(1)
+    expect(peopleFor({ biz: 'mpg', raw: { Designation: 'Owner' } })).toEqual([])
     expect(peopleFor({ biz: 'mpg', raw: { Owner: { name: 'Chandler' } } })).toEqual([])
   })
 })

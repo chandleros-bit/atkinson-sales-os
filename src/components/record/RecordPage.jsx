@@ -245,7 +245,7 @@ export default function RecordPage({ id, layout = 'panel', onClose, onExpand, he
   const factsBlock = <FactsBlock facts={facts} onSave={saveFact} readOnly={limited} failed={factsFailed} />
   // Bayway before an Arive file: the lead form's scenario, under Facts.
   const leadBlock = biz === 'bay' && facts.mode !== 'arive' ? <LeadFormBlock lead={loanView({ firstNote: rec.firstNote })} failed={failedPart('firstNote')} /> : null
-  const peopleBlock = <PeopleBlock people={peopleFor({ biz, loan: rec.loan, agents: agents.byContact.get(id), raw: rec.raw })} failed={peopleFailed} />
+  const peopleBlock = <PeopleBlock people={peopleFor({ biz, loan: rec.loan, agents: agents.byContact.get(id), raw: rec.raw, name: person.name })} failed={peopleFailed} />
   const docsBlock = <DocsBlock biz={biz} person={person} needed={needed} statementStatus={statementStatus} failed={docsFailed} />
   const upcoming = <UpcomingEvents contactId={id} />
   // A doc marked in Files changes the docs block too.

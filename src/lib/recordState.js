@@ -86,12 +86,18 @@ export function recordHealth({ board, signal, rules, touchKnown, now = Date.now(
 }
 
 // People on the deal: [{ key, role, name, contactId? }].
-export function peopleFor({ biz, loan, agents, raw }) {
+// name: the person's name as the header shows it (MPG; else Zoho's own fields).
+export function peopleFor({ biz, loan, agents, raw, name }) {
   // A Zoho Lead is the merchant contact itself (First_Name/Last_Name, role in
-  // Designation), already in the header, and Zoho has no separate business-owner
-  // field. raw.Owner is the Zoho record owner (us), so it is not listed (owner,
+  // Designation); Zoho has no separate business-owner field. So the merchant's
+  // owner shows as the lead contact under their Designation ("Owner · Lee
+  // Park"). raw.Owner is the Zoho record owner (us), never listed (owner,
   // 2026-12-14).
-  if (biz === 'mpg') return raw?.Company ? [{ key: 'co', role: 'Business', name: raw.Company }] : []
+  if (biz === 'mpg') {
+    const role = typeof raw?.Designation === 'string' ? raw.Designation.trim() : ''
+    const who = name || raw?.Full_Name || [raw?.First_Name, raw?.Last_Name].filter(Boolean).join(' ')
+    return [raw?.Company && { key: 'co', role: 'Business', name: raw.Company }, role && who && { key: 'contact', role, name: who }].filter(Boolean)
+  }
   return [
     ...(agents || []).map((a) => ({ key: `a-${a.id}`, role: AGENT_LABEL[a.kind] || 'Agent', name: a.matched_name || a.name, contactId: a.matched_contact_id || null })),
     loan?.title_company && { key: 'title', role: 'Title company', name: loan.title_company },

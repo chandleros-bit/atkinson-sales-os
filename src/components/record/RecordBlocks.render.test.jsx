@@ -405,9 +405,15 @@ describe('PeopleBlock and peopleFor', () => {
     expect(el.textContent).toContain('Pat Doe')
   })
 
-  it('MPG lists the business, not the Zoho record owner; empty renders nothing', async () => {
+  it('MPG lists the business and the lead contact by Designation, not the Zoho record owner; empty renders nothing', async () => {
     expect(peopleFor({ biz: 'mpg', raw: { Company: 'Joe Cafe', Owner: { name: 'Chandler' } } }).map((p) => p.role)).toEqual(['Business'])
-    let el = await render(h(B.PeopleBlock, { people: [] }))
+    const people = peopleFor({ biz: 'mpg', raw: { Company: 'Lee Cafe', Designation: 'Owner', Owner: { name: 'Chandler' } }, name: 'Lee Park' })
+    let el = await render(h(B.PeopleBlock, { people }))
+    const rows = [...el.querySelectorAll('li')].map((li) => [...li.children].map((c) => c.textContent))
+    expect(rows).toEqual([['Business', 'Lee Cafe'], ['Owner', 'Lee Park']])
+    expect(el.textContent).not.toContain('Chandler')
+    document.body.innerHTML = ''
+    el = await render(h(B.PeopleBlock, { people: [] }))
     expect(el.innerHTML).toBe('')
     document.body.innerHTML = ''
     el = await render(h(B.PeopleBlock, { people: [], failed: true }))

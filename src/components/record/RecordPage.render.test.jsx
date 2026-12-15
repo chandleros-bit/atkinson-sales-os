@@ -690,3 +690,13 @@ describe('RecordPage: timed reschedule', () => {
     expect(moves[0].row).toMatchObject({ note: 'Call about the lock', kind: 'follow_up' })
   })
 })
+
+describe('RecordPage: MPG people', () => {
+  it('lists the merchant contact under their Zoho Designation, never the Zoho record owner', async () => {
+    REC = mpg({ raw: { Company: 'Craft Pita', Designation: 'Owner', Owner: { name: 'Chandler Atkinson' } } })
+    await render()
+    const people = [...host.querySelectorAll('section')].find((x) => x.querySelector('h2')?.textContent === 'People on the deal')
+    expect([...people.querySelectorAll('li')].map((li) => li.textContent)).toEqual(['BusinessCraft Pita', 'OwnerMarcus Ramirez'])
+    expect(people.textContent).not.toContain('Chandler')
+  })
+})
