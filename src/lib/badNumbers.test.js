@@ -29,7 +29,7 @@ vi.mock('./supabase', () => ({
   },
 }))
 
-const { phoneDigits, flagBadNumber, loadBadNumbers, isBadNumber, badNumberIds, dialSkips } = await import('./badNumbers')
+const { phoneDigits, flagBadNumber, loadBadNumbers, isBadNumber, badNumberIds, dialSkips, shouldFlagBadNumber } = await import('./badNumbers')
 
 beforeEach(() => {
   writes.length = 0
@@ -47,11 +47,14 @@ describe('phoneDigits', () => {
     expect(phoneDigits('+1 913-713-5946')).toBe('9137135946')
     expect(phoneDigits('19137135946')).toBe('9137135946')
   })
-  it('is null for empty or short numbers', () => {
+  it('is null only when there are no digits', () => {
     expect(phoneDigits('')).toBeNull()
     expect(phoneDigits(null)).toBeNull()
     expect(phoneDigits(undefined)).toBeNull()
-    expect(phoneDigits('713-5946')).toBeNull()
+    expect(phoneDigits('n/a')).toBeNull()
+  })
+  it('keeps a short number as its digits', () => {
+    expect(phoneDigits('713-5946')).toBe('7135946')
   })
 })
 
@@ -66,6 +69,11 @@ describe('isBadNumber', () => {
   })
   it('a flag on the same number is bad, however it is written', () => {
     expect(isBadNumber({ contact_id: 'c1', phone_digits: '9137135946' }, '+1 (913) 713-5946')).toBe(true)
+  })
+  it('a flag on a short number lifts once the phone is a full number', () => {
+    const flag = { contact_id: 'c1', phone_digits: phoneDigits('713-5946') }
+    expect(isBadNumber(flag, '713 5946')).toBe(true)
+    expect(isBadNumber(flag, '(913) 713-5946')).toBe(false)
   })
   it('a contact whose number has changed is no longer bad', () => {
     expect(isBadNumber({ contact_id: 'c1', phone_digits: '9137135946' }, '8165550000')).toBe(false)
@@ -117,6 +125,18 @@ describe('dialSkips', () => {
   })
 })
 
+describe('shouldFlagBadNumber', () => {
+  it('only a clean Bad number by the owner', () => {
+    expect(shouldFlagBadNumber({ outcome: 'bad_number', role: 'owner', summary: { tone: 'ok' } })).toBe(true)
+    expect(shouldFlagBadNumber({ outcome: 'bad_number', role: undefined, summary: { tone: 'ok' } })).toBe(true)
+    expect(shouldFlagBadNumber({ outcome: 'no_answer', role: 'owner', summary: { tone: 'ok' } })).toBe(false)
+    expect(shouldFlagBadNumber({ outcome: 'bad_number', role: 'owner', summary: { tone: 'partial' } })).toBe(false)
+    expect(shouldFlagBadNumber({ outcome: 'bad_number', role: 'owner', summary: { tone: 'error' } })).toBe(false)
+    expect(shouldFlagBadNumber({ outcome: 'bad_number', role: 'owner', summary: null })).toBe(false)
+    expect(shouldFlagBadNumber({ outcome: 'bad_number', role: 'assistant', summary: { tone: 'ok' } })).toBe(false)
+  })
+})
+
 describe('flagBadNumber', () => {
   it('upserts the contact with the number it was bad on', async () => {
     const res = await flagBadNumber('c1', '(913) 713-5946')
@@ -149,16 +169,18 @@ describe('flagBadNumber', () => {
 describe('loadBadNumbers', () => {
   it('reads contact_id and phone_digits, paged and ordered', async () => {
     mock.rows = [{ contact_id: 'c1', phone_digits: '9137135946' }]
-    expect(await loadBadNumbers()).toEqual(mock.rows)
+    expect(await loadBadNumbers()).toEqual({ data: mock.rows, error: null })
     expect(reads[0]).toMatchObject({ table: 'bad_numbers', cols: 'contact_id, phone_digits', col: 'contact_id', from: 0 })
   })
-  it('throws when the read fails', async () => {
+  it('returns the error when the read fails', async () => {
     mock.failRead = true
-    await expect(loadBadNumbers()).rejects.toThrow('read failed')
+    const res = await loadBadNumbers()
+    expect(res.data).toBeNull()
+    expect(res.error.message).toBe('read failed')
   })
   it('is empty in demo mode', async () => {
     mock.demo = true
-    expect(await loadBadNumbers()).toEqual([])
+    expect(await loadBadNumbers()).toEqual({ data: [], error: null })
     expect(reads).toEqual([])
   })
 })

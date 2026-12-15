@@ -21,7 +21,8 @@ let auth = { role: 'owner' }
 vi.mock('../context/AuthContext', () => ({ useAuth: () => auth }))
 const flagged = []
 let flagReply = { error: null }
-vi.mock('../lib/badNumbers', () => ({
+vi.mock('../lib/badNumbers', async (importOriginal) => ({
+  ...(await importOriginal()),
   flagBadNumber: async (id, phone) => {
     flagged.push([id, phone])
     return flagReply

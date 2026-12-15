@@ -22,7 +22,8 @@ vi.mock('../lib/writeback', () => ({
 }))
 vi.mock('./Toaster', () => ({ showToast: (t) => toasts.push(t) }))
 const flagged = []
-vi.mock('../lib/badNumbers', () => ({
+vi.mock('../lib/badNumbers', async (importOriginal) => ({
+  ...(await importOriginal()),
   flagBadNumber: async (id, phone) => {
     flagged.push([id, phone])
     return { error: null }

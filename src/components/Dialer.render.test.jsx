@@ -18,7 +18,8 @@ vi.mock('./PersonSheet', () => ({ openPerson: () => {} }))
 let auth = { role: 'owner', userName: 'Chandler Atkinson' }
 vi.mock('../context/AuthContext', () => ({ useAuth: () => auth }))
 const flagged = []
-vi.mock('../lib/badNumbers', () => ({
+vi.mock('../lib/badNumbers', async (importOriginal) => ({
+  ...(await importOriginal()),
   flagBadNumber: async (id, phone) => {
     flagged.push([id, phone])
     return { error: new Error('flag failed') }
@@ -102,22 +103,28 @@ describe('Dialer', () => {
     expect(document.querySelector('[role="alert"]')).toBe(null)
   })
 
-  it('other quick outcomes, a refused or partial Bad number, and the assistant do not flag', async () => {
+  it('other quick outcomes do not flag', async () => {
     await open([item()])
     await click(button('No answer'))
     expect(invoke).toHaveBeenCalledTimes(1)
     expect(flagged).toEqual([])
-    document.body.innerHTML = ''
+  })
+
+  it('a refused Bad number does not flag', async () => {
     invoke.mockResolvedValue({ data: { status: 'error', results: [{ step: 'log_call', ok: false, error: 'FUB down' }] }, error: null })
     await open([item()])
     await click(button('Bad number'))
     expect(flagged).toEqual([])
-    document.body.innerHTML = ''
+  })
+
+  it('a partly saved Bad number does not flag', async () => {
     invoke.mockResolvedValue({ data: { status: 'ok', results: [{ step: 'log_call', ok: true }, { step: 'set_stage', ok: false, error: 'FUB down' }] }, error: null })
     await open([item()])
     await click(button('Bad number'))
     expect(flagged).toEqual([])
-    document.body.innerHTML = ''
+  })
+
+  it('the assistant does not flag', async () => {
     invoke.mockResolvedValue(ok(['log_call']))
     auth = { role: 'assistant', userName: 'Pat Doe' }
     await open([item()])

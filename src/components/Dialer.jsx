@@ -19,7 +19,7 @@ import { formatPhone, telHref } from '../lib/phone'
 import { textFor, smsHref } from '../lib/dialTexts'
 import { useAuth } from '../context/AuthContext'
 import { firstWord } from '../lib/names'
-import { flagBadNumber } from '../lib/badNumbers'
+import { flagBadNumber, shouldFlagBadNumber } from '../lib/badNumbers'
 
 // Lead cadence kinds (dialList.js); theme calls (dialThemes.js) never park or lose anyone.
 const LEAD_KINDS = new Set(['attempt', 'move_nurture', 'nurture', 'cold', 'credit_repair'])
@@ -73,11 +73,10 @@ export default function Dialer({ items, start = 0, onClose, skipToday, agents = 
       return undefined
     }
     return send(request, (summary) => {
-      // A clean Bad number flags the number so the dial lists skip it (not on
-      // a partial result; not for the assistant: bad_numbers is owner-only).
-      // A failed flag is ignored on purpose: the call is logged, and the worst
+      // A clean Bad number flags the number so the dial lists skip it. A
+      // failed flag is ignored on purpose: the call is logged, and the worst
       // case is the lead showing on the dial list again.
-      if (key === 'bad_number' && summary.tone === 'ok' && role !== 'assistant') void flagBadNumber(it.id, r.phone)
+      if (shouldFlagBadNumber({ outcome: key, role, summary })) void flagBadNumber(it.id, r.phone)
       const stopped = onCadence && stopsAfter({ outcome: key, attempt })
       setStats((s) => ({ ...s, calls: s.calls + 1 }))
       if (stopped) setLine(fiveTryLine(r.name))
