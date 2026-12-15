@@ -1,5 +1,7 @@
 # Duet routines and bot drafts through FUB: Design
 
+> **2026-12-15:** FUB custom fields aren't available; quiet uses the tag only and enrichment uses tags plus a `[CA enrich]` note; see `docs/duet-setup.md`.
+
 **Date:** 2026-12-10
 **Status:** Design approved 2026-12-10; visual notes added 2026-12-11 for the Relate restyle. Nothing built.
 **Mockups:** [Sales OS borrower panel canvas](https://claude.ai/artifact/3rQv7jYnZcYeM3aXHtd21H), "Handed to you" on the v2 Today artboards and the bot chip on the v2 borrower page. Names and numbers are samples.

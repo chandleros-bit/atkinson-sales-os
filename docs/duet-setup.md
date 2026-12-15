@@ -4,47 +4,59 @@ Duet never sends anything and never touches the Sales OS database. It reads
 and writes FollowUpBoss through the Composio connector on your Claude account.
 Everything it writes is labeled CA.
 
+No FUB custom fields are used (the shared account doesn't allow them). Duet
+and Sales OS talk through three kinds of things, all created on first use, so
+there is no FUB admin setup:
+
+- **`CA Quiet` tag.** Sales OS puts it on quiet Bayway contacts and takes it off when they're no longer quiet.
+- **`CA Enrich` tags.** Duet adds exactly one per past client it has looked up: `CA Enrich Matched`, `CA Enrich Needs Title Rep` or `CA Enrich Not Found`. A past client with none of the three is next in line.
+- **Notes.** Drafts are `[CA bot draft]` notes and enrichment results are `[CA enrich]` notes (formats below). Sales OS stores both as `bot_note`, so neither counts as a touch or resets a contact's quiet days.
+
 ## Before turning anything on
 
-1. **Composio in Duet.** In Duet, ask it to read one FUB contact's notes and custom fields through Composio. Anthropic's Duet help doesn't mention custom connectors, so this is a test. If Duet can't see Composio, stop: the plan needs another path.
-2. **FUB custom fields.** In FUB (Admin > Custom Fields) create, as text fields:
-   - `CA Quiet Info`
-   - `CA Enrich Status`
-   - `CA Enrich Checked`
-   - the Database Opportunity Agent fields
-3. **Check their API names** with `GET /v1/customFields`.
-   - `quiet-publish` finds `CA Quiet Info` by label, so any API name works as long as it is plain letters, digits and underscores (FUB's usual `customCAQuietInfo`); the function refuses anything else.
-   - `v_enrich_progress` (migration 0091) reads `customCAEnrichStatus` and `customCAEnrichChecked`. If FUB named them differently, edit those two names in 0091 before applying it.
-4. **Apply migration 0091.** It adds the draft note id and the enrichment view. Don't apply 0092 yet.
-5. **Deploy.** Merging to main runs the "Deploy Supabase functions" workflow. This branch changes `_shared/`, so the workflow redeploys every function in `deploy.json`, not just the ones below. The ones that actually change behavior:
-   - `quiet-publish` (new)
-   - `fub-activity-sync` (bot-note sweep into Drafts)
-   - `fub-sync` (asks FUB for all fields, so custom fields land in `contacts.raw`)
-   - `fub-webhook` (same all-fields read; bot notes typed `bot_note`)
+1. **Composio in Duet.** In Duet, ask it to read one FUB contact's notes and tags through Composio, and to add and remove a tag on a test contact. Anthropic's Duet help doesn't mention custom connectors, so this is a test. If Duet can't see Composio, stop: the plan needs another path.
+2. **Migration 0091 is already applied** (draft note id, first enrichment view). **Apply migration 0093** next: it rebuilds the enrichment view from `[CA enrich]` notes (same columns, so the app needs no change). Don't apply 0092 yet.
+3. **Deploy.** Merging to main runs the "Deploy Supabase functions" workflow. This branch changes `_shared/`, so the workflow redeploys every function in `deploy.json`, not just the ones below. The ones that actually change behavior:
+   - `quiet-publish` (tag only)
+   - `fub-activity-sync` (bot-note sweep into Drafts; enrich notes ignored by the sweep)
+   - `fub-webhook` (bot notes typed `bot_note`)
    - `crm-action` (shares `_shared/fub-activity.ts`, which types bot notes)
    - `daily-briefing` (regenerated bundle with the shared quiet rule)
-
-   Contacts only get their custom fields after the next hourly full people refresh. To force it now, call `fub-sync` with `?full=1`.
-6. **Apply migration 0092 last.** It schedules `quiet-publish` weekdays at 12:30 UTC. Apply it after the function is deployed and the FUB field exists.
-7. **Run quiet-publish once** from the SQL editor: `select private.invoke_edge('quiet-publish', 150000);`. Check:
-   - a few quiet contacts now carry the `CA Quiet` tag and a `CA Quiet Info` line in FUB;
+4. **Run quiet-publish once by hand.** From the SQL editor: `select private.invoke_edge('quiet-publish', 150000);`. Check:
+   - a few quiet contacts now carry the `CA Quiet` tag in FUB, and their other tags are unchanged;
    - Sync Status shows "Quiet deals to FUB (for Duet)".
 
    What to expect on the first run:
+   - It writes the tag only. It skips contacts already tagged `CA Quiet` and reads each person's live tags from FUB before writing, since FUB replaces the whole tag list on a write.
    - It refuses to run if more than 25 contacts would be untagged and that is more than half of the currently tagged ones (a circuit breaker against a bad fetch). If that's really what you want, call the function as the signed-in owner with `?force=1`. Cron can't force.
-   - It skips contacts already tagged with an unchanged line.
    - It stops starting new writes after about 120 seconds. The log says "partial: N left", and the next run picks up the rest.
-8. **Run Routine 2 once by hand** (below) and follow one draft end to end:
+5. **Run the Routine 2 test** (below, by hand) and follow one draft end to end:
    1. The note appears in FUB.
    2. Within a few minutes (fub-activity-sync runs every 2 minutes) there's a row in Drafts, and it shows in Today under Handed to you.
    3. Review, then approve, opens Outlook.
    4. A FUB note is logged on approve.
    5. The contact's quiet days did not reset (the bot note is stored as `bot_note`).
-9. **Then schedule both routines** in Duet.
+6. **Run one Routine 1 test, a single contact.** Tell Duet to do Routine 1 for one past client only. Check:
+   1. FUB shows one `CA Enrich` tag and a `[CA enrich]` note on that contact.
+   2. After the next activity sync, Today's Bot block shows that contact in its enrichment line (1 checked).
+7. **Apply migration 0092.** It schedules `quiet-publish` weekdays at 12:30 UTC. Apply it only after steps 4 to 6 look right.
+8. **Schedule both routines** in Duet.
 
-## How bot drafts get in
+## How bot notes get in
 
-`fub-activity-sync` sweeps the stored bot notes from the last 14 days into Drafts, so a draft that failed once is retried on the next run. A draft you delete (not skip) within 14 days of its note comes back; skipped and approved drafts stay in the table and don't. Duet must write plain text notes in the exact format below. HTML-wrapped notes are tolerated.
+`fub-activity-sync` stores every note that opens with `[CA bot draft]` or `[CA enrich]` as a `bot_note` activity. It sweeps the draft notes from the last 14 days into Drafts, so a draft that failed once is retried on the next run; enrich notes are left alone there and read by the enrichment view instead. A draft you delete (not skip) within 14 days of its note comes back; skipped and approved drafts stay in the table and don't. Duet must write plain text notes in the exact formats below, with the marker as the first line. HTML-wrapped notes are tolerated.
+
+The enrichment note:
+
+```
+[CA enrich]
+status: matched | needs title rep | not found
+checked: YYYY-MM-DD
+---
+{what Duet found: the Database Opportunity Agent data, free text}
+```
+
+`status` must be one of the three values, and `checked` a plain date. Today's Bot block counts the newest `[CA enrich]` note per past client.
 
 ## Timing
 
@@ -52,13 +64,23 @@ Everything it writes is labeled CA.
 
 ## Routine 1: past-client enrichment, nightly 10:00 PM
 
-> Each night, take the next 25 contacts in Follow Up Boss whose source is Past Client and whose "CA Enrich Checked" field is empty, oldest first. For each, look up the person in TitlePro247 (use the browser; I'm already signed in). Write what you find into the Follow Up Boss fields listed in my Database Opportunity Agent instructions, set "CA Enrich Status" to matched, needs title rep, or not found, and set "CA Enrich Checked" to today's date. Don't change any other field, tag or stage, and don't contact anyone. When the batch is done, post one line here: how many you checked, matched, and need the title rep.
+> Each night, take the next 25 contacts in Follow Up Boss whose source is Past Client and who carry none of the tags "CA Enrich Matched", "CA Enrich Needs Title Rep" or "CA Enrich Not Found", oldest first. For each, look up the person in TitlePro247 (use the browser; I'm already signed in). Add exactly one of those three tags to the contact: "CA Enrich Matched" if you found them, "CA Enrich Needs Title Rep" if the title rep has to look, or "CA Enrich Not Found". Then write a Follow Up Boss note on the contact with the subject "CA enrich" and this exact body format, with what you found from my Database Opportunity Agent instructions below the line:
+>
+> ```
+> [CA enrich]
+> status: matched | needs title rep | not found
+> checked: YYYY-MM-DD
+> ---
+> {what you found}
+> ```
+>
+> Use one status, lower case, and today's date. Don't change any field, stage or other tag, and don't contact anyone. When the batch is done, post one line here: how many you checked, matched, and need the title rep.
 
 Sign in to TitlePro247 in Duet's browser yourself; Duet doesn't hold the password.
 
 ## Routine 2: quiet-deal follow-up drafts, weekdays 7:30 AM
 
-> Each weekday morning, find Follow Up Boss contacts tagged "CA Quiet", sorted by the days over limit in their "CA Quiet Info" field, most first. Skip anyone who already has a note titled "CA bot draft" from the last 7 days. For up to 5 people, read their last few notes and emails and their stage, then write a short, plain follow-up email in my voice: no exclamation points, no em dashes, no salesy phrasing, and one clear next step. Save it as a Follow Up Boss note on that contact with the subject "CA bot draft" and this exact body format:
+> Each weekday morning, find Follow Up Boss contacts tagged "CA Quiet". There's no field to sort by, so put the ones with the oldest last note or email first. Skip anyone who already has a note titled "CA bot draft" from the last 7 days. For up to 5 people, read their last few notes and emails and their stage, then write a short, plain follow-up email in my voice: no exclamation points, no em dashes, no salesy phrasing, and one clear next step. Save it as a Follow Up Boss note on that contact with the subject "CA bot draft" and this exact body format:
 >
 > ```
 > [CA bot draft]
