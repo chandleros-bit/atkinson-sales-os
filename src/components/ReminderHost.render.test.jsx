@@ -160,6 +160,36 @@ describe('ReminderHost', () => {
     expect(card()).not.toBe(null)
   })
 
+  it('a fired event, once moved, closes its open card and fires again at its new time', async () => {
+    vi.setSystemTime(new Date(2026, 9, 29, 9, 25))
+    await mount()
+    expect(card()).not.toBe(null)
+    expect(updates).toHaveLength(1)
+    // Rescheduled to 10:30 from the record page: reminded_at is cleared.
+    DATA.rows = [event({ starts_at: new Date(2026, 9, 29, 10, 30).toISOString() })]
+    await act(async () => window.dispatchEvent(new CustomEvent('contact-events:changed')))
+    await act(async () => {})
+    expect(card()).toBe(null)
+    await advance(54 * 60_000) // 10:19
+    expect(card()).toBe(null)
+    await advance(60_000) // 10:20
+    expect(card()).not.toBe(null)
+    expect(card().textContent).toContain('Call in 10 min')
+    expect(notifications).toHaveLength(2)
+    expect(updates).toHaveLength(2)
+  })
+
+  it('a snoozed card whose event moved does not come back at the old time', async () => {
+    vi.setSystemTime(new Date(2026, 9, 29, 9, 22))
+    await mount()
+    await act(async () => button(card(), 'Snooze').click())
+    DATA.rows = [event({ starts_at: new Date(2026, 9, 29, 11, 0).toISOString() })]
+    await act(async () => window.dispatchEvent(new CustomEvent('contact-events:changed')))
+    await act(async () => {})
+    await advance(5 * 60_000)
+    expect(card()).toBe(null)
+  })
+
   it('shows the card without a desktop notification until the browser allows it', async () => {
     FakeNotification.permission = 'default'
     vi.setSystemTime(new Date(2026, 9, 29, 9, 25))

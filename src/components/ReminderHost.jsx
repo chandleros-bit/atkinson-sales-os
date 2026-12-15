@@ -14,6 +14,7 @@ import { openPerson } from './PersonSheet'
 import { timeLabel } from '../lib/calendar'
 import {
   dueReminders,
+  firedKey,
   fetchContactEvents,
   markReminded,
   onContactEventsChanged,
@@ -27,7 +28,9 @@ const SNOOZE_MS = 5 * 60_000
 const FIRED_KEY = 'os.reminders.fired'
 const FIRED_KEEP_MS = 2 * 86_400_000
 
-// Fired ids live in localStorage as { id: firedAtMs }, pruned after two days.
+// Fired reminders live in localStorage as { firedKey: firedAtMs } (id@starts_at,
+// so a moved event reminds again), pruned after two days. Entries stored as a
+// plain id before that are read the same way and still count (dueReminders).
 function readFired() {
   try {
     const raw = JSON.parse(window.localStorage.getItem(FIRED_KEY) || '{}')
@@ -37,15 +40,18 @@ function readFired() {
     return {}
   }
 }
-function writeFired(ids) {
+function writeFired(keys) {
   try {
     const fired = readFired()
-    for (const id of ids) fired[id] = Date.now()
+    for (const k of keys) fired[k] = Date.now()
     window.localStorage.setItem(FIRED_KEY, JSON.stringify(fired))
   } catch {
     // Private window or blocked storage: reminded_at still stops repeats.
   }
 }
+
+// The card's event is still loaded but now starts at another time.
+const movedNow = (card, rows) => rows.some((r) => r.id === card.id && r.starts_at !== card.starts_at)
 
 const notificationsSupported = () => typeof window !== 'undefined' && 'Notification' in window
 const nameOf = (e) => e.contacts?.name || 'contact'
@@ -74,6 +80,9 @@ export default function ReminderHost() {
   const [permission, setPermission] = useState(() => (notificationsSupported() ? window.Notification.permission : 'unsupported'))
   const fired = useRef(new Set())
   const snoozes = useRef(new Set())
+  // The latest rows, for a snooze timer set before a reload.
+  const latest = useRef(rows)
+  latest.current = rows
 
   const load = useCallback(async () => {
     const now = Date.now()
@@ -110,8 +119,8 @@ export default function ReminderHost() {
     const seen = new Set([...fired.current, ...Object.keys(readFired())])
     const due = dueReminders(rows, Date.now(), seen)
     if (!due.length) return
-    for (const e of due) fired.current.add(e.id)
-    writeFired(due.map((e) => e.id))
+    for (const e of due) fired.current.add(firedKey(e))
+    writeFired(due.map(firedKey))
     setCards((cs) => [...cs.filter((c) => !due.some((e) => e.id === c.id)), ...due])
     for (const e of due) {
       desktopNotify(e)
@@ -128,6 +137,14 @@ export default function ReminderHost() {
     return () => clearInterval(id)
   }, [check])
 
+  // An event moved to a new time closes its open card; it reminds again then.
+  useEffect(() => {
+    setCards((cs) => {
+      const keep = cs.filter((c) => !movedNow(c, rows))
+      return keep.length === cs.length ? cs : keep
+    })
+  }, [rows])
+
   // Snoozed timers die with the host.
   useEffect(() => () => snoozes.current.forEach(clearTimeout), [])
 
@@ -136,6 +153,7 @@ export default function ReminderHost() {
     remove(e.id)
     const t = setTimeout(() => {
       snoozes.current.delete(t)
+      if (movedNow(e, latest.current)) return
       setCards((cs) => (cs.some((c) => c.id === e.id) ? cs : [...cs, e]))
       desktopNotify(e)
     }, SNOOZE_MS)

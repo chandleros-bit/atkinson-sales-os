@@ -120,13 +120,19 @@ export function toCalendarEvent(row) {
   }
 }
 
+// What a shown reminder is remembered by: the event and its start, so an
+// event moved to a new time (moveFollowUpEvent) reminds again.
+export const firedKey = (e) => `${e.id}@${e.starts_at}`
+
 // Scheduled events whose reminder window is open at `now`: from remind_min
-// before the start until REMIND_GRACE_MIN after it. firedIds: ids this browser
-// already showed (the reminded_at write may not have landed yet).
+// before the start until REMIND_GRACE_MIN after it. firedIds: firedKey()s this
+// browser already showed (the reminded_at write may not have landed yet). A
+// plain id, stored before keys carried the start, still counts as fired.
 export function dueReminders(rows, now = Date.now(), firedIds = new Set()) {
   const t = new Date(now).getTime()
   return (rows || []).filter((e) => {
-    if (e.status !== 'scheduled' || e.remind_min == null || e.reminded_at || firedIds.has(e.id)) return false
+    if (e.status !== 'scheduled' || e.remind_min == null || e.reminded_at) return false
+    if (firedIds.has(firedKey(e)) || firedIds.has(e.id)) return false
     const start = new Date(e.starts_at).getTime()
     return t >= start - e.remind_min * 60000 && t < start + REMIND_GRACE_MIN * 60000
   })

@@ -29,6 +29,7 @@ import {
   crmNoteBody,
   eventWhenLabel,
   dueReminders,
+  firedKey,
   defaultStartTime,
   startsIn,
   REMIND_GRACE_MIN,
@@ -173,6 +174,17 @@ describe('dueReminders', () => {
     expect(dueReminders([{ ...ev, reminded_at: '2026-10-29T13:20:00Z' }], now)).toEqual([])
     expect(dueReminders([ev], now, new Set(['e1']))).toEqual([])
     expect(dueReminders([{ ...ev, status: 'canceled' }], now)).toEqual([])
+  })
+
+  it('a fired reminder is keyed by id and start, so a moved event reminds again', () => {
+    const now = at(9, 25)
+    expect(firedKey(ev)).toBe(`e1@${ev.starts_at}`)
+    expect(dueReminders([ev], now, new Set([firedKey(ev)]))).toEqual([])
+    // Moved from 9:00 to 9:30: the 9:00 key does not cover the new time.
+    const old = { ...ev, starts_at: local(2026, 10, 29, 9, 0).toISOString() }
+    expect(dueReminders([ev], now, new Set([firedKey(old)]))).toEqual([ev])
+    // A plain id stored before keys had a start still counts as fired.
+    expect(dueReminders([ev], now, new Set(['e1']))).toEqual([])
   })
 
   it('a zero-minute reminder fires at the start', () => {
