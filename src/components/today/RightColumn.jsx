@@ -11,7 +11,7 @@ const LABEL = { bay: 'Bayway calls', mpg: 'MPG outreach' }
 const card = 'cc-card rounded-card border border-line bg-panel p-4 shadow-card'
 const head = 'mb-2 text-micro font-semibold uppercase tracking-[.5px] text-dim'
 
-export default function RightColumn({ numbers, quiet = [], drafts = [], now }) {
+export default function RightColumn({ numbers, quiet = [], drafts = [], enrich = null, now }) {
   return (
     <aside aria-label="Today's numbers and more" className="flex min-w-0 flex-col gap-4">
       <section className={card}>
@@ -62,6 +62,14 @@ export default function RightColumn({ numbers, quiet = [], drafts = [], now }) {
         <Link to="/?list=drafts" className="text-body font-semibold text-link">
           {drafts.length} draft{drafts.length === 1 ? '' : 's'} waiting
         </Link>
+        {enrich?.line && (
+          <>
+            <div className="mt-2 text-body text-muted">{enrich.line}</div>
+            <div data-enrich-bar className="mt-1 h-1.5 rounded-full bg-[color:var(--line)]">
+              <div className="h-1.5 rounded-full bg-[color:var(--heading)]" style={{ width: `${enrich.pct}%` }} />
+            </div>
+          </>
+        )}
       </section>
 
       <section className={card}>

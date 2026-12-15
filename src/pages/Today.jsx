@@ -326,7 +326,7 @@ export default function Today() {
           {hint && q.ready && batch.length > 0 && <div className="px-4 pb-3 text-caption text-dim">Swipe right when done. Swipe left to push to tomorrow.</div>}
         </section>
 
-        <RightColumn numbers={data.numbers} quiet={data.quiet || []} drafts={data.drafts || []} now={data.now} />
+        <RightColumn numbers={data.numbers} quiet={data.quiet || []} drafts={data.drafts || []} enrich={data.enrich} now={data.now} />
       </div>
 
       {outcome && (

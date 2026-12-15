@@ -131,6 +131,13 @@ describe('Today', () => {
     expect(host.querySelector('[data-row="draft:d1"]')).not.toBeNull()
   })
 
+  it("shows last night's enrichment in the Bot block", async () => {
+    DATA = make({ enrich: { line: 'Last night: 25 checked, 19 matched, 6 need the title rep', pct: 14 } })
+    await render()
+    expect(host.querySelector('[data-bot-block]').textContent).toContain('Last night: 25 checked, 19 matched, 6 need the title rep')
+    expect(host.querySelector('[data-enrich-bar]')).not.toBeNull()
+  })
+
   it('a hand-off reviews in the Drafts page', async () => {
     await render()
     const link = [...host.querySelectorAll('[data-row="draft:d1"] a')].find((a) => a.textContent === 'Review')
