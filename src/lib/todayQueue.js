@@ -22,6 +22,7 @@ export const GROUPS = [
   { key: 'today', label: 'Due today' },
 ]
 const RANK = { handed: 0, replied: 1, overdue: 2, today: 3 }
+export const GROUP_RANK = RANK
 export const groupOf = (key) => GROUPS.find((g) => g.key === key)
 
 export const SAVED_LISTS = [
