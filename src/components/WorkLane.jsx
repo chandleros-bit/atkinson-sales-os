@@ -406,7 +406,8 @@ function GroupTitle({ g, count, children }) {
 // info(item) -> { loan, value } (Workbench). openKey / onOpenKey: Workbench can
 // open a file (Next up, Start first file); order: the Files items in the day's
 // order, for Done and next file. onFinished(item): after a "When done" in the
-// sheet succeeds (Today clears the row).
+// sheet fully succeeds (Today clears the row); not after an error or a
+// partial CRM result.
 export default function WorkLane({ groups, onChanged, info = null, openKey = null, onOpenKey = null, order = null, sheetOnly = false, onFinished = null }) {
   const flags = useWritebackFlags()
   // The assistant login can't move stages (estimate sent, review outcomes).
@@ -443,7 +444,10 @@ export default function WorkLane({ groups, onChanged, info = null, openKey = nul
     if (summary.tone === 'ok') await record(item, null, extra)
     setBusy(null)
     if (summary.tone !== 'error') onChanged?.()
-    // Done in the CRM, even if the dashboard's own record failed.
+    // True only when every CRM step succeeded ('ok'); the dashboard's own
+    // work_items record failing still counts, since the CRM has it. A partial
+    // result (the CRM did some steps, not all) is false: the caller keeps the
+    // item, so the missing step can be finished from the sheet.
     return summary.tone === 'ok'
   }
 

@@ -3,7 +3,7 @@
 // and the day's numbers on the right. ?list=<key> filters to a saved list,
 // which keeps its own batch (the main queue's batch survives a visit there).
 // Nothing about the batch is resolved or saved until every source has loaded
-// (data.ready): a half-loaded queue would form, and save, the wrong batch.
+// (data.ready; useTodayBatch.js owns that state).
 // A call logged anywhere (PostCallHost, the Dialer: call:logged) clears that
 // contact's call rows. Files that finish in a CRM (estimates, Zoho tasks) go
 // through the Open file sheet; only local kinds are marked done here.
@@ -11,9 +11,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useTodayData } from '../lib/useTodayData'
 import { useWorkbenchDay } from '../lib/useWorkbenchDay'
-import { GROUPS, SAVED_LISTS, visibleQueue } from '../lib/todayQueue'
-import { resolveBatch, markDone, loadBatchState, saveBatchState } from '../lib/todayBatch'
-import { snoozeItem, isSnoozed } from '../lib/snooze'
+import { GROUPS, SAVED_LISTS } from '../lib/todayQueue'
+import { useTodayBatch } from '../lib/useTodayBatch'
+import { snoozeItem } from '../lib/snooze'
 import { loadCallTask } from '../lib/callTask'
 import { onCallLogged } from '../lib/callLogged'
 import { nextUpModel } from '../lib/workNext'
@@ -115,42 +115,8 @@ export default function Today() {
   const [openKey, setOpenKey] = useState(null)
   const [dialRun, setDialRun] = useState(null)
   const [wrapping, setWrapping] = useState(false)
-  const [lines, setLines] = useState([])
 
-  // ---- The batch (todayBatch.js). batchState is what's saved; r is today's
-  // resolution of it against the visible queue, once the data is ready.
-  const [batchState, setBatchState] = useState(loadBatchState)
-  const savedJson = useRef(JSON.stringify(batchState ?? null))
-  const keep = (s) => {
-    savedJson.current = JSON.stringify(s)
-    setBatchState(s)
-    saveBatchState(s)
-  }
-  const done = useMemo(() => new Set(batchState?.day === day && Array.isArray(batchState.done) ? batchState.done : []), [batchState, day])
-  const visible = useMemo(
-    () => visibleQueue(data.items, { list, snoozes: data.snoozes, done, now: data.now }),
-    [data.items, data.snoozes, list, done, data.now],
-  )
-  const r = useMemo(() => (data.ready ? resolveBatch(visible, batchState, day, view) : null), [data.ready, visible, batchState, day, view])
-  // Save a batch that formed or changed. Keyed on the serialized state, so
-  // saving it back (which resolves to the same state) doesn't loop.
-  const resolvedJson = r ? JSON.stringify(r.state) : null
-  useEffect(() => {
-    if (!resolvedJson || resolvedJson === savedJson.current) return
-    const s = JSON.parse(resolvedJson)
-    savedJson.current = resolvedJson
-    setBatchState(s)
-    saveBatchState(s)
-  }, [resolvedJson])
-
-  const finishKeys = (itemKeys, line) => {
-    let s = r?.state || batchState || { day, done: [], views: {} }
-    for (const k of itemKeys) s = markDone(s, k)
-    keep(s)
-    if (line) setLines((l) => [...l, line])
-    window.dispatchEvent(new Event('today:changed'))
-  }
-  const finish = (item, line) => finishKeys([item.key], line)
+  const q = useTodayBatch({ ready: data.ready, items: data.items, snoozes: data.snoozes, view, day, now: data.now })
 
   const openOutcome = (item) => {
     setOutcome({ item, task: undefined })
@@ -161,29 +127,21 @@ export default function Today() {
     if (item.kind === 'call') return openOutcome(item)
     if (item.kind === 'file') {
       if (!LOCAL_DONE.has(item.src?.kind)) return setOpenKey(item.src?.key || null)
-      const { error } = await saveWorkItem(item.src, { status: 'done' })
-      if (error) return showToast({ tone: 'error', text: `Couldn't save: ${error.message}` })
+      if (!q.startLocal(item.key)) return undefined
+      let res
+      try {
+        res = await saveWorkItem(item.src, { status: 'done' })
+      } finally {
+        q.endLocal(item.key)
+      }
+      if (res?.error) return showToast({ tone: 'error', text: `Couldn't save: ${res.error.message}` })
     }
-    finish(item)
+    q.finishKeys([item.key])
   }
 
-  // Snoozed rows hide at once (pending) until the snoozes reload with them;
-  // a failed snooze brings the row back. inFlight stops a second snooze of
-  // the same row before the first returns.
-  const [pending, setPending] = useState(() => new Set())
-  const inFlight = useRef(new Set())
-  const unpend = (key) => setPending((p) => (p.has(key) ? new Set([...p].filter((k) => k !== key)) : p))
-  useEffect(() => {
-    const byKey = new Map((data.snoozes || []).map((sn) => [sn.item_key, sn]))
-    setPending((p) => {
-      const left = [...p].filter((k) => !isSnoozed(byKey.get(k), data.now))
-      return left.length === p.size ? p : new Set(left)
-    })
-  }, [data.snoozes, data.now])
+  // The row hides at once; a failed snooze brings it back (useTodayBatch).
   const onSnooze = async (item, choice, picked) => {
-    if (inFlight.current.has(item.key)) return
-    inFlight.current.add(item.key)
-    setPending((p) => new Set([...p, item.key]))
+    if (!q.startSnooze(item.key)) return
     const current = (data.snoozes || []).find((s) => s.item_key === item.key) || null
     let res
     try {
@@ -191,11 +149,8 @@ export default function Today() {
     } catch (e) {
       res = { error: e }
     }
-    inFlight.current.delete(item.key)
-    if (!res?.until) {
-      unpend(item.key)
-      return showToast({ tone: 'error', text: `Couldn't snooze: ${res?.error?.message || 'unknown error'}` })
-    }
+    q.endSnooze(item.key, !!res?.until)
+    if (!res?.until) return showToast({ tone: 'error', text: `Couldn't snooze: ${res?.error?.message || 'unknown error'}` })
     window.dispatchEvent(new Event('today:changed'))
     if (res.error) {
       const what = item.kind === 'file' ? "the file's check-back day" : 'the dial list'
@@ -204,15 +159,14 @@ export default function Today() {
   }
 
   const morning = useWorkbenchDay({ lists: data.lists, ready: data.ready, create: true, morning: null })
-  const batch = (r?.batch || []).filter((i) => !pending.has(i.key))
-  const left = r ? r.left - visible.filter((i) => pending.has(i.key)).length : 0
+  const { batch, left } = q
   const top = batch[0] || null
   const hint = useSwipeHint(phone, day)
   const chips = top && (top.kind === 'call' || top.kind === 'file') ? nextUpModel(top.src)?.chips || [] : []
   const context = chips.length ? chips.slice(0, 3).join(' · ') : null
   const dialable = batch.filter((i) => i.kind === 'call' && i.dial).map((i) => i.dial)
   const d = new Date(data.now)
-  const pct = r && batch.length + r.doneCount ? Math.round((r.doneCount / (batch.length + r.doneCount)) * 100) : 0
+  const pct = batch.length + q.doneCount ? Math.round((q.doneCount / (batch.length + q.doneCount)) * 100) : 0
 
   // ---- End-of-day wrap, as Workbench builds it.
   const index = useMemo(() => valueIndex(data.forecast || {}), [data.forecast])
@@ -221,7 +175,7 @@ export default function Today() {
     ? buildWrap({
         saved: morning.saved,
         lists: data.lists || [],
-        filesDone: r?.doneCount ?? 0,
+        filesDone: q.doneCount,
         callsLogged: data.touchedToday,
         moved: movedToday([...(data.dial?.rows || []), ...(data.work?.pipeline || [])], { now: data.now, valueOf: (id) => itemValue({ id }, index) }),
         hardOpen: (data.hard || []).length,
@@ -233,7 +187,7 @@ export default function Today() {
   // Shift+D done and Shift+S snooze to tomorrow, on the top row; never while
   // typing or with a sheet open (Workbench's guard).
   const keys = useRef({})
-  keys.current = { top, onDone, onSnooze, items: data.items, finishKeys }
+  keys.current = { top, onDone, onSnooze, clearContact: q.clearContact }
   useEffect(() => {
     const onKey = (e) => {
       const { top: t, onDone: done, onSnooze: snooze } = keys.current
@@ -253,9 +207,7 @@ export default function Today() {
   useEffect(
     () =>
       onCallLogged(({ contactId, line }) => {
-        const { items, finishKeys: clear } = keys.current
-        const hit = (items || []).filter((i) => i.kind === 'call' && i.contactId === contactId).map((i) => i.key)
-        if (hit.length) clear(hit, line)
+        keys.current.clearContact(contactId, line)
       }),
     [],
   )
@@ -265,7 +217,7 @@ export default function Today() {
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <div className="text-ui text-dim">{d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</div>
-          <h1 className="text-display font-semibold text-heading">{phone && r ? `Today · ${left} left` : 'Today'}</h1>
+          <h1 className="text-display font-semibold text-heading">{phone && q.ready ? `Today · ${left} left` : 'Today'}</h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button data-wrap-open variant={wrapDue(data.lists, data.now) && !closed ? 'primary' : 'secondary'} onClick={() => setWrapping(true)}>
@@ -298,11 +250,11 @@ export default function Today() {
         <section className="cc-card min-w-0 rounded-card border border-line bg-panel shadow-card" aria-label="Queue">
           <div className="flex flex-wrap items-center gap-3 rounded-t-card bg-panel2 px-4 py-3">
             <span data-left className="text-lead font-semibold">
-              {r ? `${left} left` : 'Loading'}
+              {q.ready ? `${left} left` : 'Loading'}
             </span>
-            {r && (
+            {q.ready && (
               <span data-done-today className="text-body text-dim">
-                {r.doneCount} done today
+                {q.doneCount} done today
               </span>
             )}
             <div data-batch-bar className="h-1.5 min-w-[120px] flex-1 rounded-full bg-[color:var(--line)]">
@@ -314,9 +266,14 @@ export default function Today() {
               </button>
             )}
           </div>
-          {data.extraError && r && <div className="border-t border-line px-4 py-2 text-caption text-warn-ink">Some items may be missing: {data.extraError}</div>}
+          {q.stale && data.error && (
+            <div data-queue-error className="border-t border-line px-4 py-2 text-caption text-neg-ink">
+              Couldn&apos;t refresh the queue: {data.error}. Showing the last batch.
+            </div>
+          )}
+          {data.extraError && q.ready && <div className="border-t border-line px-4 py-2 text-caption text-warn-ink">Some items may be missing: {data.extraError}</div>}
 
-          {!r ? (
+          {!q.ready ? (
             data.error && !data.loading ? (
               <div className="m-3 rounded-lg border border-neg-line bg-neg-bg px-3 py-2 text-body text-neg-ink">Couldn&apos;t load the queue: {data.error}</div>
             ) : (
@@ -328,7 +285,7 @@ export default function Today() {
             <div className="px-4 py-10 text-center text-ui text-muted">Nothing left. Nice work.</div>
           ) : (
             <div className="pb-1">
-              {r.n > 1 && <div className={`px-4 pt-3 ${label} text-dim`}>Batch {r.n}</div>}
+              {q.n > 1 && <div className={`px-4 pt-3 ${label} text-dim`}>Batch {q.n}</div>}
               {GROUPS.map((g) => {
                 const rows = batch.filter((i) => i.group === g.key)
                 if (!rows.length) return null
@@ -353,14 +310,14 @@ export default function Today() {
               })}
             </div>
           )}
-          {lines.length > 0 && (
+          {q.lines.length > 0 && (
             <div className="border-t border-line px-4 py-3 text-body text-muted">
-              {lines.map((l, i) => (
+              {q.lines.map((l, i) => (
                 <div key={`${i}:${l}`}>{l}</div>
               ))}
             </div>
           )}
-          {hint && r && batch.length > 0 && <div className="px-4 pb-3 text-caption text-dim">Swipe right when done. Swipe left to push to tomorrow.</div>}
+          {hint && q.ready && batch.length > 0 && <div className="px-4 pb-3 text-caption text-dim">Swipe right when done. Swipe left to push to tomorrow.</div>}
         </section>
 
         <RightColumn numbers={data.numbers} quiet={data.quiet || []} drafts={data.drafts || []} now={data.now} />
@@ -371,7 +328,7 @@ export default function Today() {
           item={outcome.item}
           task={outcome.task}
           onClose={() => setOutcome(null)}
-          onLogged={({ line } = {}) => finish(outcome.item, line)}
+          onLogged={({ line } = {}) => q.clearContact(outcome.item.contactId, line)}
         />
       )}
       <WorkLane
@@ -380,7 +337,8 @@ export default function Today() {
         openKey={openKey}
         onOpenKey={setOpenKey}
         onChanged={data.work?.reload}
-        onFinished={(file) => finishKeys([file.key])}
+        order={batch.filter((i) => i.kind === 'file').map((i) => i.src)}
+        onFinished={(file) => q.finishKeys([file.key])}
       />
       {dialRun && (
         <Dialer

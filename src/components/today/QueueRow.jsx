@@ -3,7 +3,7 @@
 // Done, left is Tomorrow morning (section 9). A swipe only starts on a mostly
 // sideways drag past a few pixels, so a tap or a vertical scroll never
 // swipes, and the click that follows a swipe is swallowed.
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { buttonClass } from '../ui/Button'
 import Icon from '../Icon'
@@ -31,19 +31,26 @@ function age(item, now) {
 }
 const toneCls = { neg: 'text-neg-ink', warn: 'text-warn-ink', dim: 'text-dim' }
 
-function SnoozeMenu({ onPick, night }) {
+// A disclosure: the trigger shows or hides the four choices. Opening moves
+// focus to the first choice; Escape or a choice returns it to the trigger; a
+// press outside just closes it.
+function SnoozeMenu({ name, onPick, night }) {
   const [open, setOpen] = useState(false)
   const [picking, setPicking] = useState(false)
   const box = useRef(null)
-  // Closes on a press outside it and on Escape.
+  const trigger = useRef(null)
+  const panel = useRef(null)
+  const id = useId()
+  const close = (refocus) => {
+    setOpen(false)
+    setPicking(false)
+    if (refocus) trigger.current?.focus()
+  }
   useEffect(() => {
     if (!open) return undefined
-    const close = () => {
-      setOpen(false)
-      setPicking(false)
-    }
-    const onDown = (e) => box.current && !box.current.contains(e.target) && close()
-    const onKey = (e) => e.key === 'Escape' && close()
+    panel.current?.querySelector('button')?.focus()
+    const onDown = (e) => box.current && !box.current.contains(e.target) && close(false)
+    const onKey = (e) => e.key === 'Escape' && close(true)
     document.addEventListener('pointerdown', onDown)
     document.addEventListener('keydown', onKey)
     return () => {
@@ -53,22 +60,30 @@ function SnoozeMenu({ onPick, night }) {
   }, [open])
   return (
     <div ref={box} className="relative">
-      <button type="button" aria-label="Snooze" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)} className={night ? nightPill : round}>
+      <button
+        ref={trigger}
+        type="button"
+        aria-label={`Snooze: ${name}`}
+        aria-expanded={open}
+        aria-controls={open ? id : undefined}
+        onClick={() => (open ? close(false) : setOpen(true))}
+        className={night ? nightPill : round}
+      >
         {night ? 'Snooze' : <Icon name="clock" size={16} />}
       </button>
       {open && (
-        <div role="menu" className="absolute right-0 top-full z-20 mt-1 w-52 rounded-lg border border-line bg-panel p-1 text-[color:var(--text)] shadow-float">
+        <div ref={panel} id={id} data-snooze-menu className="absolute right-0 top-full z-20 mt-1 w-52 rounded-lg border border-line bg-panel p-1 text-[color:var(--text)] shadow-float">
           {SNOOZE_CHOICES.map((c) =>
             c.key === 'pick' && picking ? (
               <input
                 key="date"
                 type="date"
                 aria-label="Snooze until"
+                autoFocus
                 className="w-full rounded-md border border-line2 px-2 py-2 text-body"
                 onChange={(e) => {
                   if (!e.target.value) return
-                  setOpen(false)
-                  setPicking(false)
+                  close(true)
                   onPick('pick', e.target.value)
                 }}
               />
@@ -76,10 +91,10 @@ function SnoozeMenu({ onPick, night }) {
               <button
                 key={c.key}
                 type="button"
-                role="menuitem"
+                data-snooze-choice={c.key}
                 onClick={() => {
                   if (c.key === 'pick') return setPicking(true)
-                  setOpen(false)
+                  close(true)
                   onPick(c.key)
                 }}
                 className="min-h-[40px] w-full rounded-md px-3 text-left text-body hover:bg-hoverbg"
@@ -154,10 +169,12 @@ function useSwipe(on, onSwipe, right = true) {
       },
       onPointerUp: (e) => end(e, false),
       onPointerCancel: (e) => end(e, true),
-      // The click after a swipe would press whatever button was under it.
+      // The pointer click after a swipe would press whatever button was under
+      // it. A keyboard press (detail 0) is never eaten.
       onClickCapture: (e) => {
         if (!swallow.current) return
         swallow.current = false
+        if (e.detail === 0) return
         e.preventDefault()
         e.stopPropagation()
       },
@@ -216,11 +233,11 @@ export default function QueueRow({ item, next = false, context = null, now, onDo
               </button>
             )}
             {canDone && (
-              <button type="button" aria-label="Done" onClick={() => onDone(item)} className={nightPill}>
+              <button type="button" aria-label={`Done: ${item.name}`} onClick={() => onDone(item)} className={nightPill}>
                 Done
               </button>
             )}
-            <SnoozeMenu night onPick={(c, p) => onSnooze(item, c, p)} />
+            <SnoozeMenu night name={item.name} onPick={(c, p) => onSnooze(item, c, p)} />
           </div>
         </div>
       </div>
@@ -250,11 +267,11 @@ export default function QueueRow({ item, next = false, context = null, now, onDo
             </button>
           )}
           {canDone && (
-            <button type="button" aria-label="Done" onClick={() => onDone(item)} className={round}>
+            <button type="button" aria-label={`Done: ${item.name}`} onClick={() => onDone(item)} className={round}>
               <Icon name="check" size={16} />
             </button>
           )}
-          <SnoozeMenu onPick={(c, p) => onSnooze(item, c, p)} />
+          <SnoozeMenu name={item.name} onPick={(c, p) => onSnooze(item, c, p)} />
         </div>
       </div>
     </div>
