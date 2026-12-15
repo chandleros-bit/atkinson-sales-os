@@ -15,6 +15,7 @@
     "opportunity-nightly": { "verifyJwt": false, "caller": "pg_cron (x-cron-secret)" },
     "outlook-sync": { "verifyJwt": false, "caller": "pg_cron (x-cron-secret)" },
     "pmms-refresh": { "verifyJwt": false, "caller": "pg_cron (x-cron-secret)" },
+    "quiet-publish": { "verifyJwt": false, "caller": "pg_cron (x-cron-secret) or the owner's Run now; denyUnlessCron with allowOwner" },
     "score-fub-leads": { "verifyJwt": false, "caller": "pg_cron (x-cron-secret)" },
     "sheets-docs-sync": { "verifyJwt": false, "caller": "pg_cron (x-cron-secret)" },
     "slack-alerts": { "verifyJwt": false, "caller": "pg_cron (x-cron-secret)" },

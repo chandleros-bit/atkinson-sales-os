@@ -165,7 +165,8 @@ export default function Today() {
 
   const morning = useWorkbenchDay({ lists: data.lists, ready: data.ready, create: true, morning: null })
   const { batch, left } = q
-  const top = batch[0] || null
+  // Hand-offs are plain rows, never the night next-up card.
+  const top = batch.find((i) => i.kind !== 'handoff') || null
   const hint = useSwipeHint(phone, day)
   const chips = top && (top.kind === 'call' || top.kind === 'file') ? nextUpModel(top.src)?.chips || [] : []
   const context = chips.length ? chips.slice(0, 3).join(' · ') : null
@@ -301,8 +302,8 @@ export default function Today() {
                       <QueueRow
                         key={item.key}
                         item={item}
-                        next={item.key === top.key}
-                        context={item.key === top.key ? context : null}
+                        next={!!top && item.key === top.key}
+                        context={top && item.key === top.key ? context : null}
                         now={data.now}
                         phone={phone}
                         onDone={onDone}
@@ -325,7 +326,7 @@ export default function Today() {
           {hint && q.ready && batch.length > 0 && <div className="px-4 pb-3 text-caption text-dim">Swipe right when done. Swipe left to push to tomorrow.</div>}
         </section>
 
-        <RightColumn numbers={data.numbers} quiet={data.quiet || []} drafts={data.drafts || []} now={data.now} />
+        <RightColumn numbers={data.numbers} quiet={data.quiet || []} drafts={data.drafts || []} enrich={data.enrich} now={data.now} />
       </div>
 
       {outcome && (

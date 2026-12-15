@@ -105,9 +105,9 @@ export function timelineItems({ activities, stageEvents } = {}) {
 export function visibleItems(items, tab, showSync) {
   const list = items || []
   const syncCount = list.filter((i) => i.kind === 'sync').length
-  // Appointments and bot notes stay in Conversation on purpose (bot notes are
-  // notes, and also show on the Notes tab).
-  if (tab === 'notes') return { items: list.filter((i) => i.type === 'note' || i.type === 'bot_note'), syncCount }
+  // Appointments and bot notes stay in Conversation on purpose; bot notes are
+  // not human notes, so the Notes tab leaves them out.
+  if (tab === 'notes') return { items: list.filter((i) => i.type === 'note'), syncCount }
   if (tab === 'tasks' || tab === 'files') return { items: [], syncCount }
   return { items: showSync ? list : list.filter((i) => i.kind !== 'sync'), syncCount }
 }

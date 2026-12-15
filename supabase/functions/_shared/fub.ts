@@ -78,10 +78,13 @@ export async function fetchPipelinesAndStages() {
   return json.pipelines || json._embedded?.pipelines || []
 }
 
+// FUB leaves custom fields off /people unless asked (CA Enrich Status and friends).
+export const PEOPLE_FIELDS = 'allFields'
+
 export async function fetchPeople(sinceIso) {
   return fubList(
     '/people',
-    sinceIso ? { sort: 'updated', updatedAfter: sinceIso } : { sort: 'updated' },
+    sinceIso ? { sort: 'updated', updatedAfter: sinceIso, fields: PEOPLE_FIELDS } : { sort: 'updated', fields: PEOPLE_FIELDS },
     (json) => json.people || json._embedded?.people || [],
   )
 }
@@ -108,8 +111,10 @@ export async function fetchDealById(id) {
   return fubGet(`/deals/${id}`)
 }
 
-export async function fetchPersonById(id) {
-  return fubGet(`/people/${id}`)
+// Pass { fields: PEOPLE_FIELDS } when the person is stored into contacts (raw
+// must carry custom fields); owner/assignee checks need no custom fields.
+export async function fetchPersonById(id, { fields } = {}) {
+  return fubGet(`/people/${id}`, fields ? { fields } : {})
 }
 
 // --- Mapping helpers: FUB shape -> our normalized tables -------------------

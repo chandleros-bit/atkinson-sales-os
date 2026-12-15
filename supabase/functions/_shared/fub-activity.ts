@@ -9,6 +9,7 @@
 // shape to sync_log.message on error to make that first-pass adjustment fast.
 
 import { fubGet } from './fub.ts'
+import { isBotDraftBody } from './bot-draft.ts'
 
 // Paginate a FUB activity list endpoint. `listKeys` are candidate top-level
 // array keys (FUB casing varies by resource); the first present wins.
@@ -150,7 +151,9 @@ export function mapActivity(rec, type, contactIdByExternal, { myEmails = [] } = 
     // Namespaced so numeric ids reused across endpoints don't collide under
     // the unique(source_crm, external_id) constraint on `activities`.
     external_id: `${type}-${rec.id}`,
-    type,
+    // A Duet draft note is not a human touch (spec 2026-12-10 Duet): same
+    // note-<id> key on every path, type bot_note.
+    type: type === 'note' && isBotDraftBody(rec.body) ? 'bot_note' : type,
     direction:
       // Texts use the payload flag only: a phone number is never in his
       // email list, so the sender comparison would mislabel them.

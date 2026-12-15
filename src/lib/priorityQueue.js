@@ -12,6 +12,7 @@ import { dueDayKey } from './tasks'
 import { isLostStage } from './pipeline'
 import { isCadenceStage } from './dialList'
 import { effectiveHot, temperatureRank } from './leadRatings'
+import { humanTouchAt } from '../../supabase/functions/_shared/quiet-core.ts'
 
 export const BUCKETS = [
   { id: 'reached_out', label: 'They reached out' },
@@ -99,7 +100,6 @@ export function stuckDaysFor(stage, rules) {
 }
 
 const ms = (iso) => (iso ? new Date(iso).getTime() : NaN)
-const later = (a, b) => (!a ? b || null : !b ? a : ms(a) >= ms(b) ? a : b)
 
 // Whole local calendar days from `iso` to `now` (0 = same day).
 function daysSince(iso, now) {
@@ -112,12 +112,8 @@ function overdueDays(dueIso, now) {
   return keyDaysBetween(dueDayKey(dueIso), dayKey(new Date(now).toISOString()))
 }
 
-// Latest human touch: logged outbound call / note / appointment or inbound
-// call, plus (opt-in) the CRM's own last-activity date. Never last_touch_at.
-export function humanTouchAt(row, rules) {
-  const logged = later(row.last_outbound_at, row.last_inbound_at)
-  return rules.use_crm_last_activity_fallback ? later(logged, row.crm_last_activity_at) : logged
-}
+// Latest human touch lives in quiet-core (shared with the edge functions).
+export { humanTouchAt }
 
 function isExcluded(row) {
   return isLostStage(row.stage) || /nurture/i.test(row.stage || '')

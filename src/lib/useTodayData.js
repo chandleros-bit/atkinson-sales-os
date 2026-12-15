@@ -15,6 +15,7 @@ import { useForecast } from './useForecastInputs'
 import { loadDrafts } from './drafts'
 import { loadPicks, centralToday } from './opportunities'
 import { loadSnoozes } from './snooze'
+import { loadEnrichProgress, enrichLine, enrichPct } from './enrichProgress'
 import { fetchTouchesForDay, onTouchesChanged } from './mpgTouches'
 import { localDateKey } from './crmActions'
 import { assembleToday, countVisitPlaces } from './todayData'
@@ -43,7 +44,7 @@ export function useTodayData() {
   const ratings = useLeadRatings()
   const forecast = useForecast()
   const replies = useReplies()
-  const [extra, setExtra] = useState({ drafts: [], picks: [], snoozes: [], visits: 0, loaded: false, error: null })
+  const [extra, setExtra] = useState({ drafts: [], picks: [], snoozes: [], visits: 0, enrich: null, loaded: false, error: null })
 
   // Only the latest load sets state, and none after unmount. A source that
   // fails keeps what it had, so a failed reload doesn't empty the queue; error
@@ -53,7 +54,7 @@ export function useTodayData() {
   const loadExtra = useCallback(async () => {
     const mine = ++seq.current
     const today = centralToday()
-    const [drafts, picks, snoozes, visits] = await Promise.allSettled([loadDrafts(), loadPicks({ since: today }), loadSnoozes(), countVisits()])
+    const [drafts, picks, snoozes, visits, enrich] = await Promise.allSettled([loadDrafts(), loadPicks({ since: today }), loadSnoozes(), countVisits(), loadEnrichProgress()])
     if (!alive.current || mine !== seq.current) return
     const ok = (r, keep) => (r.status === 'fulfilled' ? r.value : keep)
     setExtra((st) => ({
@@ -61,6 +62,7 @@ export function useTodayData() {
       picks: ok(picks, null)?.filter((p) => p.pick_date === today && p.status === 'pending') ?? st.picks,
       snoozes: ok(snoozes, st.snoozes),
       visits: ok(visits, st.visits),
+      enrich: ok(enrich, st.enrich),
       loaded: true,
       error: reasonOf(drafts) || reasonOf(picks) || reasonOf(snoozes),
     }))
@@ -128,6 +130,8 @@ export function useTodayData() {
     // Safe to resolve batches and save the day's order (useWorkbenchDay).
     ready: !loading && !error,
     snoozes: extra.snoozes,
+    // Duet's enrichment line and overall progress for the Bot block, or null.
+    enrich: extra.enrich ? { line: enrichLine(extra.enrich, now), pct: enrichPct(extra.enrich) } : null,
     rules: pq.rules,
     touchedToday: pq.touchedToday,
     forecast,
