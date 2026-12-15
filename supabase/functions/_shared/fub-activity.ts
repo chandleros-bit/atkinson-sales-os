@@ -110,15 +110,21 @@ const address = (v) => {
   const m = String(v).match(/<([^>]+)>/)
   return (m ? m[1] : String(v)).trim().toLowerCase()
 }
-export const emailFrom = (rec) => address(rec.from ?? rec.fromEmail ?? rec.sender ?? rec.fromAddress)
+export const emailFrom = (rec) => address(rec.from ?? rec.fromEmail ?? rec.sender ?? rec.fromAddress ?? rec.addresses?.from?.[0])
 
-// Direction of a FUB email or text. A payload flag wins; else the sender is
-// compared with his addresses. VERIFY on the first live email payload which
-// of these fields FUB sends, and trim this to it. Unknown shape -> null (the
-// reply rule then ignores the row, failing safe). With no list of his
+// Direction of a FUB email. FUB's email record carries `status`: 'Received'
+// is inbound, 'Sent' outbound, 'Failed' was never sent (null, not a touch).
+// FUB sends no sender (addresses.from is always empty), so status is the
+// source of truth; the flags and the sender comparison are fallbacks for
+// payloads without a status. Unknown shape -> null (the reply rule then
+// ignores the row, failing safe). With no list of his
 // addresses there is nothing to compare against, so that is null too: his own
 // mail must never be labelled inbound for lack of a list.
 export function emailDirection(rec, myEmails = []) {
+  const status = String(rec.status || '').toLowerCase()
+  if (status === 'received') return 'inbound'
+  if (status === 'sent') return 'outbound'
+  if (status === 'failed') return null
   if (rec.isIncoming === true || rec.incoming === true || rec.direction === 'inbound') return 'inbound'
   if (rec.isIncoming === false || rec.incoming === false || rec.direction === 'outbound') return 'outbound'
   const mine = (myEmails || []).map((s) => String(s).trim().toLowerCase()).filter(Boolean)

@@ -5,6 +5,11 @@
 -- duet bot's drafts are stored under their own type, so they aren't his
 -- touch. The app drops automated senders and done/snoozed rows.
 --
+-- FUB action-plan drips (raw.actionPlanId set) are automated: an outbound
+-- email or text with an actionPlanId is not his touch and does not clear a
+-- reply. FUB's email payload has no sender (addresses.from is empty) and its
+-- text is raw.bodyExcerpt.
+--
 -- from_email: Zoho sends `from` as an object ({ email }), FUB may send a plain
 -- string; raw->'from'->>'email' comes first, so both resolve.
 --
@@ -30,7 +35,8 @@ last_out as (
   from public.activities a
   where a.contact_id is not null
     and (
-      (a.type in ('email', 'text') and a.direction = 'outbound')
+      (a.type in ('email', 'text') and a.direction = 'outbound'
+        and coalesce(a.raw->>'actionPlanId', '') = '')
       or (a.type = 'call' and a.direction = 'outbound')
       or a.type = 'note'
     )
@@ -42,8 +48,8 @@ select
   i.business_id,
   i.occurred_at,
   i.notes as subject,
-  lower(coalesce(i.raw->'from'->>'email', i.raw->>'fromEmail', i.raw->>'from', i.raw->>'sender', '')) as from_email,
-  left(coalesce(i.raw->>'body', i.raw->>'content', i.raw->>'summary', ''), 400) as body,
+  lower(coalesce(i.raw->'from'->>'email', i.raw->'addresses'->'from'->>0, i.raw->>'fromEmail', i.raw->>'from', i.raw->>'sender', '')) as from_email,
+  left(coalesce(i.raw->>'bodyExcerpt', i.raw->>'body', i.raw->>'content', i.raw->>'summary', ''), 400) as body,
   c.name,
   c.email
 from last_in i

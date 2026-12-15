@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { mapActivity, occurredAt, snippet, callDirection, dedupeByExternalId, emailDirection, myEmailsFrom, emailPassPlan, nextEmailPassState, failureSummary, isNotFoundError, wideBudgetSpent, EMAIL_PASS_BUDGET_MS, isEmailEvent } from './fub-activity.ts'
+import { mapActivity, occurredAt, snippet, callDirection, dedupeByExternalId, emailDirection, emailFrom, myEmailsFrom, emailPassPlan, nextEmailPassState, failureSummary, isNotFoundError, wideBudgetSpent, EMAIL_PASS_BUDGET_MS, isEmailEvent } from './fub-activity.ts'
 
 describe('occurredAt', () => {
   it('prefers appointment date over created', () => {
@@ -224,4 +224,42 @@ it('a wide round always gets at least one fetch per run, then stops at the budge
   expect(wideBudgetSpent(1, EMAIL_PASS_BUDGET_MS + 30_000)).toBe(true)
   expect(wideBudgetSpent(5, EMAIL_PASS_BUDGET_MS - 1)).toBe(false)
   expect(wideBudgetSpent(5, EMAIL_PASS_BUDGET_MS)).toBe(true)
+})
+
+describe('FUB email status (live payload shape)', () => {
+  const map = new Map([['42', 'c-42']])
+  const base = { personId: 42, addresses: { from: [], to: ['x@y.com'], cc: [], bcc: [] }, actionPlanId: null }
+  const received = { ...base, id: 1, status: 'Received', subject: 'W-2s', bodyExcerpt: 'attached' }
+  const drip = { ...base, id: 2, status: 'Sent', subject: 'Checking in', bodyExcerpt: 'hi', actionPlanId: 5, emailTemplateId: 9 }
+  const failed = { ...base, id: 3, status: 'Failed', subject: 'Bounced' }
+
+  it('reads direction from status, case-insensitively', () => {
+    expect(emailDirection(received, [])).toBe('inbound')
+    expect(emailDirection(drip, [])).toBe('outbound')
+    expect(emailDirection(failed, ['chandler@baywayhtx.com'])).toBeNull()
+    expect(emailDirection({ status: 'received' }, [])).toBe('inbound')
+    expect(emailDirection({ status: 'SENT' }, [])).toBe('outbound')
+  })
+  it('status wins over flags and the sender', () => {
+    expect(emailDirection({ status: 'Received', isIncoming: false }, [])).toBe('inbound')
+    expect(emailDirection({ status: 'Failed', isIncoming: true }, [])).toBeNull()
+  })
+  it('emailFrom reads addresses.from[0] as a string or an object', () => {
+    expect(emailFrom({ addresses: { from: ['Marcus <m@gmail.com>'] } })).toBe('m@gmail.com')
+    expect(emailFrom({ addresses: { from: [{ email: 'M@Gmail.com' }] } })).toBe('m@gmail.com')
+    expect(emailFrom({ addresses: { from: [] } })).toBe('')
+  })
+  it('falls back to the sender when there is no status', () => {
+    const rec = { addresses: { from: ['chandler@baywayhtx.com'] } }
+    expect(emailDirection(rec, ['chandler@baywayhtx.com'])).toBe('outbound')
+  })
+  it('mapActivity keeps the subject in notes and the right direction', () => {
+    const r = mapActivity(received, 'email', map)
+    expect(r.notes).toBe('W-2s')
+    expect(r.direction).toBe('inbound')
+    expect(r.contact_id).toBe('c-42')
+    expect(mapActivity(drip, 'email', map).direction).toBe('outbound')
+    expect(mapActivity(drip, 'email', map).notes).toBe('Checking in')
+    expect(mapActivity(failed, 'email', map).direction).toBeNull()
+  })
 })

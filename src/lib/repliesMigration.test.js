@@ -14,6 +14,13 @@ describe('migration 0090', () => {
     expect(sql).not.toMatch(/bot_note/)
     expect(sql).toMatch(/o\.at is null or i\.occurred_at > o\.at/)
   })
+  it('an automated FUB drip (actionPlanId) is not his touch', () => {
+    expect(sql).toMatch(/coalesce\(a\.raw->>'actionPlanId', ''\) = ''/)
+  })
+  it('reads the FUB body excerpt first and the FUB from address', () => {
+    expect(sql).toMatch(/coalesce\(i\.raw->>'bodyExcerpt'/)
+    expect(sql).toMatch(/i\.raw->'addresses'->'from'->>0/)
+  })
   it('has the columns the app reads', () => {
     for (const col of ['i.id', 'i.contact_id', 'i.business_id', 'i.occurred_at', 'as subject', 'as from_email', 'as body', 'c.name', 'c.email']) {
       expect(sql).toContain(col)
