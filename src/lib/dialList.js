@@ -6,22 +6,22 @@
 //   attempt 1        as soon as the lead arrives
 //   attempt 2        3 hours after attempt 1 (next business morning if late)
 //   attempt 3        next business day, the other half of the day
-//   attempts 4, 5, 6 days 3, 5 and 8 after attempt 1, 9 AM
-//   Bayway after 6   "move to Nurture" (Chandler confirms; the OS never re-tags)
-//   MPG after 6      two weekly nurture calls, then cold every 30 days
+//   attempts 4, 5    days 3 and 5 after attempt 1, 9 AM
+//   Bayway after 5   "move to Nurture" (logging the fifth try parks it; spec 2026-12-10 Today)
+//   MPG after 5      two weekly nurture calls, then cold every 30 days
 //   Bayway parked    Nurture: 2 weekly calls then cold; Credit Repair: every 30 days
 import { temperatureRank } from './leadRatings'
 
 const HOUR = 3_600_000
 const DAY = 24 * HOUR
-export const ATTEMPTS = 6
+export const ATTEMPTS = 5
 const NURTURE_CALLS = 2
 const BAY_CADENCE = new Set(['New Lead', 'Attempted'])
 // MPG: not reached yet (mpg-stages.ts). Open means in contact, off the cadence.
 const MPG_CADENCE = new Set(['Not Contacted', 'Initial Lead Follow Up'])
 const PARKED = 'Nurture / Credit Repair'
 
-// Stages still on the 6-attempt call cadence. Their next step is the next
+// Stages still on the 5-attempt call cadence. Their next step is the next
 // attempt on the call list, so they carry no follow-up task and are never
 // "No next step" or "Stuck in stage". Stage names don't overlap between the
 // books, so book is optional.
@@ -31,7 +31,7 @@ export function isCadenceStage(stage, book) {
   return BAY_CADENCE.has(stage) || MPG_CADENCE.has(stage)
 }
 // The text offered after each attempt (dialTexts.js keys).
-const TEXT_AFTER = { 1: 'a1', 3: 'a3', 5: 'a5', 6: 'a6' }
+const TEXT_AFTER = { 1: 'a1', 3: 'a3', 5: 'a5' }
 
 const ms = (iso) => (iso ? new Date(iso).getTime() : null)
 
@@ -50,7 +50,7 @@ function dayAt(from, days, hour) {
   return businessDay(d.getTime())
 }
 
-// When attempt n (2..6) is due, from attempt 1's time.
+// When attempt n (2..5) is due, from attempt 1's time.
 export function attemptDue(n, firstAt) {
   const first = new Date(firstAt)
   if (n === 2) {
@@ -60,7 +60,6 @@ export function attemptDue(n, firstAt) {
   if (n === 3) return dayAt(firstAt, 1, first.getHours() < 12 ? 14 : 9)
   if (n === 4) return dayAt(firstAt, 3, 9)
   if (n === 5) return dayAt(firstAt, 5, 9)
-  if (n === 6) return dayAt(firstAt, 8, 9)
   return firstAt
 }
 

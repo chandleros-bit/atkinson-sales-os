@@ -257,7 +257,7 @@ export default function RecordPage({ id, layout = 'panel', onClose, onExpand, he
   const command = <CommandBox ref={box} rec={rec} biz={biz} nextTask={nextTask} targets={targets} limited={limited} />
   const sheet = (
     <>
-      {outcome && <OutcomeSheet person={{ id, name: person.name, biz, stage }} completeTaskId={outcome.completeTaskId} onClose={() => setOutcome(null)} />}
+      {outcome && <OutcomeSheet person={{ id, name: person.name, biz, stage, phone: person.phone }} completeTaskId={outcome.completeTaskId} onClose={() => setOutcome(null)} />}
       {visitOpen && (
         <LogVisitDialog
           onClose={() => setVisitOpen(false)}

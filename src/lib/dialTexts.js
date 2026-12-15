@@ -1,6 +1,7 @@
 // The texts the dialer offers after a call (spec: Texts). Short and plain, the
-// way the owner texts. {first} is the lead's first name; {me} is the sender's. Keys: a1 / a3 / a5 /
-// a6 = after attempts 1, 3, 5 and 6; nurture (nurture and cold calls);
+// way the owner texts. {first} is the lead's first name; {me} is the sender's. Keys: a1 / a3 / a5
+// = after attempts 1, 3 and 5 (the cadence stops at 5; a6 is kept but no
+// step offers it); nurture (nurture and cold calls);
 // credit_repair (Bayway parked in Credit Repair); and the Bayway weekday
 // themes (dialThemes.js): new_realtor, loan_status, past_client,
 // pre_approved, top_partner; agent_update (a buyer's / seller's agent on a

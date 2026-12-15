@@ -117,7 +117,7 @@ describe('Overview dashboard', () => {
 
   it('opens on Your day, the focus, the month goals and the forecast', async () => {
     const text = await render('all')
-    for (const t of ['Your day', "Today's work", 'Meetings', "This week's focus", `${MONTH} goals`, `${MONTH} forecast`, 'Open Workbench',
+    for (const t of ['Your day', "Today's work", 'Meetings', "This week's focus", `${MONTH} goals`, `${MONTH} forecast`, 'Open Today',
       'Book health', 'Rate watch', 'Source pull-through', 'Touchpoints · 30 days', 'Income this month']) {
       expect(text).toContain(t)
     }

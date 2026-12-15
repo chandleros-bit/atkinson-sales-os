@@ -199,7 +199,7 @@ function temperatureRank(row) {
 // src/lib/dialList.js
 var HOUR = 36e5;
 var DAY = 24 * HOUR;
-var ATTEMPTS = 6;
+var ATTEMPTS = 5;
 var NURTURE_CALLS = 2;
 var BAY_CADENCE = /* @__PURE__ */ new Set(["New Lead", "Attempted"]);
 var MPG_CADENCE = /* @__PURE__ */ new Set(["Not Contacted", "Initial Lead Follow Up"]);
@@ -209,7 +209,7 @@ function isCadenceStage(stage, book) {
   if (book === "mpg") return MPG_CADENCE.has(stage);
   return BAY_CADENCE.has(stage) || MPG_CADENCE.has(stage);
 }
-var TEXT_AFTER = { 1: "a1", 3: "a3", 5: "a5", 6: "a6" };
+var TEXT_AFTER = { 1: "a1", 3: "a3", 5: "a5" };
 var ms = (iso) => iso ? new Date(iso).getTime() : null;
 function businessDay(t) {
   const d = new Date(t);
@@ -232,7 +232,6 @@ function attemptDue(n, firstAt) {
   if (n === 3) return dayAt(firstAt, 1, first.getHours() < 12 ? 14 : 9);
   if (n === 4) return dayAt(firstAt, 3, 9);
   if (n === 5) return dayAt(firstAt, 5, 9);
-  if (n === 6) return dayAt(firstAt, 8, 9);
   return firstAt;
 }
 var nurtureOrCold = (base, k, last) => k < NURTURE_CALLS ? { ...base, kind: "nurture", step: k + 1, dueAt: businessDay(last + 7 * DAY), label: `Nurture call ${k + 1} of ${NURTURE_CALLS}`, textKey: "nurture" } : { ...base, kind: "cold", step: null, dueAt: businessDay(last + 30 * DAY), label: "Cold check-in", textKey: "nurture" };
@@ -357,6 +356,8 @@ var DEFAULT_RULES = {
   // Minutes before a new, uncalled lead's timer turns red (board + tab title).
   speed_to_lead_minutes: 5,
   daily_cap: 15,
+  // Today's numbers (spec 2026-12-10 Today, section 8): leads touched a day.
+  daily_targets: { bay: 15, mpg: 40 },
   use_crm_last_activity_fallback: true,
   mpg_active_statuses: ["Initial Lead Follow Up", "Open", "Submitted"],
   mpg_hot_statuses: [],

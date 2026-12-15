@@ -16,7 +16,8 @@ vi.mock('../lib/supabase', () => ({ isDemoMode: false, supabase: null }))
 let auth = { role: 'owner' }
 vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ signOut: () => {}, isDemoMode: false, ...auth }) }))
 vi.mock('../context/BusinessContext', () => ({ useBusiness: () => ({ biz: filter, book }) }))
-vi.mock('../lib/usePriorityQueue', () => ({ usePriorityQueue: () => ({ queue: [] }) }))
+let pq = []
+vi.mock('../lib/usePriorityQueue', () => ({ usePriorityQueue: () => ({ queue: pq }) }))
 vi.mock('../lib/useSyncHealth', () => ({ useSyncHealth: () => ({ fub: { finished_at: new Date().toISOString(), status: 'ok' } }) }))
 vi.mock('../lib/syncHealth', () => ({ syncHealth: () => ({ state: 'ok', text: 'Synced 2m ago', detail: [] }) }))
 vi.mock('./SearchPalette', () => ({ openSearch: () => {} }))
@@ -39,6 +40,7 @@ beforeEach(() => {
   filter = 'all'
   book = 'bay'
   auth = { role: 'owner' }
+  pq = []
   localStorage.clear()
 })
 
@@ -72,9 +74,12 @@ describe('Sidebar', () => {
   })
 
   it('lists five main links, Saved lists and More', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-12T10:00:00')) // Saturday: no day theme
     await render(<Sidebar />)
+    vi.useRealTimers()
     const links = [...host.querySelectorAll('nav[aria-label="Main"] a')].map((a) => a.textContent)
-    expect(links).toEqual(['Today', 'Pipeline', 'People', 'Calendar', 'Reports', 'Workbench', 'Drafts', 'Past clients', 'Tasks', 'Power Dialer', 'Reference', 'Settings'])
+    expect(links).toEqual(['Today', 'Pipeline', 'People', 'Calendar', 'Reports', 'Calls', 'Files', 'Partners', "Today's theme", 'Going quiet', 'Past clients', 'Drafts', 'Tasks', 'Power Dialer', 'Reference', 'Settings'])
     const nav = host.querySelector('nav[aria-label="Main"]')
     expect(nav.textContent).toContain('Saved lists')
     expect(nav.querySelector('details summary').textContent).toContain('More')
@@ -103,12 +108,74 @@ describe('Sidebar', () => {
     ['/sync', 'Settings'],
     ['/settings', 'Settings'],
     ['/rate', 'Settings'],
-    ['/bayway/priority-leads', 'Workbench'],
+    ['/reports/month', 'Reports'],
     ['/bayway/opportunities', 'Past clients'],
+    ['/bayway/drafts', 'Drafts'],
+    ['/workbench', 'Today'],
+    ['/priority', 'Today'],
+    ['/bayway/priority-leads', 'Today'],
     ['/', 'Today'],
   ])('lights the merged link on %s', async (path, label) => {
     await render(<Sidebar />, path)
     expect(current()).toEqual([label])
+  })
+})
+
+describe('saved lists are Today filters', () => {
+  const ORDER = ['/?list=calls', '/?list=files', '/?list=partners', '/?list=theme', '/?list=quiet', '/?list=past_clients', '/?list=drafts']
+  it('links each saved list to /?list=', async () => {
+    await render(<Sidebar />, '/')
+    const saved = host.querySelector('[aria-label="Saved lists"]')
+    expect([...saved.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual(ORDER)
+  })
+  it('marks the open list, not Today, when a filter is on', async () => {
+    await render(<Sidebar />, '/?list=files')
+    expect(host.querySelector('a[href="/?list=files"]').getAttribute('aria-current')).toBe('page')
+    expect(host.querySelector('a[href="/"]').getAttribute('aria-current')).toBeNull()
+    expect(current()).toEqual(['Files'])
+  })
+  it('lights Today alone on a bare /', async () => {
+    await render(<Sidebar />, '/')
+    expect(current()).toEqual(['Today'])
+  })
+  it('lights Today for a list name it does not know', async () => {
+    await render(<Sidebar />, '/?list=nope')
+    expect(current()).toEqual(['Today'])
+  })
+  it('shows the assistant her act-now badge on Workbench', async () => {
+    auth = { role: 'assistant' }
+    pq = [{ bucket: 'new_lead' }, { bucket: 'overdue' }, { bucket: 'later' }]
+    await render(<Sidebar />)
+    expect(host.querySelector('a[href="/workbench"]').textContent).toBe('Workbench2')
+  })
+  it('does not light a list off Today', async () => {
+    await render(<Sidebar />, '/reports?list=files')
+    expect(host.querySelector('a[href="/?list=files"]').getAttribute('aria-current')).toBeNull()
+  })
+  it('names the theme link after the day theme when there is one', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-09T10:00:00')) // Wednesday: Past clients
+    await render(<Sidebar />)
+    vi.useRealTimers()
+    expect(host.querySelector('a[href="/?list=theme"]').textContent).toBe('Theme: Past clients')
+  })
+  it('keeps the plain label on a weekend', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-12T10:00:00')) // Saturday
+    await render(<Sidebar />)
+    vi.useRealTimers()
+    expect(host.querySelector('a[href="/?list=theme"]').textContent).toBe("Today's theme")
+  })
+  it('gives the assistant Workbench and no saved list filters', async () => {
+    auth = { role: 'assistant' }
+    await render(<Sidebar />)
+    expect(host.querySelector('a[href^="/?list="]')).toBeNull()
+    expect(host.querySelector('a[href="/workbench"]').textContent).toBe('Workbench')
+  })
+  it('lights Workbench for the assistant on /workbench', async () => {
+    auth = { role: 'assistant' }
+    await render(<Sidebar />, '/workbench')
+    expect(current()).toEqual(['Workbench'])
   })
 })
 

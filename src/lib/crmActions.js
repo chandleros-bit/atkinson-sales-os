@@ -3,6 +3,8 @@
 // which writes to FollowUpBoss (Bayway) or Zoho (MPG). See
 // docs/superpowers/specs/2026-10-18-quick-actions-writeback-design.md.
 
+import { firstWord } from './names'
+
 // FUB's six allowed call outcomes. Zoho gets the same label (zoho-write.ts).
 export const OUTCOMES = ['Interested', 'Not Interested', 'Left Message', 'No Answer', 'Busy', 'Bad Number']
 
@@ -110,7 +112,7 @@ export function needsNextStepPrompt(targetKey, openTaskCount) {
 export const defaultDurationMin = (outcome) => (CONNECTED.has(outcome) ? 5 : 1)
 
 export function defaultFollowUpTitle(name) {
-  const first = String(name || '').trim().split(/\s+/)[0]
+  const first = firstWord(name)
   return first ? `Follow up: ${first}` : 'Follow up'
 }
 

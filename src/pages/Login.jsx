@@ -10,7 +10,7 @@ export default function Login() {
   const { signIn, isAuthed, loading } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
-  // The page Protected sent you here from; Overview if none.
+  // The page Protected sent you here from; Today if none.
   const dest = safeReturnTo(location.state?.from)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')

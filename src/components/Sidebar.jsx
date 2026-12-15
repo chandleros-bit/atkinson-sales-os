@@ -13,12 +13,15 @@ import { usePriorityQueue } from '../lib/usePriorityQueue'
 import { urgentCount } from '../lib/priorityQueue'
 import { canVisit, roleLabel } from '../lib/roles'
 import { peopleHref } from '../lib/navRedirects'
+import { themeForDay } from '../lib/dialThemes'
+import { SAVED_LISTS } from '../lib/todayQueue'
 
 // Navigation slim-down (spec 2026-12-10): five main links, Saved lists, and
 // More at the foot. Pipeline and People follow the business switch; each
 // link also lights on the old routes it replaced (/bayway/pipeline,
-// /mpg/contacts...). Saved lists are links for now; the Today plan turns
-// them into filters over the queue.
+// /mpg/contacts...). Saved lists are filters over Today (/?list=...): the
+// one open lights, Today lights only when no filter is on. Drafts and Past
+// clients also light on their own pages, which still open.
 const MAIN = [
   { to: '/', icon: 'home', label: 'Today', on: /^\/$/ },
   { to: '/pipeline', icon: 'pipeline', label: 'Pipeline', on: /^\/((mpg|bayway)\/)?pipeline/ },
@@ -26,10 +29,24 @@ const MAIN = [
   { to: '/calendar', icon: 'calendar', label: 'Calendar', on: /^\/calendar/ },
   { to: '/reports', icon: 'reports', label: 'Reports', on: /^\/(reports|analytics|bayway\/(loans|tune-up))/ },
 ]
+// Labels and order come from SAVED_LISTS (the Today page's own list); icons
+// and the old pages that also light a list live here.
+const LIST_LOOK = {
+  calls: { icon: 'phone' },
+  files: { icon: 'doc' },
+  partners: { icon: 'users' },
+  theme: { icon: 'star' },
+  quiet: { icon: 'clock' },
+  past_clients: { icon: 'star', also: /^\/bayway\/opportunities/ },
+  drafts: { icon: 'doc', also: /^\/bayway\/drafts/ },
+}
+const LIST_KEYS = new Set(SAVED_LISTS.map((l) => l.key))
+// The Workbench was the old home of calls and files; the owner lands on Today.
+const WORKBENCH_ON = /^\/(workbench|priority|bayway\/priority-leads)/
 const SAVED = [
-  { to: '/workbench', icon: 'bench', label: 'Workbench', on: /^\/(workbench|priority|bayway\/priority-leads)/, urgent: true },
-  { to: '/bayway/drafts', icon: 'doc', label: 'Drafts', on: /^\/bayway\/drafts/ },
-  { to: '/bayway/opportunities', icon: 'star', label: 'Past clients', on: /^\/bayway\/opportunities/ },
+  ...SAVED_LISTS.map((l) => ({ to: `/?list=${l.key}`, list: l.key, label: l.label, ...LIST_LOOK[l.key] })),
+  // The assistant has no Today; her home stays the Workbench.
+  { to: '/workbench', icon: 'bench', label: 'Workbench', on: WORKBENCH_ON, only: 'assistant', urgent: true },
 ]
 const MORE = [
   { to: '/tasks', icon: 'tasks', label: 'Tasks', on: /^\/tasks/ },
@@ -81,27 +98,32 @@ function GroupLabel({ children, dot }) {
 export default function Sidebar({ onNavigate }) {
   const { signOut, isDemoMode, role, userName, session } = useAuth()
   const { biz } = useBusiness()
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
+  const listParam = new URLSearchParams(search).get('list')
   // "Act now" count (buckets 1-3) for the current filter; same data as /priority.
   const { queue } = usePriorityQueue(biz)
   const urgent = urgentCount(queue)
   // The assistant sees only what she can open (lib/roles).
-  const allowed = (list) => list.filter((it) => canVisit(role, it.to))
+  const allowed = (list) => list.filter((it) => canVisit(role, it.to) && (!it.only || it.only === role))
   const main = allowed(MAIN)
   const saved = allowed(SAVED)
   const more = allowed(MORE)
   const moreOpen = more.some((it) => it.on.test(pathname))
+  const themeToday = themeForDay(new Date().getDay())?.label
+  const themeLabel = (fallback) => (themeToday ? `Theme: ${themeToday}` : fallback)
+  const isOn = (it) =>
+    it.list ? (pathname === '/' && listParam === it.list) || !!it.also?.test(pathname) : it.to === '/' ? (pathname === '/' && !LIST_KEYS.has(listParam)) || WORKBENCH_ON.test(pathname) : it.on.test(pathname)
   const renderItem = (it) => (
     <Item
       key={it.to}
       onNavigate={onNavigate}
       to={it.label === 'People' ? peopleHref(pathname) : it.to}
       icon={it.icon}
-      on={it.on.test(pathname)}
+      on={isOn(it)}
       badge={it.urgent ? urgent || null : null}
       sync={it.sync}
     >
-      {it.label}
+      {it.list === 'theme' ? themeLabel(it.label) : it.label}
     </Item>
   )
   const shownName = userName || session?.user?.email || 'Signed in'

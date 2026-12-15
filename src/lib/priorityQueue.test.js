@@ -343,3 +343,7 @@ describe('quiet_days_by_stage defaults', () => {
     expect(DEFAULT_RULES.quiet_days).toBe(7)
   })
 })
+
+it('has daily targets per business', () => {
+  expect(DEFAULT_RULES.daily_targets).toEqual({ bay: 15, mpg: 40 })
+})

@@ -186,8 +186,8 @@ describe('Workbench', () => {
     expect(workItem('Ivy Application').textContent).toContain('2 docs missing')
     expect(workItem('3 Statements FU').textContent).toContain('Lending Flow · David')
     expect(host.querySelector('[data-today-count="files"]').textContent).toContain('0 / 3')
-    // The gap card links to the forecast on Overview.
-    expect(host.querySelector('[data-gap]').getAttribute('href')).toBe('/#forecast')
+    // The gap card links to the forecast in Reports.
+    expect(host.querySelector('[data-gap]').getAttribute('href')).toBe('/reports/month#forecast')
   })
 
   it('shows grey cards until the lists first arrive, and keeps the lists on screen through a reload', async () => {

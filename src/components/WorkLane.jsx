@@ -405,8 +405,10 @@ function GroupTitle({ g, count, children }) {
 
 // info(item) -> { loan, value } (Workbench). openKey / onOpenKey: Workbench can
 // open a file (Next up, Start first file); order: the Files items in the day's
-// order, for Done and next file.
-export default function WorkLane({ groups, onChanged, info = null, openKey = null, onOpenKey = null, order = null }) {
+// order, for Done and next file. onFinished(item): after a "When done" in the
+// sheet fully succeeds (Today clears the row); not after an error or a
+// partial CRM result.
+export default function WorkLane({ groups, onChanged, info = null, openKey = null, onOpenKey = null, order = null, sheetOnly = false, onFinished = null }) {
   const flags = useWritebackFlags()
   // The assistant login can't move stages (estimate sent, review outcomes).
   const { role } = useAuth() || {}
@@ -431,6 +433,7 @@ export default function WorkLane({ groups, onChanged, info = null, openKey = nul
     const { error } = await saveWorkItem(item, { ...extra, status: 'done' })
     if (error) showToast({ tone: 'error', text: `Couldn't save in the dashboard: ${error.message}` })
     else if (okText) showToast({ tone: 'ok', text: okText })
+    return !error
   }
 
   const run = async (item, request, okText, extra) => {
@@ -441,6 +444,11 @@ export default function WorkLane({ groups, onChanged, info = null, openKey = nul
     if (summary.tone === 'ok') await record(item, null, extra)
     setBusy(null)
     if (summary.tone !== 'error') onChanged?.()
+    // True only when every CRM step succeeded ('ok'); the dashboard's own
+    // work_items record failing still counts, since the CRM has it. A partial
+    // result (the CRM did some steps, not all) is false: the caller keeps the
+    // item, so the missing step can be finished from the sheet.
+    return summary.tone === 'ok'
   }
 
   const finish = async (item) => {
@@ -472,6 +480,44 @@ export default function WorkLane({ groups, onChanged, info = null, openKey = nul
       onFinish={() => finish(it)}
     />
   )
+
+  const sheet = updating && (
+    <FileSheet
+      key={updating.key}
+      item={updating}
+      info={info ? info(updating) : null}
+      assistant={assistant}
+      canReview={flags[updating.book] === true && !assistant}
+      hasNext={!!nextAfter(updating.key)}
+      onFinish={async (choice, reason, notes, next) => {
+        const item = updating
+        const following = next ? nextAfter(item.key) : null
+        setUpdating(null)
+        const extra = notes ? { notes } : undefined
+        let ok
+        if (choice.action === 'stage') {
+          const label = choice.target === 'estimate_sent' || choice.target === 'application_sent' ? `${item.name} moved to ${choice.label} in FollowUpBoss` : OUTCOMES.find((o) => o.key === choice.target)?.done(item.name)
+          ok = await run(item, buildActionRequest({ action: 'set_stage', contactId: item.contactId, target: choice.target, reason }), label, extra)
+        } else if (choice.action === 'complete') {
+          ok = await run(item, buildActionRequest({ action: 'complete_task', taskId: item.taskId }), null, extra)
+        } else {
+          setBusy(item.key)
+          ok = await record(item, choice.action === 'reviewed' ? `${item.name} reviewed. Back in 3 days, or sooner if docs change.` : `Done: ${item.title}`, extra)
+          setBusy(null)
+          onChanged?.()
+        }
+        if (ok) onFinished?.(item)
+        if (following) setUpdating(following)
+      }}
+      onClose={() => setUpdating(null)}
+      onSaved={() => {
+        setUpdating(null)
+        onChanged?.()
+      }}
+    />
+  )
+
+  if (sheetOnly) return sheet || null
 
   return (
     <div className="flex flex-col pb-2">
@@ -530,39 +576,7 @@ export default function WorkLane({ groups, onChanged, info = null, openKey = nul
           </div>
         </Sheet>
       )}
-      {updating && (
-        <FileSheet
-          key={updating.key}
-          item={updating}
-          info={info ? info(updating) : null}
-          assistant={assistant}
-          canReview={flags[updating.book] === true && !assistant}
-          hasNext={!!nextAfter(updating.key)}
-          onFinish={async (choice, reason, notes, next) => {
-            const item = updating
-            const following = next ? nextAfter(item.key) : null
-            setUpdating(null)
-            const extra = notes ? { notes } : undefined
-            if (choice.action === 'stage') {
-              const label = choice.target === 'estimate_sent' || choice.target === 'application_sent' ? `${item.name} moved to ${choice.label} in FollowUpBoss` : OUTCOMES.find((o) => o.key === choice.target)?.done(item.name)
-              await run(item, buildActionRequest({ action: 'set_stage', contactId: item.contactId, target: choice.target, reason }), label, extra)
-            } else if (choice.action === 'complete') {
-              await run(item, buildActionRequest({ action: 'complete_task', taskId: item.taskId }), null, extra)
-            } else {
-              setBusy(item.key)
-              await record(item, choice.action === 'reviewed' ? `${item.name} reviewed. Back in 3 days, or sooner if docs change.` : `Done: ${item.title}`, extra)
-              setBusy(null)
-              onChanged?.()
-            }
-            if (following) setUpdating(following)
-          }}
-          onClose={() => setUpdating(null)}
-          onSaved={() => {
-            setUpdating(null)
-            onChanged?.()
-          }}
-        />
-      )}
+      {sheet}
       {personId && <PersonSheet id={personId} onClose={() => setPersonId(null)} />}
     </div>
   )

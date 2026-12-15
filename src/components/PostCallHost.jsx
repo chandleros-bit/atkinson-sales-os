@@ -4,27 +4,35 @@
 //
 // A web page can't see the call end. Tapping the link saves the call
 // (pendingCall.js); the tab going hidden marks it under way; the tab coming
-// back, or the page reloading, opens this sheet. The sheet is the Log call
-// form (crm-action log_call): an outcome, the note, and a next step. Logging
-// the call is what moves a lead on the call cadence to its next attempt and
-// counts toward the day's calls; on the cadence an unanswered call defaults to
-// "Next call attempt", so No Answer + Log call is two taps. A text opened from
-// here is added to the note as "Texted: ...". Skip drops it. The assistant
-// login can't log calls, so it gets the old note-only sheet (add_note).
+// back, or the page reloading, opens this sheet. The sheet is the outcome form
+// (OutcomeForm: Talked, Voicemail, No answer, Bad number -> crm-action
+// log_call), the same one the Dialer and the record page use. Logging the call
+// is what moves a lead on the call cadence to its next attempt and counts
+// toward the day's calls; on the cadence an unanswered call keeps the
+// cadence's timing ("Next call attempt"), so No answer + Log call is two taps,
+// and the fifth try parks the lead in Nurture with a toast saying so. The
+// contact's oldest task due today is completed with the call. A text opened
+// from here is added to the note as "Texted: ...". Skip drops it. The
+// assistant login can't log calls, so it gets the old note-only sheet
+// (add_note).
 // iOS never lets a page send a text on its own: the Text button opens
 // Messages filled in, and Chandler taps Send.
 import { useCallback, useEffect, useState } from 'react'
-import { Sheet, LogCallForm, quickActionTone, inputCls } from './QuickActions'
+import { Sheet, quickActionTone, inputCls } from './QuickActions'
+import { OutcomeForm } from './OutcomeSheet'
 import { showToast } from './Toaster'
 import { invokeCrmAction } from '../lib/writeback'
 import { buildActionRequest, summarizeResult } from '../lib/crmActions'
+import { loadCallTask } from '../lib/callTask'
+import { announceCallLogged } from '../lib/callLogged'
 import { formatPhone } from '../lib/phone'
 import { textFor, smsHref } from '../lib/dialTexts'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import { firstWord } from '../lib/names'
 import { quickActionsFor } from '../lib/roles'
-import { isCadenceStage } from '../lib/dialList'
+import { dialItem } from '../lib/dialList'
+import { cadenceOf } from '../lib/todayQueue'
 import { callFromTarget, savePendingCall, readPendingCall, markCallLeft, clearPendingCall, postCallNote } from '../lib/pendingCall'
 import { Loading, SkeletonLines } from './ui/Skeleton'
 
@@ -70,27 +78,35 @@ export default function PostCallHost() {
   return <PostCallSheet key={`${call.id}-${call.at}`} call={call} onClose={close} />
 }
 
-// The lead's board stage, for the cadence default and the New Lead ->
-// Attempted move: v_dial_contacts' stage (Bayway's is derived from FUB), else
-// the contact's own stage. undefined while loading, null when unknown.
-function useCallStage(contactId) {
-  const [stage, setStage] = useState(undefined)
+// What dialItem() (dialList.js) needs to place the lead on the cadence.
+const DIAL_COLS = 'id, business_id, stage, stage_since, crm_created_at, outbound_calls, first_outbound_call_at, last_outbound_call_at, connected_at, tags, outbound_calls_since_stage'
+
+// The lead's board stage and v_dial_contacts row (Bayway's
+// stage is derived from FUB), else the contact's own stage; and the oldest
+// open task due today or earlier, which the call completes. undefined while
+// loading; stage null when unknown.
+function useCallInfo(contactId) {
+  const [info, setInfo] = useState(undefined)
   useEffect(() => {
     let alive = true
     if (!supabase) {
-      setStage(null)
+      setInfo({ stage: null, dial: null, task: null })
       return undefined
     }
     const one = (q) => Promise.resolve(q).then(({ data }) => data?.[0] || null, () => null)
     Promise.all([
-      one(supabase.from('v_dial_contacts').select('stage').eq('id', contactId).limit(1)),
+      one(supabase.from('v_dial_contacts').select(DIAL_COLS).eq('id', contactId).limit(1)),
       one(supabase.from('contacts').select('person_stage').eq('id', contactId).limit(1)),
-    ]).then(([dial, contact]) => alive && setStage(dial?.stage ?? contact?.person_stage ?? null))
+      loadCallTask(contactId),
+    ]).then(
+      ([dial, contact, task]) =>
+        alive && setInfo({ stage: dial?.stage ?? contact?.person_stage ?? null, dial, task }),
+    )
     return () => {
       alive = false
     }
   }, [contactId])
-  return stage
+  return info
 }
 
 function PostCallSheet({ call, onClose }) {
@@ -98,37 +114,41 @@ function PostCallSheet({ call, onClose }) {
   const allowed = quickActionsFor(role, undefined)
   const canLogCall = !allowed || allowed.includes('call')
   const [texted, setTexted] = useState(null)
-  const stage = useCallStage(call.id)
+  const info = useCallInfo(call.id)
+  const [saving, setSaving] = useState(false)
   const t = quickActionTone(call.book)
 
   const texts = <TextTemplates call={call} texted={texted} onText={setTexted} />
-  const logged = (summary, opts) => {
-    if (opts?.keepOpen) return
-    showToast(summary)
-    onClose()
-  }
+  // The dial list's own rules: the next try for this lead, if it's on the
+  // cadence (an attempt, or move to Nurture as the last try).
+  const { cadence, attempt } = cadenceOf(info?.dial ? dialItem({ business_id: call.book, ...info.dial, id: call.id }) : null)
 
   return (
     <Sheet title={`After the call with ${call.name || 'contact'}`} subtitle={formatPhone(call.phone) || call.phone} t={t} onClose={onClose}>
       {!canLogCall ? (
         <NoteOnly call={call} texted={texted} t={t} onClose={onClose}>{texts}</NoteOnly>
-      ) : stage === undefined ? (
+      ) : info === undefined ? (
         <Loading label="Loading" className="py-6"><SkeletonLines lines={3} /></Loading>
       ) : (
         <>
-          <LogCallForm
-            businessId={call.book}
-            contactId={call.id}
-            contactName={call.name}
-            stage={stage}
-            onCadence={isCadenceStage(stage, call.book)}
-            t={t}
+          {info.task && <div className="mb-3 text-caption text-dim">Completes: {info.task.title || 'the task due today'}</div>}
+          <OutcomeForm
+            person={{ id: call.id, name: call.name, biz: call.book, stage: info.stage, phone: call.phone }}
+            completeTaskId={info.task?.id}
+            onCadence={cadence}
+            attempt={attempt}
             noteSuffix={texted ? `Texted: ${texted}` : ''}
-            onSuccess={logged}
+            onLogged={({ summary, line }) => {
+              showToast(line ? { tone: 'ok', text: line } : summary)
+              // Today clears this contact's call rows.
+              announceCallLogged(call.id, line)
+            }}
+            onClose={onClose}
+            onBusy={setSaving}
           >
-            <div className="mt-4">{texts}</div>
-          </LogCallForm>
-          <button type="button" className={`${quiet} mt-2 w-full`} onClick={onClose}>Skip</button>
+            <div className="mt-2">{texts}</div>
+          </OutcomeForm>
+          <button type="button" disabled={saving} className={`${quiet} mt-2 w-full`} onClick={onClose}>Skip</button>
         </>
       )}
     </Sheet>

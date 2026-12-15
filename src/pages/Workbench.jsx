@@ -56,7 +56,7 @@ const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 
 const money = (n) => `$${Math.round(Number(n || 0)).toLocaleString('en-US')}`
 
 // The Bayway commission target from Reports' saved targets.
-function useCommissionTarget() {
+export function useCommissionTarget() {
   const [target, setTarget] = useState(() => targetsFor(null, 'bay').rev_gross_commission)
   useEffect(() => {
     if (isDemoMode) return
@@ -77,7 +77,7 @@ function useCommissionTarget() {
 
 // ---- Pieces -----------------------------------------------------------------------
 
-function NewLeadBanner({ lead, now, onCall }) {
+export function NewLeadBanner({ lead, now, onCall }) {
   if (!lead) return null
   const mins = Math.max(0, Math.round((now - lead.dueAt) / 60_000))
   const row = lead.row || {}
@@ -98,7 +98,7 @@ function NewLeadBanner({ lead, now, onCall }) {
         <b className="font-semibold">{row.name || 'New lead'}</b>
         {extra && ` · ${extra}`}. Call inside 30 minutes.
       </span>
-      <button type="button" onClick={onCall} className="min-h-[44px] rounded-lg px-4 text-body font-semibold text-white" style={{ background: 'var(--warn-ink)' }}>
+      <button type="button" onClick={onCall} className="min-h-[44px] rounded-full px-4 text-body font-semibold text-white" style={{ background: 'var(--warn-ink)' }}>
         Call now
       </button>
     </section>
@@ -112,7 +112,7 @@ const HARD_TEXT = {
 
 // The assistant reads loans through workbench_hard_dates (migration 0078):
 // loans is owner-only, and she needs only the dates.
-function useAssistantHardDateLoans(on) {
+export function useAssistantHardDateLoans(on) {
   const [rows, setRows] = useState([])
   useEffect(() => {
     if (!on || isDemoMode) return
@@ -127,7 +127,7 @@ function useAssistantHardDateLoans(on) {
   return rows
 }
 
-function HardDates({ items, loansById, assistant = false }) {
+export function HardDates({ items, loansById, assistant = false }) {
   const { ownerFirst } = useAuth() || {}
   if (!items.length) return null
   return (
@@ -190,12 +190,12 @@ function SidePanel({ gap, monthLabel, risk, counts }) {
   return (
     <aside aria-label="Today" className="flex min-w-0 flex-col gap-3">
       {gap != null && (
-        <Link to="/#forecast" data-gap className="cc-card flex items-center gap-3 px-4 py-3.5 hover:bg-hoverbg">
+        <Link to="/reports/month#forecast" data-gap className="cc-card flex items-center gap-3 px-4 py-3.5 hover:bg-hoverbg">
           <div className="min-w-0 flex-1">
             <div className="text-body text-muted">{monthLabel} · Bayway</div>
             <div className="text-lead font-bold">{gap > 0 ? `Gap to goal ${money(gap)}` : 'Goal covered'}</div>
           </div>
-          <span className="flex-none text-body font-semibold text-[color:var(--chrome)]">Forecast on Overview →</span>
+          <span className="flex-none text-body font-semibold text-[color:var(--chrome)]">Forecast in Reports →</span>
         </Link>
       )}
       {risk.count > 0 && (
@@ -292,7 +292,7 @@ function SlippingStrip({ alerts, slipping, showBook, hideIds }) {
 
 // The end-of-day wrap (§14): today's counts, what moved, the month's gap
 // against this morning, what rolls to tomorrow, and a look at tomorrow.
-function WrapSheet({ model, closedAt, canClose, onClose, onCloseDay }) {
+export function WrapSheet({ model, closedAt, canClose, onClose, onCloseDay }) {
   const [busy, setBusy] = useState(false)
   const g = model.gap
   return (

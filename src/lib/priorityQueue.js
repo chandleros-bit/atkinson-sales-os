@@ -78,6 +78,8 @@ export const DEFAULT_RULES = {
   // Minutes before a new, uncalled lead's timer turns red (board + tab title).
   speed_to_lead_minutes: 5,
   daily_cap: 15,
+  // Today's numbers (spec 2026-12-10 Today, section 8): leads touched a day.
+  daily_targets: { bay: 15, mpg: 40 },
   use_crm_last_activity_fallback: true,
   mpg_active_statuses: ['Initial Lead Follow Up', 'Open', 'Submitted'],
   mpg_hot_statuses: [],
