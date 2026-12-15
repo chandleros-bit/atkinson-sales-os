@@ -87,16 +87,52 @@ describe('one row per contact: the higher group wins', () => {
     const v = visibleQueue(all({ queue }), { now: NOW })
     const ann = v.filter((i) => i.contactId === 'a1')
     expect(ann).toHaveLength(1)
-    expect(ann[0]).toMatchObject({ group: 'replied', urgent: true, key: 'contact:a1' })
+    expect(ann[0]).toMatchObject({ group: 'replied', urgent: true, key: 'contact:a1', cadence: true, attempt: 2 })
+    expect(ann[0].why).toBe('Called you 30m ago, no callback')
+    expect(ann[0].dial).toBe(lists[0].items.find((i) => i.id === 'a1'))
   })
   it('an overdue Up Next row beats the same contact on the theme list', () => {
     const queue = [{ id: 't1', bucket: 'overdue', reasons: ['overdue'], business_id: 'bay', name: 'Theo Theme', phone: '1', open_task_count: 1, oldest_open_due_at: iso('2026-12-09', '12:00:00') }]
     const v = visibleQueue(all({ queue }), { now: NOW })
     expect(v.filter((i) => i.contactId === 't1').map((i) => i.group)).toEqual(['overdue'])
+    expect(visibleQueue(all({ queue }), { list: 'theme', now: NOW }).map((i) => `${i.group}:${i.name}`)).toEqual(['overdue:Theo Theme'])
+  })
+  it('a promoted row with no dial item has no cadence', () => {
+    const queue = [{ id: 'n1', bucket: 'reached_out', reasons: ['reached_out'], business_id: 'bay', name: 'Nia New', phone: '1', last_inbound_at: iso('2026-12-10', '09:00:00') }]
+    const nia = all({ queue }).find((i) => i.contactId === 'n1')
+    expect(nia.group).toBe('replied')
+    expect(nia.cadence).toBeFalsy()
+    expect(nia.theme).toBeFalsy()
+    expect(nia.dial).toBeUndefined()
+  })
+  it('a past-client pick for a contact already on the queue as a call is dropped', () => {
+    const p2 = { id: 'p2', contact_id: 'a1', created_at: iso('2026-12-10', '06:00:00'), contacts: { id: 'a1', name: 'Ann Attempt', phone: '1' } }
+    const items = all({ picks: [...picks, p2] })
+    expect(items.filter((i) => i.contactId === 'a1').map((i) => i.key)).toEqual(['contact:a1'])
+    expect(items.some((i) => i.key === 'pick:p1')).toBe(true)
+  })
+  it('an email reply stays next to the same contact\'s call row', () => {
+    const items = all({ replies: [{ ...replies[0], contact_id: 'r1' }] })
+    expect(items.filter((i) => i.contactId === 'r1').map((i) => i.key)).toEqual(['reply:m1', 'contact:r1'])
   })
   it('only reached-out and overdue Up Next rows are promoted', () => {
     const queue = [{ id: 'z1', bucket: 'quiet', reasons: ['quiet'], business_id: 'bay', name: 'Zed Quiet', phone: '1' }]
     expect(all({ queue }).some((i) => i.contactId === 'z1')).toBe(false)
+  })
+})
+
+describe('stage', () => {
+  it('every call item carries a top-level stage', () => {
+    const L = [{ key: 'calls', items: [
+      { ...lists[0].items[1], stage: 'Pre-approved' },
+      { ...lists[0].items[4], row: { ...lists[0].items[4].row, stage: 'New Lead' } },
+    ] }]
+    const items = queueItems({ lists: L, picks, quiet, now: NOW })
+    const by = (id) => items.find((i) => i.contactId === id)
+    expect(by('o1').stage).toBe('Pre-approved')
+    expect(by('a1').stage).toBe('New Lead')
+    expect(by('q1').stage).toBe('Disclosed')
+    expect(by('pc1').stage).toBeNull()
   })
 })
 

@@ -4,7 +4,10 @@
 // groups: Handed to you, Replied to you, Overdue, Due today.
 // Item: { key, kind: 'call'|'file'|'reply'|'handoff', list, group, book,
 //         contactId, name, why, at, dueAt, phone, email, urgent, theme,
-//         cadence, attempt, src, onlyIn }
+//         cadence, attempt, stage, dial, src, onlyIn }
+// stage: the contact's pipeline stage (null for picks). dial: the dial /
+// theme item behind a call (for power dialing); a promoted Up Next row
+// carries the matching one.
 // Keys for calls and files are Workbench's itemKey() (contact:<id>, or the
 // file's own key), so dial_skips, work_items and day order line up.
 import { reasonText } from './priorityQueue'
@@ -52,15 +55,23 @@ function callItem(c, list, today0, now) {
     return {
       key: itemKey(c), kind: 'call', list, group: reached ? 'replied' : 'overdue', book: row.business_id,
       contactId: c.id, name: row.name || '(no name)', why: reasonText(c, now), at: ms(row.last_inbound_at) ?? due, dueAt: due,
-      phone: row.phone || null, urgent: reached, src: c,
+      phone: row.phone || null, urgent: reached, stage: row.stage ?? null, src: c,
     }
   }
   return {
     key: itemKey(c), kind: 'call', list, group: c.dueAt != null && c.dueAt < today0 ? 'overdue' : 'today',
     theme: !!c.theme, book: c.book, contactId: c.id, name: row.name || '(no name)',
     why: [c.label, c.hint].filter(Boolean).join(' · '), at: ms(row.crm_created_at), dueAt: c.dueAt ?? null,
-    phone: row.phone || null, cadence: c.kind === 'attempt', attempt: c.kind === 'attempt' ? c.step : null, src: c,
+    phone: row.phone || null, cadence: c.kind === 'attempt', attempt: c.kind === 'attempt' ? c.step : null,
+    stage: row.stage ?? c.stage ?? null, dial: c, src: c,
   }
+}
+
+// A promoted Up Next row keeps its group, why and time, and takes the call
+// fields of the same contact's dial / theme item, if any.
+function withDial(item, d) {
+  if (!d) return item
+  return { ...item, list: d.list, theme: !!d.item.theme, cadence: d.item.kind === 'attempt', attempt: d.item.kind === 'attempt' ? d.item.step : null, dial: d.item }
 }
 
 function fileItem(f) {
@@ -106,24 +117,33 @@ export function queueItems({ lists = [], queue = [], drafts = [], replies = [], 
       name: r.name || '(no name)', why: r.why || 'Replied by email', at: ms(r.at), dueAt: null, email: r.email || null, urgent: true, src: r,
     })
   }
+  const dialById = new Map()
+  for (const key of ['calls', 'partners']) {
+    for (const c of list(key)) if (!c.bucket && !dialById.has(c.id)) dialById.set(c.id, { item: c, list: key })
+  }
+  const promote = (r) => withDial(callItem(r, 'calls', today0, now), dialById.get(r.id))
   const promoted = (queue || []).filter((r) => PROMOTED.has(r.bucket))
-  for (const r of promoted.filter((r) => r.bucket === 'reached_out')) push(callItem(r, 'calls', today0, now))
-  for (const r of promoted.filter((r) => r.bucket === 'overdue')) push(callItem(r, 'calls', today0, now))
+  for (const r of promoted.filter((r) => r.bucket === 'reached_out')) push(promote(r))
+  for (const r of promoted.filter((r) => r.bucket === 'overdue')) push(promote(r))
   for (const c of list('calls')) push(callItem(c, 'calls', today0, now))
   for (const p of list('partners')) push(callItem(p, 'partners', today0, now))
   for (const f of list('files')) push(fileItem(f))
+  // One row per person: a past client already on the queue as a call keeps
+  // that row (it is due today anyway).
+  const called = new Set(out.filter((i) => i.kind === 'call' && i.key.startsWith('contact:')).map((i) => i.contactId))
   for (const p of picks) {
+    if (called.has(p.contact_id)) continue
     push({
       key: `pick:${p.id}`, kind: 'call', list: 'past_clients', group: 'today', book: 'bay', contactId: p.contact_id,
       name: p.contacts?.name || '(no name)', why: p.ai_note?.headline || 'Past client check-in', at: ms(p.created_at), dueAt: null,
-      phone: p.contacts?.phone || null, src: p,
+      phone: p.contacts?.phone || null, stage: null, src: p,
     })
   }
   for (const q of quiet) {
     push({
       key: `quiet:${q.contactId}`, kind: 'call', list: 'quiet', group: 'overdue', book: q.biz, contactId: q.contactId,
       name: q.name || '(no name)', why: `${q.stage} · quiet ${q.daysSinceTouch} days / limit ${q.limit}`, at: null, dueAt: null,
-      phone: q.phone || null, onlyIn: 'quiet', over: q.over, src: q,
+      phone: q.phone || null, stage: q.stage ?? null, onlyIn: 'quiet', over: q.over, src: q,
     })
   }
   return out
