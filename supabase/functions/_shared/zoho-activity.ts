@@ -196,3 +196,36 @@ export const emailOffDue = (lastLoggedAt, now = new Date()) => !lastLoggedAt || 
 // Central day probes again. lastLog: latest sync_log row for 'zoho-email'.
 export const emailPassSkipped = (lastLog, now = new Date()) =>
   !!lastLog?.ran_at && lastLog.message === EMAIL_OFF_MESSAGE && centralDay(lastLog.ran_at) === centralDay(now)
+
+// How the per-lead pass treats one lead's fetch error (zohoGet throws
+// "Zoho GET <path> -> <status>: <body>"):
+//   'gone' - 404, or Zoho's "invalid id" (a converted or deleted lead): no emails
+//   'stop' - 401 / 429: every later call would fail too, so end the pass
+//   'fail' - anything else: count it and go on to the next lead
+export function leadEmailError(e) {
+  const m = String(e?.message || e || '')
+  if (/ -> (401|429)\b/.test(m)) return 'stop'
+  if (/ -> 404\b/.test(m) || /id given seems to be invalid|invalid[ _]id/i.test(m)) return 'gone'
+  return 'fail'
+}
+
+// One skipped-line entry for every lead whose email fetch failed.
+export function leadFailureSummary(errors) {
+  if (!errors.length) return null
+  const first = String(errors[0]?.message || errors[0]).slice(0, 100)
+  return `email (${errors.length} lead${errors.length === 1 ? '' : 's'} failed: ${first})`
+}
+
+// The 'zoho-email' sync_log line for this pass, as [count, message], or null.
+// "Appears off" needs at least one lead read successfully with no email on any
+// (if every lead errored, that's a failure, not sync off), once a Central day.
+export function emailLogLine({ succeeded, emailCount, lastLoggedAt, now = new Date() }) {
+  if (emailCount > 0) return [emailCount, `email:${emailCount}`]
+  if (succeeded > 0 && emailOffDue(lastLoggedAt, now)) return [0, EMAIL_OFF_MESSAGE]
+  return null
+}
+
+// The run's status comes from the core fetchers (Calls) only: `since` is the
+// last ok run, so an ok logged over a failed Calls fetch would lose that
+// window's calls for good. The email pass failing is a skipped note.
+export const activityRunFailed = ({ coreOk }) => coreOk === 0

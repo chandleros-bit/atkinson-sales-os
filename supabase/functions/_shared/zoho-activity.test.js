@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { mapActivity, occurredAt, snippet, contactExternalId, callDirection, mapZohoEmail, emailCheckList, emailOffDue, emailPassSkipped, myZohoEmailsFrom } from './zoho-activity.ts'
+import { mapActivity, occurredAt, snippet, contactExternalId, callDirection, mapZohoEmail, emailCheckList, emailOffDue, emailPassSkipped, myZohoEmailsFrom, leadEmailError, leadFailureSummary, emailLogLine, activityRunFailed } from './zoho-activity.ts'
 
 describe('occurredAt', () => {
   it('prefers the call start time over created', () => {
@@ -188,5 +188,35 @@ describe('Zoho emails', () => {
     expect(emailPassSkipped(off, new Date('2026-12-11T07:00:00Z'))).toBe(false)
     expect(emailPassSkipped({ ran_at: '2026-12-10T14:00:00Z', message: 'email:3' }, new Date('2026-12-10T20:00:00Z'))).toBe(false)
     expect(emailPassSkipped(null, new Date('2026-12-10T20:00:00Z'))).toBe(false)
+  })
+})
+
+describe('Zoho email pass, one lead at a time', () => {
+  const err = (m) => new Error(m)
+  it('sorts a lead fetch error: gone, stop the pass, or a failure', () => {
+    expect(leadEmailError(err('Zoho GET Leads/1/Emails -> 404: {"code":"INVALID_URL_PATTERN"}'))).toBe('gone')
+    expect(leadEmailError(err('Zoho GET Leads/1/Emails -> 400: {"code":"INVALID_DATA","message":"the id given seems to be invalid"}'))).toBe('gone')
+    expect(leadEmailError(err('Zoho GET Leads/1/Emails -> 401: {"code":"INVALID_TOKEN"}'))).toBe('stop')
+    expect(leadEmailError(err('Zoho GET Leads/1/Emails -> 429: too many requests'))).toBe('stop')
+    expect(leadEmailError(err('Zoho GET Leads/1/Emails -> 500: oops'))).toBe('fail')
+    expect(leadEmailError(err('network down'))).toBe('fail')
+  })
+  it('summarizes failed leads in one line', () => {
+    expect(leadFailureSummary([])).toBeNull()
+    expect(leadFailureSummary([err('Zoho GET -> 500: a'), err('b')])).toBe('email (2 leads failed: Zoho GET -> 500: a)')
+    expect(leadFailureSummary([err('x')])).toBe('email (1 lead failed: x)')
+  })
+  it('says "appears off" only when a lead was read and none had email', () => {
+    const now = new Date('2026-12-10T20:00:00Z')
+    expect(emailLogLine({ succeeded: 3, emailCount: 0, lastLoggedAt: null, now })).toEqual([0, 'Zoho email sync appears off'])
+    // already said today
+    expect(emailLogLine({ succeeded: 3, emailCount: 0, lastLoggedAt: '2026-12-10T14:00:00Z', now })).toBeNull()
+    // every lead errored: that's a failure, not "off"
+    expect(emailLogLine({ succeeded: 0, emailCount: 0, lastLoggedAt: null, now })).toBeNull()
+    expect(emailLogLine({ succeeded: 2, emailCount: 5, lastLoggedAt: null, now })).toEqual([5, 'email:5'])
+  })
+  it('the run fails when the core fetchers all failed, whatever the email pass did', () => {
+    expect(activityRunFailed({ coreOk: 0 })).toBe(true)
+    expect(activityRunFailed({ coreOk: 1 })).toBe(false)
   })
 })

@@ -15,10 +15,12 @@ import {
   fetchLeadEmails,
   mapZohoEmail,
   emailCheckList,
-  emailOffDue,
   emailPassSkipped,
   myZohoEmailsFrom,
-  EMAIL_OFF_MESSAGE,
+  leadEmailError,
+  leadFailureSummary,
+  emailLogLine,
+  activityRunFailed,
 } from '../_shared/zoho-activity.ts'
 import { serveMonitored } from '../_shared/monitor.ts'
 
@@ -73,6 +75,9 @@ serveMonitored('zoho-activity-sync', async (req) => {
     const rows = []
     const counts = []
     const skipped = []
+    // Core fetchers that returned; the run's status comes from these only
+    // (see activityRunFailed).
+    let coreOk = 0
     for (const [type, fetchFn] of fetchers) {
       try {
         const records = await fetchFn(apiHost, accessToken, since)
@@ -83,6 +88,7 @@ serveMonitored('zoho-activity-sync', async (req) => {
           rows.push(mapActivity(rec, type, contactIdByExternal))
         }
         counts.push(`${type}:${records.length}`)
+        coreOk += 1
       } catch (e) {
         skipped.push(`${type} (${String(e?.message || e).slice(0, 100)})`)
       }
@@ -120,8 +126,27 @@ serveMonitored('zoho-activity-sync', async (req) => {
         // batch fails the whole upsert, so keep the first.
         const seen = new Set()
         let emailCount = 0
+        let succeeded = 0
+        const errors = []
+        // One lead's failure doesn't end the pass (see leadEmailError): a
+        // converted/deleted lead has no emails, 401/429 stop it, anything else
+        // is counted and the next lead is tried.
         for (const l of checks) {
-          for (const rec of await fetchLeadEmails(apiHost, accessToken, l.external_id)) {
+          let list
+          try {
+            list = await fetchLeadEmails(apiHost, accessToken, l.external_id)
+          } catch (e) {
+            const kind = leadEmailError(e)
+            if (kind === 'gone') continue
+            if (kind === 'stop') {
+              skipped.push(`email (stopped: ${String(e?.message || e).slice(0, 100)})`)
+              break
+            }
+            errors.push(e)
+            continue
+          }
+          succeeded += 1
+          for (const rec of list) {
             const row = mapZohoEmail(rec, l.id, myEmails)
             if (!row || seen.has(row.external_id)) continue
             seen.add(row.external_id)
@@ -130,11 +155,9 @@ serveMonitored('zoho-activity-sync', async (req) => {
           }
         }
         counts.push(`email:${emailCount}`)
-        if (checks.length && emailCount === 0) {
-          if (emailOffDue(lastEmailLog?.ran_at || null)) emailLog = [0, EMAIL_OFF_MESSAGE]
-        } else if (emailCount) {
-          emailLog = [emailCount, `email:${emailCount}`]
-        }
+        const failures = leadFailureSummary(errors)
+        if (failures) skipped.push(failures)
+        emailLog = emailLogLine({ succeeded, emailCount, lastLoggedAt: lastEmailLog?.ran_at || null })
       }
     } catch (e) {
       skipped.push(`email (${String(e?.message || e).slice(0, 100)})`)
@@ -152,9 +175,10 @@ serveMonitored('zoho-activity-sync', async (req) => {
     const summary = [counts.join(' '), skipped.length ? `skipped ${skipped.join('; ')}` : '']
       .filter(Boolean)
       .join(' | ')
-    // Error only on a total wipeout — every module failed (counts gets an entry
-    // for every module that returned).
-    const allFailed = counts.length === 0
+    // Error when every core fetcher failed (the Calls fetch today), whatever
+    // the email pass did: `since` is the last ok run, so logging ok over a
+    // failed Calls fetch would lose that window's calls for good.
+    const allFailed = activityRunFailed({ coreOk })
     await logSync(db, 'zoho-activity', allFailed ? 'error' : 'ok', upserted, summary || null)
     return new Response(JSON.stringify({ ok: !allFailed, upserted, counts, skipped }), {
       status: allFailed ? 500 : 200,

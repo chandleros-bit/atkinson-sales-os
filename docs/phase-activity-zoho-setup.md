@@ -83,4 +83,8 @@ Turn on email sync in Zoho CRM for the MPG inbox (Setup > Channels > Email > Ema
 
 **Guard while sync is off.** Checking 150 leads every 15 minutes would spend about 14,000 Zoho API calls a day on empty lists, out of the same daily credits the other Zoho syncs use. So once a run logs "Zoho email sync appears off" (`sync_log` source `zoho-email`), every later run that Central day skips the per-lead pass and shows `email:skipped (sync off)` in its `zoho-activity` line. The first run of each Central day checks again. After turning Zoho's email sync on, emails start landing from the first run of the next Central day; to start sooner, delete today's "appears off" row from `sync_log`. (Helper: `emailPassSkipped` in `_shared/zoho-activity.ts`.)
 
+**One lead at a time.** A lead whose Emails fetch fails doesn't end the pass: a 404 or Zoho's "invalid id" (a converted or deleted lead) counts as no emails; a 401 or 429 stops the pass for that run (`email (stopped: ...)`); any other error is counted in one `email (N leads failed: ...)` note and the next lead is tried. "Appears off" is logged only when at least one lead was read and none had email; if every lead errored, that's a failure, not sync off.
+
+**Run status.** The `zoho-activity` line is an error only when the Calls fetch failed, whatever the email pass did. That matters because each run fetches calls since the last ok run: an ok logged over a failed Calls fetch would lose that window's calls for good. Email pass problems show as `skipped` notes on an ok line.
+
 VERIFY on the first run with sync on: the Emails list key (`email_related_list` in v2.1+) and the field names (`message_id`, `sent`, `from.email`, `time`, `subject`).
