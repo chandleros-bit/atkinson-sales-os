@@ -147,7 +147,7 @@ it('has the four tabs, Conversation first', () => {
 })
 
 it('an email bubble shows its subject above and the body inside', () => {
-  const [item] = timelineItems({ activities: [{ id: 'e9', type: 'email', occurred_at: '2026-12-10T15:00:00Z', direction: 'inbound', notes: 'W-2s', body: 'Here they are.' }] })
+  const [item] = timelineItems({ activities: [{ id: 'e9', type: 'email', occurred_at: '2026-12-10T15:00:00Z', direction: 'inbound', notes: 'W-2s', excerpt: 'Here they are.' }] })
   expect(item).toMatchObject({ kind: 'bubble', dir: 'in', subject: 'W-2s', text: 'Here they are.' })
 })
 
@@ -155,9 +155,21 @@ it('a FUB email reads its bodyExcerpt; with no body the text is the subject; tex
   const [fub] = timelineItems({ activities: [{ id: 'e8', type: 'email', occurred_at: '2026-12-10T15:00:00Z', direction: 'inbound', notes: 'W-2s', excerpt: 'Attached.', body: null }] })
   expect(fub).toMatchObject({ subject: 'W-2s', text: 'Attached.' })
   const [bare] = timelineItems({ activities: [{ id: 'e7', type: 'email', occurred_at: '2026-12-10T15:00:00Z', direction: 'inbound', notes: 'W-2s' }] })
-  expect(bare).toMatchObject({ subject: 'W-2s', text: 'W-2s' })
+  expect(bare).toMatchObject({ subject: '', text: 'W-2s' })
   const [txt] = timelineItems({ activities: [{ id: 't1', type: 'text', occurred_at: '2026-12-10T15:00:00Z', direction: 'inbound', notes: 'hi', body: 'ignored?' }] })
   expect(txt.subject).toBeNull()
   const [note] = timelineItems({ activities: [{ id: 'n1', type: 'note', occurred_at: '2026-12-10T15:00:00Z', notes: 'called', body: 'x' }] })
   expect(note).toMatchObject({ subject: null, text: 'called' })
+})
+
+it('email text is plain, capped, and never a full body field; a subject equal to the text is not repeated', () => {
+  const at = '2026-12-10T15:00:00Z'
+  const one = (a) => timelineItems({ activities: [{ id: 'x', type: 'email', occurred_at: at, direction: 'inbound', ...a }] })[0]
+  expect(one({ notes: 'S', excerpt: '<p>Hi&nbsp;there</p>\n\n<b>Bold</b>   text' }).text).toBe('Hi&nbsp;there Bold text')
+  expect(one({ notes: 'S', excerpt: 'x'.repeat(2000) }).text).toHaveLength(600)
+  expect(one({ notes: 'S', content: 'From Zoho' }).text).toBe('From Zoho')
+  expect(one({ notes: 'S', excerpt: 'FUB', content: 'Zoho' }).text).toBe('FUB')
+  expect(one({ notes: 'S', body: '<html>full</html>' }).text).toBe('S')
+  expect(one({ notes: 'Same words', excerpt: 'Same words' }).subject).toBe('')
+  expect(one({ notes: 'W-2s', excerpt: 'Here they are.' }).subject).toBe('W-2s')
 })

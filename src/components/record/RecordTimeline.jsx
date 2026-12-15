@@ -87,7 +87,7 @@ export function Timeline({ rec, biz, onDocsChange }) {
                       {i.subject && i.subject !== i.text && (
                         <div className={`mb-0.5 text-caption font-semibold ${i.dir === 'out' ? 'text-white' : 'text-[color:var(--text)]'}`}>{i.subject}</div>
                       )}
-                      <div className="whitespace-pre-line break-words">{i.text}</div>
+                      <div className="line-clamp-6 whitespace-pre-line break-words">{i.text}</div>
                       <div className={`mt-1 text-caption ${i.dir === 'out' ? 'text-white/80' : 'text-dim'}`}>
                         {i.label} · {when(i.at)}
                       </div>

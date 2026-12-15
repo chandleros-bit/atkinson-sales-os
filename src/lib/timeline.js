@@ -12,6 +12,13 @@ export const TABS = [
 ]
 
 const BUBBLE = new Set(['email', 'text'])
+// An email's text: FUB's bodyExcerpt, else Zoho's content, else the subject;
+// tags stripped, whitespace folded, capped. Other types show their notes.
+export const emailText = (a) => {
+  if (a.type !== 'email') return a.notes || ''
+  const raw = a.excerpt || a.content || a.notes || ''
+  return String(raw).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 600)
+}
 const LABEL = { call: 'Call', note: 'Note', appointment: 'Appointment', bot_note: 'Bot note', email: 'Email', text: 'Text' }
 
 function ms(iso) {
@@ -73,8 +80,8 @@ export function timelineItems({ activities, stageEvents } = {}) {
       label: LABEL[a.type] || a.type,
       at: a.occurred_at,
       day: dayOf(a.occurred_at),
-      text: (BUBBLE.has(a.type) && (a.excerpt || a.body)) || a.notes || '',
-      subject: a.type === 'email' ? a.notes || '' : null,
+      text: emailText(a),
+      subject: a.type === 'email' && a.notes && a.notes !== emailText(a) ? a.notes : a.type === 'email' ? '' : null,
       kind: BUBBLE.has(a.type) ? 'bubble' : 'row',
       dir: BUBBLE.has(a.type) ? (a.direction === 'inbound' ? 'in' : a.direction === 'outbound' ? 'out' : null) : null,
     })),
