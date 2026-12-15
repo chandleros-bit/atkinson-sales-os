@@ -45,8 +45,8 @@ export function countVisitPlaces(touches) {
 // work: useWorkLane() { pipeline, tasks, workItems }. pq: usePriorityQueue(biz)
 // { queue, signals, rules }. touched: { bay, mpg } touchedToday per business.
 // extra: { drafts (waiting), picks (today's pending), visits (MPG walk-ins
-// today) }. loans: useForecast().loans.
-export function assembleToday({ biz = 'all', now = Date.now(), dial = {}, ratings, work = {}, pq = {}, touched = {}, extra = {}, loans = [] } = {}) {
+// today) }. loans: useForecast().loans. replies: useReplies() rows.
+export function assembleToday({ biz = 'all', now = Date.now(), dial = {}, ratings, work = {}, pq = {}, touched = {}, extra = {}, loans = [], replies = [] } = {}) {
   const inBook = (book) => biz === 'all' || book === biz
   const skips = dial.skips || new Set()
   const rules = pq.rules || {}
@@ -69,7 +69,7 @@ export function assembleToday({ biz = 'all', now = Date.now(), dial = {}, rating
   // A draft with no business shows on every view (like a group with no book).
   const drafts = (extra.drafts || []).filter((d) => d.business_id == null || inBook(d.business_id))
   const picks = inBook('bay') ? extra.picks || [] : []
-  const items = queueItems({ lists, queue, drafts, replies: [], picks, quiet, badNumbers: dial.badNumbers || new Set(), now })
+  const items = queueItems({ lists, queue, drafts, replies: (replies || []).filter((r) => inBook(r.business_id)), picks, quiet, badNumbers: dial.badNumbers || new Set(), now })
 
   const targets = dailyTargets(rules)
   return {

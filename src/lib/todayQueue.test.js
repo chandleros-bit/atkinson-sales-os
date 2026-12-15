@@ -290,3 +290,10 @@ describe('move to Nurture is the last try on the cadence', () => {
     expect(it_).toMatchObject({ group: 'overdue', cadence: true, attempt: 5 })
   })
 })
+
+describe('replies in the queue', () => {
+  it('a reply row carries the subject and the "emailed ..." line, and joins urgently', () => {
+    const items = queueItems({ replies: [{ id: 'e1', contact_id: 'c1', business_id: 'bay', name: 'Marcus', email: 'm@x.com', at: '2026-12-10T09:00:00', subject: 'W-2s', why: 'Here they are.', sub: 'emailed 1 hour ago' }], now: NOW })
+    expect(items[0]).toMatchObject({ key: 'reply:e1', kind: 'reply', group: 'replied', subject: 'W-2s', sub: 'emailed 1 hour ago', why: 'Here they are.', urgent: true })
+  })
+})

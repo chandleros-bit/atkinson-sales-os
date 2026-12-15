@@ -10,6 +10,7 @@ import { MemoryRouter } from 'react-router-dom'
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
 let DATA
+vi.mock('../lib/replies', () => ({ markReplyDone: vi.fn(async () => ({ error: null })) }))
 vi.mock('../lib/supabase', () => ({ isDemoMode: false, supabase: {} }))
 vi.mock('../lib/useTodayData', () => ({ useTodayData: () => DATA }))
 vi.mock('../lib/useWorkbenchDay', () => ({ useWorkbenchDay: () => ({ saved: null, closeDay: async () => ({}) }) }))
@@ -316,6 +317,30 @@ describe('Today', () => {
     // Someone not on the queue changes nothing.
     await act(async () => window.dispatchEvent(new CustomEvent('call:logged', { detail: { contactId: 'zz', line: null } })))
     expect(host.querySelector('[data-done-today]').textContent).toBe('1 done today')
+  })
+
+  it('shows a reply with Reply, and Done keeps it out', async () => {
+    const reply = { id: 'e1', contact_id: 'c1', business_id: 'bay', name: 'Marcus Reply', email: 'm@x.com', at: new Date(NOW - 3600_000).toISOString(), subject: 'W-2s', why: 'Here they are.', sub: 'emailed 1 hour ago' }
+    DATA = make({ items: queueItems({ replies: [reply], now: NOW }) })
+    await render()
+    const row = host.querySelector('[data-row="reply:e1"]')
+    expect(row.textContent).toContain('emailed 1 hour ago')
+    expect(row.querySelector('a[href^="mailto:"]').getAttribute('href')).toBe('mailto:m@x.com?subject=Re%3A%20W-2s')
+    const { markReplyDone } = await import('../lib/replies')
+    await act(async () => row.querySelector('[aria-label^="Done"]').click())
+    expect(markReplyDone).toHaveBeenCalledWith(expect.objectContaining({ key: 'reply:e1' }))
+    expect(host.querySelector('[data-row="reply:e1"]')).toBeNull()
+  })
+
+  it('a reply that fails to save stays and says so', async () => {
+    const { markReplyDone } = await import('../lib/replies')
+    markReplyDone.mockResolvedValueOnce({ error: { message: 'nope' } })
+    const reply = { id: 'e2', contact_id: 'c2', business_id: 'bay', name: 'Ria Reply', email: 'r@x.com', at: new Date(NOW - 3600_000).toISOString(), subject: '', why: 'Hi', sub: 'emailed 1 hour ago' }
+    DATA = make({ items: queueItems({ replies: [reply], now: NOW }) })
+    await render()
+    await act(async () => host.querySelector('[data-row="reply:e2"] [aria-label^="Done"]').click())
+    expect(host.querySelector('[data-row="reply:e2"]')).not.toBeNull()
+    expect(showToast).toHaveBeenCalledWith(expect.objectContaining({ tone: 'error' }))
   })
 
   it('a call with a task due completes it, and says so', async () => {

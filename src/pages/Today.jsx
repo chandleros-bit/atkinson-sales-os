@@ -21,6 +21,7 @@ import { saveWorkItem } from '../lib/workItems'
 import { localDateKey } from '../lib/crmActions'
 import { buildWrap, movedToday, wrapDue } from '../lib/dayWrap'
 import { valueIndex, itemValue } from '../lib/workValue'
+import { markReplyDone } from '../lib/replies'
 import { showToast } from '../components/Toaster'
 import Button from '../components/ui/Button'
 import { Loading, SkeletonLines, SkeletonRows } from '../components/ui/Skeleton'
@@ -135,6 +136,10 @@ export default function Today() {
         q.endLocal(item.key)
       }
       if (res?.error) return showToast({ tone: 'error', text: `Couldn't save: ${res.error.message}` })
+    }
+    if (item.kind === 'reply') {
+      const { error } = await markReplyDone(item)
+      if (error) return showToast({ tone: 'error', text: `Couldn't save: ${error.message}` })
     }
     q.finishItems([item])
   }

@@ -3,10 +3,11 @@
 // past-client picks, snoozes, quiet deals and the per-business numbers. The
 // assembly itself is pure (todayData.js); this hook only loads. Owner-only:
 // the Today route is the owner's, so owner tables are fine here.
-// The Replies plan adds its replies here.
+// Replies come from useReplies (spec 2026-12-10 Replies).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useBusiness } from '../context/BusinessContext'
 import { usePriorityQueue } from './usePriorityQueue'
+import { useReplies } from './useReplies'
 import { useWorkLane } from './useWorkLane'
 import { useDialList } from './useDialList'
 import { useLeadRatings } from './useLeadRatings'
@@ -41,6 +42,7 @@ export function useTodayData() {
   const dial = useDialList()
   const ratings = useLeadRatings()
   const forecast = useForecast()
+  const replies = useReplies()
   const [extra, setExtra] = useState({ drafts: [], picks: [], snoozes: [], visits: 0, loaded: false, error: null })
 
   // Only the latest load sets state, and none after unmount. A source that
@@ -78,8 +80,9 @@ export function useTodayData() {
         touched: { bay: bay.touchedToday, mpg: mpg.touchedToday },
         extra,
         loans: loans || [],
+        replies,
       }),
-    [biz, now, dial.rows, dial.skips, dial.badNumbers, ratings, work.pipeline, work.tasks, work.workItems, pq.queue, pq.signals, pq.rules, bay.touchedToday, mpg.touchedToday, extra, loans],
+    [biz, now, dial.rows, dial.skips, dial.badNumbers, ratings, work.pipeline, work.tasks, work.workItems, pq.queue, pq.signals, pq.rules, bay.touchedToday, mpg.touchedToday, extra, loans, replies],
   )
 
   const { reload: dialReload } = dial
