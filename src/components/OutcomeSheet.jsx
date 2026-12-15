@@ -15,9 +15,13 @@
 // only when the form changed and nothing has succeeded yet. A partial result
 // (call logged, follow-up failed) stays on screen as a warning and is never
 // resent; the follow-up is fixed from the page.
+// After Talked he can rate the lead Hot, Warm or Cold (Bayway: with an
+// optional estimated amount on Hot or Warm); it saves once the call is logged,
+// never alongside it, since both write the lead's FUB tags. The note can be
+// dictated. Both came over from the old log-call form (owner, 2026-12-15).
 // person: { id, name, biz, stage, phone } (phone: what a Bad number flags)
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Sheet, quickActionTone, inputCls } from './QuickActions'
+import { Sheet, quickActionTone, inputCls, callWasLogged, saveRatingWithToast } from './QuickActions'
 import Button from './ui/Button'
 import { CALL_OUTCOMES, TALKED_FOLLOW_UPS, outcomeRequest, assistantOutcomeRequests, stopsAfter, fiveTryLine } from '../lib/outcomes'
 import { invokeCrmAction } from '../lib/writeback'
@@ -29,6 +33,8 @@ import { flagBadNumber, shouldFlagBadNumber } from '../lib/badNumbers'
 import { firstWord } from '../lib/names'
 import { useAuth } from '../context/AuthContext'
 import { announceCallLogged } from '../lib/callLogged'
+import { TEMPERATURES, TEMP_LABEL } from '../lib/leadRatings'
+import { speechSupported, useSpeech } from '../lib/useSpeech'
 
 const pill = (on) =>
   `min-h-[48px] rounded-full border px-4 text-body font-semibold ${on ? 'border-[color:var(--chrome)] bg-[color:var(--chrome)] text-white' : 'border-line2 bg-panel text-ink2 hover:bg-hoverbg'}`
@@ -48,6 +54,9 @@ export function OutcomeForm({ person, completeTaskId, onCadence = false, attempt
   const [choice, setChoice] = useState('tomorrow')
   const [picked, setPicked] = useState('')
   const [note, setNote] = useState('')
+  const [temperature, setTemperature] = useState(null)
+  const [estAmount, setEstAmount] = useState('')
+  const speech = useSpeech({ onFinal: (heard) => setNote((n) => (n.trim() ? `${n.trim()} ${heard}` : heard)) })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const [stepsDone, setStepsDone] = useState(0)
@@ -106,6 +115,17 @@ export function OutcomeForm({ person, completeTaskId, onCadence = false, attempt
     } finally {
       if (mounted.current) setBusy(false)
     }
+    // The rating goes after the call is logged (both write the FUB tags). Its
+    // own failure toasts with Retry and never undoes the call.
+    const temp = !assistant && outcome === 'talked' ? temperature : null
+    if (temp && callWasLogged(sum)) {
+      const typed = person.biz === 'bay' && (temp === 'hot' || temp === 'warm') && Number(estAmount) > 0
+      try {
+        await saveRatingWithToast({ contactId: person.id, businessId: person.biz, temperature: temp, estAmount: typed ? Number(estAmount) : undefined })
+      } catch {
+        // saveRatingWithToast already said so
+      }
+    }
     // Saved. What the caller does with it must not read as "not saved".
     // A clean Bad number flags the number so the dial lists skip it. A failed
     // flag is ignored on purpose: the call is logged, and the worst case is
@@ -151,13 +171,61 @@ export function OutcomeForm({ person, completeTaskId, onCadence = false, attempt
           )}
         </div>
       )}
+      {outcome === 'talked' && !assistant && (
+        <div>
+          <div className="mb-1.5 text-caption font-semibold text-muted">Temperature (optional)</div>
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Temperature">
+            {TEMPERATURES.map((k) => (
+              <button key={k} type="button" aria-pressed={temperature === k} disabled={busy || locked} onClick={() => setTemperature(temperature === k ? null : k)} className={pill(temperature === k)}>
+                {TEMP_LABEL[k]}
+              </button>
+            ))}
+          </div>
+          {person.biz === 'bay' && (temperature === 'hot' || temperature === 'warm') && (
+            <input
+              aria-label="Estimated loan amount"
+              inputMode="numeric"
+              placeholder="Est. loan amount (optional)"
+              maxLength={12}
+              value={estAmount}
+              disabled={busy || locked}
+              onChange={(e) => setEstAmount(e.target.value.replace(/[^\d]/g, ''))}
+              className={`${inputCls} mt-2`}
+            />
+          )}
+        </div>
+      )}
       {advance && !stops(outcome) && (
         <div data-stage-advance className="text-caption text-dim">
           Moves to {advance === 'attempted' ? 'Attempted' : 'Initial Lead Follow Up'} with the call
         </div>
       )}
       {outcome && (
-        <input autoFocus={!!preset} aria-label="Note" placeholder="One line about the call (optional)" value={note} disabled={busy || locked} onChange={(e) => setNote(e.target.value)} className={inputCls} />
+        <div>
+          <div className="flex items-center gap-2">
+            <input
+              autoFocus={!!preset}
+              aria-label="Note"
+              placeholder={speech.listening ? speech.interim || 'Listening' : 'One line about the call (optional)'}
+              value={note}
+              disabled={busy || locked}
+              onChange={(e) => setNote(e.target.value)}
+              className={`${inputCls} min-w-0 flex-1`}
+            />
+            {speechSupported() && (
+              <button
+                type="button"
+                aria-label={speech.listening ? 'Stop dictating' : 'Dictate note'}
+                disabled={busy || locked}
+                onClick={() => (speech.listening ? speech.stop() : speech.start())}
+                className="min-h-[40px] flex-none rounded-lg border border-line2 px-3 text-caption font-semibold text-[color:var(--text)]"
+              >
+                {speech.listening ? 'Stop' : 'Dictate'}
+              </button>
+            )}
+          </div>
+          {speech.error && <div className="mt-1 text-caption text-neg-ink">{speech.error}</div>}
+        </div>
       )}
       {agentHref && (
         <div data-agent-text className="rounded-lg bg-panel2 px-3 py-2 text-body">

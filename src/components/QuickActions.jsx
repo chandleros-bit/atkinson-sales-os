@@ -287,7 +287,7 @@ function useSubmit({ businessId, onSuccess }) {
 // The rating belongs to a call that was logged. An error, a log_call that
 // failed beside other steps that went through, or a contact FUB no longer has
 // (a 'partial' with nothing to retry) all mean it was not.
-function callWasLogged(summary) {
+export function callWasLogged(summary) {
   if (!summary || summary.tone === 'error') return false
   if (summary.failed?.includes('log_call')) return false
   if (summary.tone === 'partial' && !summary.failed?.length) return false
@@ -296,7 +296,7 @@ function callWasLogged(summary) {
 
 // Awaited so the FUB tag write finishes before anything else touches the tags;
 // a failed save offers Retry with the same arguments.
-async function saveRatingWithToast(args) {
+export async function saveRatingWithToast(args) {
   const retry = () => saveRatingWithToast(args)
   const saved = await saveRating(args)
   if (!saved.ok) showToast({ tone: 'error', text: `Temperature not saved: ${saved.error}`, retry })

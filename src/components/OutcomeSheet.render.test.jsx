@@ -28,6 +28,24 @@ vi.mock('../lib/badNumbers', async (importOriginal) => ({
     return flagReply
   },
 }))
+const rated = []
+let rateReply = { ok: true }
+vi.mock('../lib/useLeadRatings', () => ({
+  saveRating: async (args) => {
+    rated.push({ ...args, afterCalls: sent.length })
+    return rateReply
+  },
+}))
+vi.mock('./Toaster', () => ({ showToast: vi.fn() }))
+const speech = { listening: false, interim: '', error: null, start: vi.fn(), stop: vi.fn(), onFinal: null }
+vi.mock('../lib/useSpeech', () => ({
+  speechSupported: () => true,
+  useSpeech: ({ onFinal }) => {
+    speech.onFinal = onFinal
+    return speech
+  },
+}))
+const { showToast } = await import('./Toaster')
 const { default: OutcomeSheet, OutcomeForm } = await import('./OutcomeSheet')
 
 let host
@@ -50,6 +68,10 @@ beforeEach(() => {
   gate = null
   auth = { role: 'owner' }
   reply = { status: 'ok', results: [{ step: 'log_call', ok: true }] }
+  rated.length = 0
+  rateReply = { ok: true }
+  speech.start.mockClear()
+  showToast.mockClear()
 })
 
 describe('OutcomeSheet', () => {
@@ -477,5 +499,83 @@ describe('call:logged', () => {
     await click('Log call')
     window.removeEventListener('call:logged', on)
     expect(heard).toEqual([])
+  })
+})
+
+// Owner, 2026-12-15: the post-call form keeps the old form's temperature
+// (after Talked, with Bayway's estimated amount on Hot or Warm) and dictation.
+describe('OutcomeForm temperature and dictation', () => {
+  const group = (label) => document.querySelector(`[role="group"][aria-label="${label}"]`)
+  it('Talked offers Hot, Warm, Cold; the other outcomes do not', async () => {
+    await render()
+    await click('Voicemail')
+    expect(group('Temperature')).toBeNull()
+    await click('Talked')
+    expect([...group('Temperature').querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Hot', 'Warm', 'Cold'])
+  })
+  it('saves the temperature and typed amount after the call is logged', async () => {
+    await render()
+    await click('Talked')
+    await click('Warm')
+    const amount = document.querySelector('input[aria-label="Estimated loan amount"]')
+    const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set
+    await act(async () => {
+      set.call(amount, '350,000')
+      amount.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await click('Log call')
+    expect(rated).toEqual([{ contactId: 'c1', businessId: 'bay', temperature: 'warm', estAmount: 350000, afterCalls: 1 }])
+  })
+  it('a second tap clears it; no temperature saves nothing', async () => {
+    await render()
+    await click('Talked')
+    await click('Hot')
+    await click('Hot')
+    await click('Log call')
+    expect(sent).toHaveLength(1)
+    expect(rated).toEqual([])
+  })
+  it('MPG sends no amount', async () => {
+    await render({ person: { ...person, biz: 'mpg' } })
+    await click('Talked')
+    await click('Hot')
+    expect(document.querySelector('input[aria-label="Estimated loan amount"]')).toBeNull()
+    await click('Log call')
+    expect(rated).toEqual([{ contactId: 'c1', businessId: 'mpg', temperature: 'hot', estAmount: undefined, afterCalls: 1 }])
+  })
+  it('a call that did not log saves no temperature', async () => {
+    reply = { status: 'refused', error: 'Write-back is off for Bayway' }
+    await render()
+    await click('Talked')
+    await click('Warm')
+    await click('Log call')
+    expect(rated).toEqual([])
+  })
+  it('a failed temperature save toasts but the call still counts as logged', async () => {
+    rateReply = { ok: false, error: 'nope' }
+    const onLogged = vi.fn()
+    await render({ onLogged })
+    await click('Talked')
+    await click('Cold')
+    await click('Log call')
+    expect(onLogged).toHaveBeenCalledTimes(1)
+    expect(showToast).toHaveBeenCalledWith(expect.objectContaining({ tone: 'error', text: 'Temperature not saved: nope' }))
+  })
+  it('the assistant sees no temperature', async () => {
+    auth = { role: 'assistant' }
+    await render()
+    await click('Talked')
+    expect(group('Temperature')).toBeNull()
+  })
+  it('Dictate fills the note', async () => {
+    await render()
+    await click('Talked')
+    await act(async () => document.querySelector('[aria-label="Dictate note"]').click())
+    expect(speech.start).toHaveBeenCalledTimes(1)
+    await act(async () => speech.onFinal('call back Friday'))
+    expect(document.querySelector('input[aria-label="Note"]').value).toBe('call back Friday')
+    await act(async () => speech.onFinal('about the rate'))
+    await click('Log call')
+    expect(sent[0].payload.note).toBe('call back Friday about the rate')
   })
 })
