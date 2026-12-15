@@ -169,3 +169,29 @@ export function dedupeByExternalId(rows) {
     return true
   })
 }
+
+// The per-contact /emails pass (spec 2026-12-10 Replies). Every run: contacts
+// touched since the last run. Every 15 minutes (a "wide" pass): also every
+// board contact, every contact with an open task, and everyone he emailed in
+// 30 days, each fetched from the last wide pass so nothing between passes is
+// missed. FUB can't list emails account-wide, so this is the whole mechanism
+// unless the account owner registers the emailsCreated webhook.
+export const WIDE_EVERY_MS = 15 * 60_000
+const DAY_MS = 86_400_000
+
+export const isWidePass = (lastWideAt, now = Date.now()) =>
+  !lastWideAt || now - new Date(lastWideAt).getTime() >= WIDE_EVERY_MS
+
+export function emailPassPlan({ recent = [], active = [], withTasks = [], emailed = [], since, lastWideAt = null, now = Date.now() }) {
+  const wide = isWidePass(lastWideAt, now)
+  const wideSince = lastWideAt || new Date(now - 30 * DAY_MS).toISOString()
+  const out = new Map()
+  for (const c of recent) out.set(c.id, { ...c, since })
+  if (wide) for (const c of [...recent, ...active, ...withTasks, ...emailed]) out.set(c.id, { ...c, since: wideSince })
+  return { wide, contacts: [...out.values()].filter((c) => c.external_id) }
+}
+
+export const isEmailEvent = (event) => /^emails(Created|Updated)$/i.test(String(event || ''))
+
+// One email by id (webhook path).
+export const fetchEmailById = (id) => fubGet(`/emails/${id}`, {})

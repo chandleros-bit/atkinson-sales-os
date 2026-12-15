@@ -1,7 +1,9 @@
 // FollowUpBoss webhook receiver.
 // Register this function's URL in FollowUpBoss under Admin -> API -> Webhooks
 // for the "peopleUpdated" / "peopleCreated" and "dealUpdated" / "dealCreated"
-// events, with ?secret=... appended (see docs/phase2-fub-setup.md).
+// events, with ?secret=... appended (see docs/phase2-fub-setup.md). It also
+// handles "emailsCreated" / "emailsUpdated" if the FUB account owner registers
+// them (see docs/phase-activity-fub-setup.md).
 //
 // VERIFY BEFORE RELYING ON THIS: FUB's webhook payloads are "thin" - they
 // notify that a resource changed and identify it, rather than including the
@@ -18,6 +20,7 @@ import {
   mapContact,
   mapDeal,
 } from '../_shared/fub.ts'
+import { isEmailEvent, fetchEmailById, mapActivity, myEmailsFrom } from '../_shared/fub-activity.ts'
 import { serveMonitored } from '../_shared/monitor.ts'
 
 serveMonitored('fub-webhook', async (req) => {
@@ -37,6 +40,31 @@ serveMonitored('fub-webhook', async (req) => {
     const resourceIds = body.resourceIds || (body.personId ? [body.personId] : body.dealId ? [body.dealId] : [])
 
     let upserted = 0
+
+    if (isEmailEvent(event)) {
+      // A reply in Today within a minute (spec 2026-12-10 Replies). Only the
+      // FUB account owner can register this webhook; without it the
+      // 15-minute pass in fub-activity-sync finds the same email.
+      const contactMapRows = await fetchAll(() => db.from('contacts').select('id, external_id').eq('source_crm', 'fub'))
+      const contactIdByExternal = new Map(contactMapRows.map((r) => [r.external_id, r.id]))
+      const myEmails = myEmailsFrom((k) => Deno.env.get(k))
+      const rows = []
+      // A repeated id would fail the upsert (see dedupeByExternalId).
+      for (const id of new Set(resourceIds.map(String))) {
+        const json = await fetchEmailById(id)
+        const rec = json?.email || json
+        const row = mapActivity(rec, 'email', contactIdByExternal, { myEmails })
+        if (row.contact_id) rows.push(row) // only his people (the map holds only his book)
+      }
+      if (rows.length) {
+        const { error } = await db.from('activities').upsert(rows, { onConflict: 'source_crm,external_id' })
+        if (error) throw new Error(`email upsert: ${error.message}`)
+      }
+      await logSync(db, 'fub-webhook', 'ok', rows.length, `event: ${event}`)
+      return new Response(JSON.stringify({ ok: true, upserted: rows.length }), {
+        headers: { 'content-type': 'application/json' },
+      })
+    }
 
     if (event.toLowerCase().includes('deal')) {
       for (const id of resourceIds) {

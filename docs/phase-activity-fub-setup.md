@@ -60,3 +60,10 @@ FollowUpBoss webhook; it's deliberately out of the current scope.
 - Read-only: the function only GETs from FUB and writes to our own tables.
 - First run is bounded to the last 90 days; subsequent runs are incremental
   from the last successful run (`sync_log` source `fub-activity`).
+
+## Emails and replies (2026-12-11, spec 2026-12-10 Replies)
+
+- Emails now sync with a direction (inbound / outbound). FUB's flag is used when the payload has one; otherwise the sender is compared with `FUB_MY_EMAILS` (function secret, comma-separated, default chandler@baywayhtx.com). With no flag and no sender the direction stays empty, and the reply rule ignores that email. Texts take their direction from FUB's `isIncoming` flag only.
+- The per-contact email pass checks contacts touched since the last run every 2 minutes, and every 15 minutes also every board contact, every contact with an open task, and everyone Chandler emailed in 30 days. The last wide pass time is in `settings.fub_email_pass` (written only after that run's emails are stored). The sync_log line shows `email:N (wide M)` on a wide run.
+- FUB has an `emailsCreated` webhook. Only the FUB **account owner** can register webhooks. If the owner registers `emailsCreated` to this project's `fub-webhook` URL (with `?secret=`), replies land within a minute; until then the 15-minute pass is the mechanism.
+- VERIFY on the first live email: which field carries the direction or sender, and the `/emails/:id` response shape (`email` key or the record itself).

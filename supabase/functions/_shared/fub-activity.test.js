@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { mapActivity, occurredAt, snippet, callDirection, dedupeByExternalId, emailDirection, myEmailsFrom } from './fub-activity.ts'
+import { mapActivity, occurredAt, snippet, callDirection, dedupeByExternalId, emailDirection, myEmailsFrom, emailPassPlan, isEmailEvent } from './fub-activity.ts'
 
 describe('occurredAt', () => {
   it('prefers appointment date over created', () => {
@@ -134,4 +134,35 @@ describe('email direction fails safe', () => {
     expect(mapActivity({ id: 3, personId: 42, from: '+17135550100', message: 'hi' }, 'text', map, { myEmails: mine }).direction).toBeNull()
     expect(mapActivity({ id: 4, personId: 42, isIncoming: false, message: 'hi' }, 'text', map, { myEmails: mine }).direction).toBe('outbound')
   })
+})
+
+describe('emailPassPlan', () => {
+  const NOW = new Date('2026-12-10T15:00:00Z').getTime()
+  const c = (id) => ({ id, external_id: `x${id}` })
+  const since = '2026-12-10T14:58:00Z'
+
+  it('checks only recently touched contacts between wide passes', () => {
+    const plan = emailPassPlan({ recent: [c(1)], active: [c(2)], withTasks: [c(3)], emailed: [], since, lastWideAt: '2026-12-10T14:50:00Z', now: NOW })
+    expect(plan.wide).toBe(false)
+    expect(plan.contacts).toEqual([{ ...c(1), since }])
+  })
+  it('every 15 minutes adds the board, open tasks and his recent emails, from the last wide pass', () => {
+    const plan = emailPassPlan({ recent: [c(1)], active: [c(1), c(2)], withTasks: [c(3)], emailed: [c(4)], since, lastWideAt: '2026-12-10T14:40:00Z', now: NOW })
+    expect(plan.wide).toBe(true)
+    expect(plan.contacts.map((x) => [x.id, x.since])).toEqual([
+      [1, '2026-12-10T14:40:00Z'],
+      [2, '2026-12-10T14:40:00Z'],
+      [3, '2026-12-10T14:40:00Z'],
+      [4, '2026-12-10T14:40:00Z'],
+    ])
+  })
+  it('the first wide pass reaches back 30 days; contacts without a FUB id are skipped', () => {
+    const plan = emailPassPlan({ recent: [], active: [{ id: 9, external_id: null }, c(2)], withTasks: [], emailed: [], since, lastWideAt: null, now: NOW })
+    expect(plan.contacts).toEqual([{ ...c(2), since: '2026-11-10T15:00:00.000Z' }])
+  })
+})
+
+it('recognizes an email webhook event', () => {
+  expect(isEmailEvent('emailsCreated')).toBe(true)
+  expect(isEmailEvent('peopleUpdated')).toBe(false)
 })
