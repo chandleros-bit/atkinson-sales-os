@@ -82,7 +82,7 @@ export function useRecord(id, { readOnly = false } = {}) {
         settle(() => supabase.from('bot_drafts').select('id, bot, created_at, status').eq('contact_id', id).gte('created_at', since)),
         settle(() => supabase.from('contact_stage_events').select('id, from_stage, to_stage, at').eq('contact_id', id).order('at', { ascending: false }).order('id', { ascending: false }).limit(50)),
         settle(() => supabase.from('v_tasks').select('id, title, due_at').eq('contact_id', id).order('due_at', { ascending: true }).limit(50)),
-        settle(() => supabase.from('activities').select('id, type, occurred_at, notes, direction').eq('contact_id', id).in('type', TYPES)
+        settle(() => supabase.from('activities').select('id, type, occurred_at, notes, direction, excerpt:raw->>bodyExcerpt, body:raw->>body').eq('contact_id', id).in('type', TYPES)
           .order('occurred_at', { ascending: false }).limit(60)),
       ])
       if (!fresh()) return

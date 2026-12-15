@@ -145,3 +145,19 @@ describe('visibleItems', () => {
 it('has the four tabs, Conversation first', () => {
   expect(TABS.map((t) => t.label)).toEqual(['Conversation', 'Notes', 'Tasks', 'Files'])
 })
+
+it('an email bubble shows its subject above and the body inside', () => {
+  const [item] = timelineItems({ activities: [{ id: 'e9', type: 'email', occurred_at: '2026-12-10T15:00:00Z', direction: 'inbound', notes: 'W-2s', body: 'Here they are.' }] })
+  expect(item).toMatchObject({ kind: 'bubble', dir: 'in', subject: 'W-2s', text: 'Here they are.' })
+})
+
+it('a FUB email reads its bodyExcerpt; with no body the text is the subject; texts and notes carry no subject', () => {
+  const [fub] = timelineItems({ activities: [{ id: 'e8', type: 'email', occurred_at: '2026-12-10T15:00:00Z', direction: 'inbound', notes: 'W-2s', excerpt: 'Attached.', body: null }] })
+  expect(fub).toMatchObject({ subject: 'W-2s', text: 'Attached.' })
+  const [bare] = timelineItems({ activities: [{ id: 'e7', type: 'email', occurred_at: '2026-12-10T15:00:00Z', direction: 'inbound', notes: 'W-2s' }] })
+  expect(bare).toMatchObject({ subject: 'W-2s', text: 'W-2s' })
+  const [txt] = timelineItems({ activities: [{ id: 't1', type: 'text', occurred_at: '2026-12-10T15:00:00Z', direction: 'inbound', notes: 'hi', body: 'ignored?' }] })
+  expect(txt.subject).toBeNull()
+  const [note] = timelineItems({ activities: [{ id: 'n1', type: 'note', occurred_at: '2026-12-10T15:00:00Z', notes: 'called', body: 'x' }] })
+  expect(note).toMatchObject({ subject: null, text: 'called' })
+})
