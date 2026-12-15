@@ -1,0 +1,270 @@
+// @vitest-environment jsdom
+// Today: group labels in order, the top row styled as next up (moving down
+// when it's done), saved-list filters, the right column, the outcome sheet,
+// snooze, the batch kept per view, phone swipes and Power dial.
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { createRoot } from 'react-dom/client'
+import { act } from 'react'
+import { MemoryRouter } from 'react-router-dom'
+
+globalThis.IS_REACT_ACT_ENVIRONMENT = true
+
+let DATA
+vi.mock('../lib/supabase', () => ({ isDemoMode: false, supabase: {} }))
+vi.mock('../lib/useTodayData', () => ({ useTodayData: () => DATA }))
+vi.mock('../lib/useWorkbenchDay', () => ({ useWorkbenchDay: () => ({ saved: null, closeDay: async () => ({}) }) }))
+vi.mock('../lib/workItems', () => ({ saveWorkItem: vi.fn(async () => ({})) }))
+vi.mock('../components/OutcomeSheet', () => ({
+  default: ({ person, onCadence, attempt, onLogged, onClose }) => (
+    <div data-outcome-sheet={person.id} data-stage={person.stage} data-phone={person.phone} data-cadence={String(onCadence)} data-attempt={String(attempt)}>
+      <button type="button" onClick={() => { onLogged({ summary: { tone: 'ok' } }); onClose() }}>Log it</button>
+    </div>
+  ),
+}))
+vi.mock('../components/WorkLane', () => ({ default: () => null }))
+vi.mock('../components/NewMenu', () => ({ default: () => <button type="button">+ New</button> }))
+vi.mock('../components/TodayAgenda', () => ({ default: () => <div data-agenda /> }))
+vi.mock('../components/Dialer', () => ({ default: ({ items }) => <div data-dialer={items.map((i) => i.id).join(',')} /> }))
+vi.mock('../components/Toaster', () => ({ showToast: vi.fn() }))
+vi.mock('./Workbench', () => ({ NewLeadBanner: () => null, HardDates: () => null, WrapSheet: () => <div data-wrap-sheet /> }))
+vi.mock('../lib/snooze', async (orig) => ({ ...(await orig()), snoozeItem: vi.fn(async () => ({ until: new Date(), count: 1 })) }))
+
+const { queueItems } = await import('../lib/todayQueue')
+const { snoozeItem } = await import('../lib/snooze')
+const { showToast } = await import('../components/Toaster')
+const { default: Today } = await import('./Today')
+
+const NOW = new Date('2026-12-10T10:00:00').getTime()
+const call = (id, name, o = {}) => ({ id, book: 'bay', kind: 'attempt', step: 2, dueAt: NOW - 3600_000, label: 'Attempt 2', row: { id, name, phone: '7135550142', stage: 'Attempted' }, ...o })
+const make = (o = {}) => {
+  const lists = [
+    { key: 'calls', items: [call('a', 'Ann First'), call('b', 'Ben Second')] },
+    { key: 'files', items: [{ key: 'estimate:f', kind: 'estimate', book: 'bay', contactId: 'f', name: 'Fay File', title: 'Work estimate', why: '', late: false }] },
+    { key: 'partners', items: [] },
+  ]
+  return {
+    biz: 'all', now: NOW, loading: false, error: null, extraError: null, ready: true,
+    items: queueItems({ lists, drafts: [{ id: 'd1', business_id: 'bay', bot: 'crm', draft_type: 'email', to_name: 'Hank Handoff', created_at: new Date(NOW).toISOString() }], now: NOW }),
+    lists, groups: [], snoozes: [], quiet: [{ contactId: 'q', name: 'Quinn Quiet', stage: 'Disclosed', daysSinceTouch: 6, limit: 3, over: 3 }],
+    drafts: [{ id: 'd1' }], lead: null, hard: [], loansById: new Map(), dialDue: { dueNow: [], laterToday: [] }, theme: { items: [] },
+    numbers: { bay: { done: 6, target: 15 }, mpg: { done: 10, target: 40 } }, themeLabel: null,
+    rules: {}, touchedToday: 6, forecast: { lines: [], loans: [] }, work: { workItems: [], pipeline: [], reload() {} }, dial: { rows: [], skipToday: async () => {} },
+    reload: vi.fn(), ...o,
+  }
+}
+
+let host
+let root
+async function render(path = '/') {
+  if (root) await act(async () => root.unmount())
+  host = document.createElement('div')
+  document.body.appendChild(host)
+  root = createRoot(host)
+  await act(async () => root.render(<MemoryRouter initialEntries={[path]}><Today /></MemoryRouter>))
+}
+const groupLabels = () => [...host.querySelectorAll('[data-group]')].map((g) => g.getAttribute('data-group'))
+const rowKeys = () => [...host.querySelectorAll('[data-row]')].map((r) => r.getAttribute('data-row'))
+const button = (text) => [...host.querySelectorAll('button')].find((b) => b.textContent === text)
+const stored = () => JSON.parse(window.localStorage.getItem('today-batch') || 'null')
+const pointer = (el, type, x, y = 0) => el.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y }))
+
+beforeEach(() => {
+  document.body.innerHTML = ''
+  root = null
+  window.localStorage.clear()
+  vi.clearAllMocks()
+  DATA = make()
+})
+afterEach(async () => {
+  if (root) await act(async () => root.unmount())
+  root = null
+  delete window.matchMedia
+})
+
+describe('Today', () => {
+  it('shows the groups in order with N left and the batch bar', async () => {
+    await render()
+    expect(groupLabels()).toEqual(['handed', 'today'])
+    expect(host.querySelector('[data-left]').textContent).toBe('4 left')
+    expect(host.querySelector('[data-batch-bar]')).not.toBeNull()
+  })
+
+  it('styles the top row as next up, and the style moves down when it is done', async () => {
+    await render()
+    expect(host.querySelector('[data-next-up]').getAttribute('data-next-up')).toBe('draft:d1')
+    expect(host.querySelectorAll('[data-next-up]')).toHaveLength(1)
+    DATA = make({ items: DATA.items.filter((i) => i.key !== 'draft:d1') })
+    await render()
+    expect(host.querySelector('[data-next-up]').getAttribute('data-next-up')).toBe('contact:a')
+  })
+
+  it('a hand-off reviews in the Drafts page', async () => {
+    await render()
+    const link = [...host.querySelectorAll('[data-row="draft:d1"] a')].find((a) => a.textContent === 'Review')
+    expect(link.getAttribute('href')).toBe('/bayway/drafts')
+  })
+
+  it('Done on a call opens the outcome sheet and clears the row', async () => {
+    DATA = make({ items: DATA.items.filter((i) => i.kind !== 'handoff') })
+    await render()
+    const row = host.querySelector('[data-row="contact:a"]')
+    await act(async () => row.querySelector('[aria-label="Done"]').click())
+    const sheet = host.querySelector('[data-outcome-sheet="a"]')
+    expect(sheet).not.toBeNull()
+    expect(sheet.getAttribute('data-stage')).toBe('Attempted')
+    expect(sheet.getAttribute('data-phone')).toBe('7135550142')
+    expect(sheet.getAttribute('data-cadence')).toBe('true')
+    expect(sheet.getAttribute('data-attempt')).toBe('2')
+    await act(async () => button('Log it').click())
+    expect(host.querySelector('[data-row="contact:a"]')).toBeNull()
+    expect(host.querySelector('[data-done-today]').textContent).toBe('1 done today')
+  })
+
+  it('a saved list filters the same queue', async () => {
+    await render('/?list=files')
+    expect(rowKeys()).toEqual(['estimate:f'])
+  })
+
+  it('switching ?list= keeps the main batch', async () => {
+    await render()
+    const main = stored().views.main.keys
+    expect(main).toEqual(['draft:d1', 'contact:a', 'contact:b', 'estimate:f'])
+    await render('/?list=files')
+    expect(stored().views.main.keys).toEqual(main)
+    expect(stored().views.files.keys).toEqual(['estimate:f'])
+    await render()
+    expect(rowKeys()).toEqual(main)
+  })
+
+  it('shows the skeleton and saves no batch while loading', async () => {
+    DATA = make({ ready: false, loading: true })
+    await render()
+    expect(host.querySelector('[data-loading]')).not.toBeNull()
+    expect(host.querySelector('[data-row]')).toBeNull()
+    expect(window.localStorage.getItem('today-batch')).toBeNull()
+  })
+
+  it('draws the right column', async () => {
+    await render()
+    expect(host.querySelector('[data-numbers="bay"]').textContent).toContain('6 / 15')
+    expect(host.querySelector('[data-going-quiet]').textContent).toContain('Quinn Quiet')
+    expect(host.querySelector('[data-bot-block]').textContent).toContain('1 draft waiting')
+    expect(host.querySelector('[data-agenda]')).not.toBeNull()
+  })
+
+  it('the snooze menu snoozes until tomorrow', async () => {
+    const changed = vi.fn()
+    window.addEventListener('today:changed', changed)
+    await render()
+    const row = host.querySelector('[data-row="contact:b"]')
+    await act(async () => row.querySelector('[aria-label="Snooze"]').click())
+    await act(async () => [...row.querySelectorAll('[role="menuitem"]')].find((b) => b.textContent === 'Tomorrow morning').click())
+    expect(snoozeItem).toHaveBeenCalledTimes(1)
+    const [item, choice, opts] = snoozeItem.mock.calls[0]
+    expect(item.key).toBe('contact:b')
+    expect(choice).toBe('tomorrow')
+    expect(opts.current).toBeNull()
+    expect(changed).toHaveBeenCalledTimes(1)
+    expect(showToast).not.toHaveBeenCalled()
+    window.removeEventListener('today:changed', changed)
+  })
+
+  it('a snooze whose side write failed still counts, with a softer toast', async () => {
+    snoozeItem.mockResolvedValueOnce({ until: new Date(NOW + 86_400_000), count: 1, error: new Error('dial skip failed') })
+    const changed = vi.fn()
+    window.addEventListener('today:changed', changed)
+    await render()
+    const row = host.querySelector('[data-row="contact:b"]')
+    await act(async () => row.querySelector('[aria-label="Snooze"]').click())
+    await act(async () => [...row.querySelectorAll('[role="menuitem"]')].find((b) => b.textContent === 'Tomorrow morning').click())
+    expect(changed).toHaveBeenCalledTimes(1)
+    expect(showToast).toHaveBeenCalledTimes(1)
+    expect(showToast.mock.calls[0][0].tone).toBe('partial')
+    expect(showToast.mock.calls[0][0].text).toMatch(/^Snoozed, but/)
+    window.removeEventListener('today:changed', changed)
+  })
+
+  it('a failed snooze toasts an error and changes nothing', async () => {
+    snoozeItem.mockResolvedValueOnce({ error: new Error('offline') })
+    const changed = vi.fn()
+    window.addEventListener('today:changed', changed)
+    await render()
+    const row = host.querySelector('[data-row="contact:b"]')
+    await act(async () => row.querySelector('[aria-label="Snooze"]').click())
+    await act(async () => [...row.querySelectorAll('[role="menuitem"]')].find((b) => b.textContent === 'Tomorrow morning').click())
+    expect(changed).not.toHaveBeenCalled()
+    expect(showToast.mock.calls[0][0]).toMatchObject({ tone: 'error' })
+    window.removeEventListener('today:changed', changed)
+  })
+
+  it('swipe right on a phone row opens the outcome sheet for a call; a vertical drag does nothing', async () => {
+    window.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} })
+    await render()
+    const row = host.querySelector('[data-row="contact:b"]')
+    await act(async () => {
+      pointer(row, 'pointerdown', 10, 10)
+      pointer(row, 'pointermove', 20, 120)
+      pointer(row, 'pointerup', 20, 120)
+    })
+    expect(host.querySelector('[data-outcome-sheet]')).toBeNull()
+    await act(async () => {
+      pointer(row, 'pointerdown', 10)
+      pointer(row, 'pointermove', 60)
+      pointer(row, 'pointermove', 140)
+      pointer(row, 'pointerup', 140)
+    })
+    expect(host.querySelector('[data-outcome-sheet="b"]')).not.toBeNull()
+  })
+
+  it('swipe left snoozes to tomorrow morning', async () => {
+    window.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} })
+    await render()
+    const row = host.querySelector('[data-row="contact:b"]')
+    await act(async () => {
+      pointer(row, 'pointerdown', 200)
+      pointer(row, 'pointermove', 150)
+      pointer(row, 'pointermove', 80)
+      pointer(row, 'pointerup', 80)
+    })
+    expect(snoozeItem).toHaveBeenCalledTimes(1)
+    expect(snoozeItem.mock.calls[0][1]).toBe('tomorrow')
+  })
+
+  it('a swipe that starts on a button does not also press it', async () => {
+    window.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} })
+    await render()
+    const doneBtn = host.querySelector('[data-row="contact:b"] [aria-label="Done"]')
+    await act(async () => {
+      pointer(doneBtn, 'pointerdown', 200)
+      pointer(doneBtn, 'pointermove', 100)
+      pointer(doneBtn, 'pointerup', 100)
+      doneBtn.click()
+    })
+    expect(snoozeItem).toHaveBeenCalledTimes(1)
+    expect(host.querySelector('[data-outcome-sheet]')).toBeNull()
+    // A plain tap still works.
+    await act(async () => {
+      pointer(doneBtn, 'pointerdown', 100)
+      pointer(doneBtn, 'pointerup', 100)
+      doneBtn.click()
+    })
+    expect(host.querySelector('[data-outcome-sheet="b"]')).not.toBeNull()
+  })
+
+  it('Power dial opens the Dialer with the dial items', async () => {
+    await render()
+    await act(async () => button('Power dial the calls').click())
+    expect(host.querySelector('[data-dialer]').getAttribute('data-dialer')).toBe('a,b')
+  })
+
+  it('wrap up and the shortcuts work on the top row', async () => {
+    await render()
+    await act(async () => button('Wrap up the day').click())
+    expect(host.querySelector('[data-wrap-sheet]')).not.toBeNull()
+    await act(async () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'S', shiftKey: true })))
+    expect(snoozeItem.mock.calls[0][0].key).toBe('draft:d1')
+    await act(async () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'D', shiftKey: true })))
+    expect(host.querySelector('[data-done-today]').textContent).toBe('1 done today')
+    expect(host.querySelector('[data-row="draft:d1"]')).toBeNull()
+  })
+})

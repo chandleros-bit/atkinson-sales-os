@@ -23,6 +23,7 @@ export const ICONS = {
   warn: 'M12 9v4 M12 17h.01 M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z',
   doc: 'M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z M14 3v5h5 M12 12v4 M12 18h.01',
   clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18 M12 7v5l3 2',
+  check: 'M5 12.5l4.5 4.5L19 7.5',
   list: 'M8 6h13 M8 12h13 M8 18h13 M3 6h.01 M3 12h.01 M3 18h.01',
   board: 'M4 4h4v16H4z M10 4h4v10h-4z M16 4h4v13h-4z',
   grouped: 'M3 5h18 M7 9h14 M7 13h14 M3 17h18 M7 21h14',
