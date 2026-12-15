@@ -264,3 +264,13 @@ describe('FUB email status (live payload shape)', () => {
     expect(mapActivity(failed, 'email', map).direction).toBeNull()
   })
 })
+
+describe('bot-draft notes', () => {
+  it('stores a bot-draft note as bot_note, keeping the note- id', () => {
+    const row = mapActivity({ id: 777, personId: 42, body: '[CA bot draft]\nbot: quiet_followup\n---\nHi' }, 'note', new Map([['42', 'c1']]))
+    expect(row).toMatchObject({ type: 'bot_note', external_id: 'note-777', contact_id: 'c1' })
+    expect(mapActivity({ id: 778, personId: 42, body: 'Called' }, 'note', new Map()).type).toBe('note')
+    expect(mapActivity({ id: 779, personId: 42, body: '\n\n[CA bot draft]\nbot: x\n---\nHi' }, 'note', new Map()).type).toBe('bot_note')
+    expect(mapActivity({ id: 780, personId: 42, body: 'fyi\n[CA bot draft]' }, 'note', new Map()).type).toBe('note')
+  })
+})

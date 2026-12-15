@@ -6,6 +6,7 @@
 import { serviceClient, logSync, fetchAll, linkFubOrphans } from '../_shared/db.ts'
 import { denyUnlessCron } from '../_shared/cron-auth.ts'
 import { fetchPersonById } from '../_shared/fub.ts'
+import { parseBotDraft, draftRow } from '../_shared/bot-draft.ts'
 import { myFubUserId, unresolvedPersonIds, keepActivityRecord } from '../_shared/fub-owner.ts'
 import {
   fetchCalls,
@@ -265,6 +266,34 @@ serveMonitored('fub-activity-sync', async (req) => {
         .upsert(unique, { onConflict: 'source_crm,external_id' })
       if (error) throw new Error(`activity upsert: ${error.message}`)
       upserted += unique.length
+
+      // Duet's draft notes -> bot_drafts (spec 2026-12-10 Duet, section 3).
+      // Idempotent on fub_note_id (migration 0091). A bad note or a failed
+      // insert is a warning in the run message, not a failed run.
+      const botNotes = unique.filter((r) => r.type === 'bot_note' && r.contact_id)
+      if (botNotes.length) {
+        const ids = [...new Set(botNotes.map((r) => r.contact_id))]
+        const { data: people, error: peopleErr } = await db.from('contacts').select('id, name, email').in('id', ids)
+        if (peopleErr) {
+          skipped.push(`bot draft contacts (${peopleErr.message.slice(0, 100)})`)
+        } else {
+          const byId = new Map((people || []).map((p) => [p.id, p]))
+          const drafts = []
+          for (const n of botNotes) {
+            const parsed = parseBotDraft(n.raw?.body)
+            if (parsed.error) {
+              skipped.push(`bot draft note ${n.raw?.id}: ${parsed.error}`)
+              continue
+            }
+            drafts.push(draftRow(parsed, { noteId: n.raw?.id, contact: byId.get(n.contact_id) || { id: n.contact_id } }))
+          }
+          if (drafts.length) {
+            const { error: draftErr } = await db.from('bot_drafts').upsert(drafts, { onConflict: 'fub_note_id', ignoreDuplicates: true })
+            if (draftErr) skipped.push(`bot drafts (${draftErr.message.slice(0, 100)})`)
+            else counts.push(`bot_drafts:${drafts.length}`)
+          }
+        }
+      }
     }
     // Record the email pass's progress only once its emails are stored, so a
     // failed upsert makes the next run repeat from the same point.

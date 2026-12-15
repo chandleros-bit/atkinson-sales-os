@@ -78,10 +78,13 @@ export async function fetchPipelinesAndStages() {
   return json.pipelines || json._embedded?.pipelines || []
 }
 
+// FUB leaves custom fields off /people unless asked (CA Enrich Status and friends).
+export const PEOPLE_FIELDS = 'allFields'
+
 export async function fetchPeople(sinceIso) {
   return fubList(
     '/people',
-    sinceIso ? { sort: 'updated', updatedAfter: sinceIso } : { sort: 'updated' },
+    sinceIso ? { sort: 'updated', updatedAfter: sinceIso, fields: PEOPLE_FIELDS } : { sort: 'updated', fields: PEOPLE_FIELDS },
     (json) => json.people || json._embedded?.people || [],
   )
 }
@@ -109,7 +112,7 @@ export async function fetchDealById(id) {
 }
 
 export async function fetchPersonById(id) {
-  return fubGet(`/people/${id}`)
+  return fubGet(`/people/${id}`, { fields: PEOPLE_FIELDS })
 }
 
 // --- Mapping helpers: FUB shape -> our normalized tables -------------------
