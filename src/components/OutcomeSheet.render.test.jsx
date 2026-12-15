@@ -280,6 +280,33 @@ describe('OutcomeSheet', () => {
       await click('Close')
       expect(onClose).toHaveBeenCalledTimes(1)
     })
+    it('after unmounting mid-save, onLogged still fires but onClose does not', async () => {
+      let release
+      gate = new Promise((r) => (release = r))
+      const onClose = vi.fn()
+      const onLogged = vi.fn()
+      host = document.createElement('div')
+      document.body.appendChild(host)
+      const root = createRoot(host)
+      await act(async () => root.render(<OutcomeForm person={person} onClose={onClose} onLogged={onLogged} />))
+      await click('Voicemail')
+      await click('Log call')
+      await act(async () => root.unmount())
+      release()
+      await act(async () => {})
+      expect(onLogged).toHaveBeenCalledTimes(1)
+      expect(onClose).not.toHaveBeenCalled()
+    })
+    it('shows the stage move on the fifth try until a stopping outcome is picked', async () => {
+      await renderForm({ person: { ...person, stage: 'New Lead' }, onCadence: true, attempt: 5 })
+      expect(document.querySelector('[data-stage-advance]')).toBeTruthy()
+      await click('No answer')
+      expect(document.querySelector('[data-stage-advance]')).toBe(null)
+    })
+    it('preset focuses the note', async () => {
+      await renderForm({ preset: 'talked' })
+      expect(document.activeElement.getAttribute('aria-label')).toBe('Note')
+    })
     it('calls onClose after a clean save', async () => {
       const onClose = vi.fn()
       await renderForm({ onClose })

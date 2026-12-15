@@ -11,9 +11,12 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
 const sent = []
 const toasts = []
+let saveGate = null
+let releaseSave
 vi.mock('../lib/writeback', () => ({
   invokeCrmAction: async (req) => {
     sent.push(req)
+    if (saveGate) await saveGate
     return { status: 'ok', results: [{ step: 'push_note', ok: true }] }
   },
 }))
@@ -74,6 +77,7 @@ beforeEach(async () => {
   db.book = 'bay'
   db.calls = 0
   db.task = null
+  saveGate = null
   auth.role = 'owner'
   window.localStorage.clear()
   await mount()
@@ -114,6 +118,8 @@ describe('PostCallHost', () => {
     expect(dialog().querySelector('[data-post-call-text="after_talked"] a').getAttribute('href')).toMatch(/Great%20talking%20with%20you%2C%20Sam/)
   })
 
+  // The outcome form's note is an input; the assistant's note-only sheet uses
+  // a textarea, hence the fallback.
   const typeNote = async (value) =>
     act(async () => {
       const el = dialog().querySelector('[aria-label="Note"]') || dialog().querySelector('textarea')
@@ -205,6 +211,17 @@ describe('PostCallHost', () => {
     await act(async () => buttonNamed('Save note').click())
     expect(sent[0]).toMatchObject({ action: 'add_note', contact_id: 'c1' })
     expect(sent[0].payload.body).toBe('Left word with her husband')
+    expect(dialog()).toBe(null)
+  })
+
+  it('Skip waits while the call is saving', async () => {
+    db.stage = 'Disclosed'
+    await openSheet()
+    await act(async () => buttonNamed('Voicemail').click())
+    saveGate = new Promise((r) => (releaseSave = r))
+    await act(async () => buttonNamed('Log call').click())
+    expect(buttonNamed('Skip').disabled).toBe(true)
+    await act(async () => releaseSave())
     expect(dialog()).toBe(null)
   })
 

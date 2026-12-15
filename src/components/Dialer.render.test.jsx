@@ -57,7 +57,7 @@ describe('Dialer', () => {
     invoke.mockResolvedValue(ok(['log_call', 'set_stage']))
     await click(button('Left voicemail'))
     expect(invoke.mock.calls[0][1].body.payload).toMatchObject({ outcome: 'Left Message', next_step: 'none', no_next_step_reason: 'Moving to Nurture', set_stage: 'nurture' })
-    expect(document.body.textContent).toContain('Sam moved to nurture after 5 tries.')
+    expect(document.querySelector('[role="status"]').textContent).toBe('Sam moved to nurture after 5 tries.')
     expect(button('Move to Nurture')).toBe(undefined)
   })
 
@@ -97,6 +97,43 @@ describe('Dialer', () => {
     expect(invoke).not.toHaveBeenCalled()
     expect(document.body.textContent).toContain('Dawn Gast')
     expect(document.querySelector('[aria-label="Outcome"]')).toBe(null)
+  })
+
+  it('Next, Skip and Not today wait while the Talked form saves, so no lead is skipped', async () => {
+    let release
+    invoke.mockReturnValue(new Promise((r) => (release = r)))
+    await open([item(), item({ id: 'b', row: { ...item().row, id: 'b', name: 'Dawn Gast' } }), item({ id: 'c', row: { ...item().row, id: 'c', name: 'Lee Park' } })])
+    await click(button('Talked'))
+    await click(button('Log call'))
+    expect(button('Next').disabled).toBe(true)
+    expect(button('Skip').disabled).toBe(true)
+    expect(button('Not today').disabled).toBe(true)
+    await act(async () => release(ok(['log_call'])))
+    expect(document.body.textContent).toContain('Dawn Gast')
+    expect(document.body.textContent).not.toContain('Lee Park')
+  })
+
+  it('the footer waits for a quick outcome too', async () => {
+    let release
+    invoke.mockReturnValue(new Promise((r) => (release = r)))
+    await open([item()])
+    await click(button('No answer'))
+    expect(button('Next').disabled).toBe(true)
+    await act(async () => release(ok(['log_call'])))
+    expect(button('Next').disabled).toBe(false)
+  })
+
+  it('a request that cannot be built shows the error without Retry', async () => {
+    await open([item({ id: null })])
+    await click(button('No answer'))
+    expect(document.querySelector('[role="alert"]').textContent).toContain('Missing contact')
+    expect(button('Retry')).toBe(undefined)
+  })
+
+  it('Talked moves focus into the form', async () => {
+    await open([item()])
+    await click(button('Talked'))
+    expect(document.activeElement.getAttribute('aria-label')).toBe('Note')
   })
 
   it('Talked logs a conversation with the follow-up and moves to the next lead', async () => {

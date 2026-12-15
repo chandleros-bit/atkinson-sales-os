@@ -32,9 +32,11 @@ const pill = (on) =>
 
 // onLogged({ summary, stopped, line }): saved (summary.tone 'ok' or 'partial').
 // stopped: this call ended the 5-try cadence; line: what to show for it.
-// onClose: after a clean save, and from a partial result's Close button.
+// onClose: after a clean save (only if still mounted: a caller that moved on
+// mid-save must not be closed twice), and from a partial result's Close button.
 // onBusy(busy): so a wrapping sheet can ignore Escape while saving.
-// noteSuffix: added under the note ("Texted: ..."). preset: an outcome key.
+// noteSuffix: added under the note ("Texted: ..."). preset: an outcome key;
+// the note takes focus so the form can be used straight from the keyboard.
 // agent ({ name, phone }): a loan's buyer's agent, drafted the update.
 export function OutcomeForm({ person, completeTaskId, onCadence = false, attempt = null, noteSuffix = '', preset = null, agent = null, onLogged, onClose, onBusy, children }) {
   const { role, userName } = useAuth() || {}
@@ -55,7 +57,7 @@ export function OutcomeForm({ person, completeTaskId, onCadence = false, attempt
     onBusy?.(busy)
   }, [busy, onBusy])
 
-  const stops = (key) => !assistant && onCadence && stopsAfter({ outcome: key, attempt })
+  const stops = (key) => !!key && !assistant && onCadence && stopsAfter({ outcome: key, attempt })
   const hint = (key) => {
     if (stops(key)) return 'Fifth try: moves to Nurture'
     if (onCadence && (key === 'voicemail' || key === 'no_answer')) return 'Next call attempt'
@@ -110,11 +112,9 @@ export function OutcomeForm({ person, completeTaskId, onCadence = false, attempt
     } catch {
       // the page's own handler failed; the call is still logged
     }
-    if (sum?.tone === 'partial') {
-      if (mounted.current) setPartial(sum)
-    } else {
-      onClose?.()
-    }
+    if (!mounted.current) return
+    if (sum?.tone === 'partial') setPartial(sum)
+    else onClose?.()
   }
 
   const noTask = assistant && !completeTaskId
@@ -151,7 +151,7 @@ export function OutcomeForm({ person, completeTaskId, onCadence = false, attempt
         </div>
       )}
       {outcome && (
-        <input aria-label="Note" placeholder="One line about the call (optional)" value={note} disabled={busy || locked} onChange={(e) => setNote(e.target.value)} className={inputCls} />
+        <input autoFocus={!!preset} aria-label="Note" placeholder="One line about the call (optional)" value={note} disabled={busy || locked} onChange={(e) => setNote(e.target.value)} className={inputCls} />
       )}
       {agentHref && (
         <div data-agent-text className="rounded-lg bg-panel2 px-3 py-2 text-body">

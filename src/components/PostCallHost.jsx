@@ -109,6 +109,7 @@ function PostCallSheet({ call, onClose }) {
   const canLogCall = !allowed || allowed.includes('call')
   const [texted, setTexted] = useState(null)
   const info = useCallInfo(call.id)
+  const [saving, setSaving] = useState(false)
   const t = quickActionTone(call.book)
 
   const texts = <TextTemplates call={call} texted={texted} onText={setTexted} />
@@ -131,10 +132,11 @@ function PostCallSheet({ call, onClose }) {
             noteSuffix={texted ? `Texted: ${texted}` : ''}
             onLogged={({ summary, line }) => showToast(line ? { tone: 'ok', text: line } : summary)}
             onClose={onClose}
+            onBusy={setSaving}
           >
             <div className="mt-2">{texts}</div>
           </OutcomeForm>
-          <button type="button" className={`${quiet} mt-2 w-full`} onClick={onClose}>Skip</button>
+          <button type="button" disabled={saving} className={`${quiet} mt-2 w-full`} onClick={onClose}>Skip</button>
         </>
       )}
     </Sheet>

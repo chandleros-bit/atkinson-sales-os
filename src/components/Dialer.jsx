@@ -30,6 +30,7 @@ export default function Dialer({ items, start = 0, onClose, skipToday, agents = 
   const [pos, setPos] = useState(0)
   const [phase, setPhase] = useState('call') // call | after | bad | log
   const [busy, setBusy] = useState(false)
+  const [formBusy, setFormBusy] = useState(false) // the Talked form is saving
   const [error, setError] = useState(null)
   const [stats, setStats] = useState({ calls: 0, connected: 0, texts: 0 })
   const [line, setLine] = useState(null) // "Sam moved to nurture after 5 tries."
@@ -66,7 +67,7 @@ export default function Dialer({ items, start = 0, onClose, skipToday, agents = 
     try {
       request = outcomeRequest({ outcome: key, contactId: it.id, name: r.name, biz: it.book, stage: r.stage, onCadence, attempt })
     } catch (e) {
-      setError({ text: e.message, retry: () => logOutcome(key) })
+      setError({ text: e.message })
       return undefined
     }
     return send(request, () => {
@@ -95,6 +96,7 @@ export default function Dialer({ items, start = 0, onClose, skipToday, agents = 
   const buyerAgent = buyer ? { name: buyer.name, phone: buyer.phone || buyer.matched_phone } : null
   const text = textFor(it.book, it.textKey, r.name, { me })
   const isLead = LEAD_KINDS.has(it.kind)
+  const held = busy || formBusy
   const parkPrompt = isLead && it.book === 'bay' && it.kind === 'move_nurture'
 
   return (
@@ -114,7 +116,7 @@ export default function Dialer({ items, start = 0, onClose, skipToday, agents = 
       {error && (
         <div role="alert" className="mt-3 rounded-lg border px-3 py-2 text-body" style={{ borderColor: 'var(--neg-line)', background: 'var(--neg-bg)', color: 'var(--neg-ink)' }}>
           {error.text}
-          <button type="button" onClick={error.retry} className="ml-2 font-semibold underline">Retry</button>
+          {error.retry && <button type="button" onClick={error.retry} className="ml-2 font-semibold underline">Retry</button>}
         </div>
       )}
 
@@ -144,13 +146,14 @@ export default function Dialer({ items, start = 0, onClose, skipToday, agents = 
             agent={buyerAgent}
             onLogged={() => setStats((s) => ({ ...s, calls: s.calls + 1, connected: s.connected + 1 }))}
             onClose={next}
+            onBusy={setFormBusy}
           />
         </div>
       )}
 
       {phase === 'after' && (
         <div className="mt-4 flex flex-col gap-2">
-          {line && <div className="rounded-lg bg-panel2 px-3 py-2 text-body">{line}</div>}
+          {line && <div role="status" className="rounded-lg bg-panel2 px-3 py-2 text-body">{line}</div>}
           {parkPrompt && <button type="button" disabled={busy} onClick={() => move('nurture')} className="min-h-[42px] rounded-lg text-body font-bold text-white" style={{ background: t.accent }}>Move to Nurture</button>}
           {text && smsHref(r.phone, text) && (
             <>
@@ -175,11 +178,12 @@ export default function Dialer({ items, start = 0, onClose, skipToday, agents = 
         <AgentCalls key={it.id} agents={agents?.get(it.id)} checked={agentsChecked} borrowerId={it.id} borrowerName={r.name} />
       )}
 
-      {/* Also under the Talked form: Next or Skip leaves it unlogged. */}
+      {/* Also under the Talked form: Next or Skip leaves it unlogged. Held
+          while anything saves, so a save landing late can't skip a lead. */}
       <div className="mt-4 flex gap-2 border-t border-line pt-3">
-        <button type="button" className={quiet} onClick={() => { setQueue((q) => [...q.slice(0, pos), ...q.slice(pos + 1), it]); setPhase('call'); setError(null); setLine(null) }}>Skip</button>
-        <button type="button" className={quiet} onClick={async () => { await skipToday(it.id); next() }}>Not today</button>
-        <button type="button" className={`${quiet} ml-auto`} onClick={next}>Next</button>
+        <button type="button" disabled={held} className={quiet} onClick={() => { setQueue((q) => [...q.slice(0, pos), ...q.slice(pos + 1), it]); setPhase('call'); setError(null); setLine(null) }}>Skip</button>
+        <button type="button" disabled={held} className={quiet} onClick={async () => { await skipToday(it.id); next() }}>Not today</button>
+        <button type="button" disabled={held} className={`${quiet} ml-auto`} onClick={next}>Next</button>
       </div>
     </Sheet>
   )
