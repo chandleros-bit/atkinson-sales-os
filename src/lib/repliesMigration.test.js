@@ -1,0 +1,26 @@
+import { describe, it, expect } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+
+const sql = readFileSync(fileURLToPath(new URL('../../supabase/migrations/0090_reply_candidates.sql', import.meta.url)), 'utf8')
+
+describe('migration 0090', () => {
+  it('is a security-invoker view', () => {
+    expect(sql).toMatch(/create or replace view public\.v_reply_candidates\s+with \(security_invoker = on\)/)
+  })
+  it('compares the latest inbound with his latest outbound email, outbound call or note (not bot notes)', () => {
+    expect(sql).toMatch(/direction = 'inbound'/)
+    expect(sql).toMatch(/type = 'note'/)
+    expect(sql).not.toMatch(/bot_note/)
+    expect(sql).toMatch(/o\.at is null or i\.occurred_at > o\.at/)
+  })
+  it('has the columns the app reads', () => {
+    for (const col of ['i.id', 'i.contact_id', 'i.business_id', 'i.occurred_at', 'as subject', 'as from_email', 'as body', 'c.name', 'c.email']) {
+      expect(sql).toContain(col)
+    }
+  })
+  it('is readable by signed-in users only, like the other views', () => {
+    expect(sql).toMatch(/revoke all on public\.v_reply_candidates from anon;/)
+    expect(sql).toMatch(/grant select on public\.v_reply_candidates to authenticated;/)
+  })
+})
