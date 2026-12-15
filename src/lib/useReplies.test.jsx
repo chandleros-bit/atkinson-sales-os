@@ -8,7 +8,7 @@ import { act, createElement } from 'react'
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
 const auth = { role: 'owner' }
-const db = { rows: [], blocked: [], hold: false, reads: 0 }
+const db = { rows: [], blocked: [], hold: false, reads: 0, order: null, fail: false }
 const held = []
 vi.mock('../context/AuthContext', () => ({ useAuth: () => auth }))
 vi.mock('./supabase', () => ({
@@ -16,9 +16,11 @@ vi.mock('./supabase', () => ({
   supabase: {
     from: (table) => ({
       select: () => ({
-        order: () => ({
+        order: (col, opts) => ({
           limit: async () => {
             db.reads += 1
+            db.order = [col, opts]
+            if (db.fail) throw new Error('network down')
             const snap = { data: [...db.rows], error: null }
             return db.hold ? new Promise((r) => held.push(() => r(snap))) : snap
           },
@@ -47,6 +49,8 @@ beforeEach(() => {
   db.blocked = ['@titleco.com']
   db.hold = false
   db.reads = 0
+  db.order = null
+  db.fail = false
   held.length = 0
   host = document.createElement('div')
   root = createRoot(host)
@@ -60,6 +64,18 @@ const mount = () => act(async () => root.render(createElement(Probe)))
 describe('useReplies', () => {
   it('loads the owner\'s replies without his blocked senders', async () => {
     await mount()
+    expect(seen.map((r) => r.id)).toEqual(['a'])
+  })
+
+  it('reads newest first, so a long list keeps the newest', async () => {
+    await mount()
+    expect(db.order).toEqual(['occurred_at', { ascending: false }])
+  })
+
+  it('a thrown read keeps the rows shown and is not an unhandled rejection', async () => {
+    await mount()
+    db.fail = true
+    await fire('focus')
     expect(seen.map((r) => r.id)).toEqual(['a'])
   })
 

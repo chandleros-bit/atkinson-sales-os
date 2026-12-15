@@ -16,7 +16,14 @@
 -- security_invoker: the reader's RLS on activities and contacts applies
 -- (can_read_book(business_id), 0056), so nobody reads more through this view
 -- than they already can from those tables.
--- Re-runnable: create or replace, and the grants are idempotent.
+-- Re-runnable: the backfill only touches rows still without a direction,
+-- the view is create or replace, and the grants are idempotent.
+
+-- One-time backfill: FUB emails stored before the sync read `status` have no
+-- direction, and the sync only re-fetches some contacts. Failed (or any other
+-- status) stays null.
+update public.activities set direction = case lower(raw->>'status') when 'received' then 'inbound' when 'sent' then 'outbound' end
+where source_crm = 'fub' and type = 'email' and direction is null and lower(raw->>'status') in ('received','sent');
 
 create or replace view public.v_reply_candidates
 with (security_invoker = on) as
@@ -28,7 +35,7 @@ with last_in as (
     and a.type in ('email', 'text')
     and a.direction = 'inbound'
     and a.occurred_at > now() - interval '30 days'
-  order by a.contact_id, a.occurred_at desc
+  order by a.contact_id, a.occurred_at desc, a.id desc
 ),
 last_out as (
   select a.contact_id, max(a.occurred_at) as at

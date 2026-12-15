@@ -21,6 +21,14 @@ describe('migration 0090', () => {
     expect(sql).toMatch(/coalesce\(i\.raw->>'bodyExcerpt'/)
     expect(sql).toMatch(/i\.raw->'addresses'->'from'->>0/)
   })
+  it('backfills the direction of stored FUB emails from their status, before the view', () => {
+    expect(sql).toMatch(/update public\.activities set direction = case lower\(raw->>'status'\) when 'received' then 'inbound' when 'sent' then 'outbound' end/)
+    expect(sql).toMatch(/source_crm = 'fub' and type = 'email' and direction is null and lower\(raw->>'status'\) in \('received','sent'\)/)
+    expect(sql.indexOf('update public.activities')).toBeLessThan(sql.indexOf('create or replace view'))
+  })
+  it('breaks a same-time tie on the activity id', () => {
+    expect(sql).toMatch(/order by a\.contact_id, a\.occurred_at desc, a\.id desc/)
+  })
   it('has the columns the app reads', () => {
     for (const col of ['i.id', 'i.contact_id', 'i.business_id', 'i.occurred_at', 'as subject', 'as from_email', 'as body', 'c.name', 'c.email']) {
       expect(sql).toContain(col)

@@ -31,13 +31,16 @@ export function useReplies() {
       do {
         again.current = false
         const [cands, senders] = await Promise.all([
-          supabase.from('v_reply_candidates').select('*').order('occurred_at', { ascending: true }).limit(200),
+          supabase.from('v_reply_candidates').select('*').order('occurred_at', { ascending: false }).limit(200),
           supabase.from('settings').select('value').eq('key', 'automated_senders').maybeSingle(),
         ])
         if (!alive.current) return
         // A failed read keeps what was shown.
         if (!cands.error) setRows(repliesFrom(cands.data, { blocklist: senders.data?.value?.addresses || [] }))
       } while (again.current && alive.current)
+    } catch {
+      // A thrown read (network down) keeps what was shown; the next event or
+      // minute tick tries again.
     } finally {
       busy.current = false
     }
