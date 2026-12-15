@@ -126,6 +126,12 @@ var LOST_WORDS = [
   // MPG's Closed Non-Compatible.
   "non-compatible"
 ];
+var ms = (iso) => iso ? new Date(iso).getTime() : NaN;
+var later = (a, b) => !a ? b || null : !b ? a : ms(a) >= ms(b) ? a : b;
+function humanTouchAt(row, rules) {
+  const logged = later(row.last_outbound_at || null, row.last_inbound_at || null);
+  return rules?.use_crm_last_activity_fallback ? later(logged, row.crm_last_activity_at || null) : logged;
+}
 
 // supabase/functions/_shared/mpg-stages.ts
 var MPG_STAGE_TARGETS = [
@@ -213,7 +219,7 @@ function isCadenceStage(stage, book) {
   return BAY_CADENCE.has(stage) || MPG_CADENCE.has(stage);
 }
 var TEXT_AFTER = { 1: "a1", 3: "a3", 5: "a5" };
-var ms = (iso) => iso ? new Date(iso).getTime() : null;
+var ms2 = (iso) => iso ? new Date(iso).getTime() : null;
 function businessDay(t) {
   const d = new Date(t);
   if (d.getDay() === 6) d.setDate(d.getDate() + 2);
@@ -239,8 +245,8 @@ function attemptDue(n, firstAt) {
 }
 var nurtureOrCold = (base, k, last) => k < NURTURE_CALLS ? { ...base, kind: "nurture", step: k + 1, dueAt: businessDay(last + 7 * DAY), label: `Nurture call ${k + 1} of ${NURTURE_CALLS}`, textKey: "nurture" } : { ...base, kind: "cold", step: null, dueAt: businessDay(last + 30 * DAY), label: "Cold check-in", textKey: "nurture" };
 function parkedItem(row, base) {
-  const since = ms(row.stage_since) ?? ms(row.crm_created_at) ?? 0;
-  const last = ms(row.last_outbound_call_at);
+  const since = ms2(row.stage_since) ?? ms2(row.crm_created_at) ?? 0;
+  const last = ms2(row.last_outbound_call_at);
   const anchor = Math.max(since, last ?? 0);
   const tags = row.tags || [];
   if (tags.includes("credit repair")) {
@@ -252,18 +258,18 @@ function parkedItem(row, base) {
 function dialItem(row, now = Date.now()) {
   const book = row.business_id;
   let calls = row.outbound_calls || 0;
-  let first = ms(row.first_outbound_call_at);
-  let last = ms(row.last_outbound_call_at);
+  let first = ms2(row.first_outbound_call_at);
+  let last = ms2(row.last_outbound_call_at);
   if (book === "bay" && row.stage === "Attempted" && calls === 0) {
     calls = 1;
-    first = last = ms(row.stage_since) ?? ms(row.crm_created_at) ?? now;
+    first = last = ms2(row.stage_since) ?? ms2(row.crm_created_at) ?? now;
   }
   const base = { id: row.id, book, row, calls, hint: null };
   if (book === "bay" && row.stage === PARKED2) return parkedItem(row, base);
   const inCadence = book === "bay" ? BAY_CADENCE.has(row.stage) : MPG_CADENCE.has(row.stage);
   if (!inCadence) return null;
-  const created = ms(row.crm_created_at) ?? first ?? now;
-  const connected = ms(row.connected_at);
+  const created = ms2(row.crm_created_at) ?? first ?? now;
+  const connected = ms2(row.connected_at);
   if (connected != null && connected >= created) return null;
   if (calls === 0) {
     return { ...base, kind: "attempt", step: 1, dueAt: created, label: "Attempt 1", hint: now - created < DAY ? "speed to lead" : null, textKey: TEXT_AFTER[1] };
@@ -375,8 +381,7 @@ function stuckDaysFor(stage, rules) {
   const byStage = rules.stuck_days_by_stage || {};
   return Object.prototype.hasOwnProperty.call(byStage, stage) ? byStage[stage] : rules.stuck_days;
 }
-var ms2 = (iso) => iso ? new Date(iso).getTime() : NaN;
-var later = (a, b) => !a ? b || null : !b ? a : ms2(a) >= ms2(b) ? a : b;
+var ms3 = (iso) => iso ? new Date(iso).getTime() : NaN;
 function daysSince2(iso, now) {
   if (!iso) return null;
   return calendarDaysSince(iso, now);
@@ -385,14 +390,10 @@ function overdueDays(dueIso, now) {
   if (!dueIso) return null;
   return keyDaysBetween(dueDayKey(dueIso), dayKey(new Date(now).toISOString()));
 }
-function humanTouchAt(row, rules) {
-  const logged = later(row.last_outbound_at, row.last_inbound_at);
-  return rules.use_crm_last_activity_fallback ? later(logged, row.crm_last_activity_at) : logged;
-}
 function isExcluded(row) {
   return isLostStage(row.stage) || /nurture/i.test(row.stage || "");
 }
-var reachedOut = (row) => !!row.last_inbound_at && (!row.last_outbound_at || ms2(row.last_inbound_at) > ms2(row.last_outbound_at));
+var reachedOut = (row) => !!row.last_inbound_at && (!row.last_outbound_at || ms3(row.last_inbound_at) > ms3(row.last_outbound_at));
 function bucketsFor(row, rules, now = Date.now()) {
   if (isExcluded(row)) return [];
   const out = [];
@@ -416,15 +417,15 @@ function bucketsFor(row, rules, now = Date.now()) {
 function neglect(row, now) {
   switch (row.bucket) {
     case "reached_out":
-      return now - ms2(row.last_inbound_at);
+      return now - ms3(row.last_inbound_at);
     case "new_lead":
-      return ms2(row.crm_created_at);
+      return ms3(row.crm_created_at);
     case "overdue":
-      return now - ms2(row.oldest_open_due_at);
+      return now - ms3(row.oldest_open_due_at);
     case "stuck":
-      return now - ms2(row.stage_since);
+      return now - ms3(row.stage_since);
     default:
-      return row.touchAt ? now - ms2(row.touchAt) : Number.MAX_SAFE_INTEGER;
+      return row.touchAt ? now - ms3(row.touchAt) : Number.MAX_SAFE_INTEGER;
   }
 }
 function buildQueue(rows, rules, now = Date.now()) {
@@ -455,7 +456,7 @@ function buildQueue(rows, rules, now = Date.now()) {
 }
 var plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 function agoShort(iso, now) {
-  const mins = Math.max(0, Math.round((now - ms2(iso)) / 6e4));
+  const mins = Math.max(0, Math.round((now - ms3(iso)) / 6e4));
   if (mins < 60) return `${mins}m`;
   const hrs = Math.round(mins / 60);
   if (hrs < 48) return `${hrs}h`;
@@ -466,9 +467,9 @@ function reasonText(row, now = Date.now()) {
     case "reached_out":
       return `Called you ${agoShort(row.last_inbound_at, now)} ago, no callback`;
     case "new_lead": {
-      const mins = Math.max(0, Math.floor((now - ms2(row.crm_created_at)) / 6e4));
+      const mins = Math.max(0, Math.floor((now - ms3(row.crm_created_at)) / 6e4));
       if (mins < 60) return `New lead \xB7 ${mins}m, not called`;
-      const hrs = Math.max(0, Math.round((now - ms2(row.crm_created_at)) / 36e5));
+      const hrs = Math.max(0, Math.round((now - ms3(row.crm_created_at)) / 36e5));
       return hrs < 48 ? `New lead \xB7 ${plural(hrs, "hour")}, not called` : `New lead \xB7 ${plural(daysSince2(row.crm_created_at, now), "day")}, not called`;
     }
     case "overdue":

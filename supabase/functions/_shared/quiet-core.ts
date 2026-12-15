@@ -40,14 +40,17 @@ export function quietLimitFor(stage, rules) {
   return rules?.quiet_days ?? null
 }
 
-// Calls, notes, appointments and inbound calls (as humanTouchAt in
-// priorityQueue.js), the CRM's last activity when that rule is on, a stage
-// move, and email either way. Bot notes are type 'bot_note' and never reach
-// last_outbound_at.
-export function lastTouchAt(row, rules) {
+// Latest human touch: logged outbound call / note / appointment or inbound
+// call, plus (opt-in) the CRM's own last-activity date. Never last_touch_at.
+// Bot notes are type 'bot_note' and never reach last_outbound_at.
+export function humanTouchAt(row, rules) {
   const logged = later(row.last_outbound_at || null, row.last_inbound_at || null)
-  const human = rules?.use_crm_last_activity_fallback ? later(logged, row.crm_last_activity_at || null) : logged
-  return later(later(human, row.stage_since || null), row.last_email_at || null)
+  return rules?.use_crm_last_activity_fallback ? later(logged, row.crm_last_activity_at || null) : logged
+}
+
+// The human touch, a stage move, and email either way.
+export function lastTouchAt(row, rules) {
+  return later(later(humanTouchAt(row, rules), row.stage_since || null), row.last_email_at || null)
 }
 
 // { daysSinceTouch, limit, over, text } or null.
