@@ -44,6 +44,15 @@ const base = (over = {}) => ({
 const keys = (out) => out.items.map((i) => i.key)
 
 describe('assembleToday', () => {
+  it('puts replies from the viewed book on the queue', () => {
+    const rep = (id, business_id) => ({ id, contact_id: `c${id}`, business_id, name: id, email: 'x@y.com', at: iso('2026-12-16', '08:00:00'), subject: 's', why: 'w', sub: 'emailed 1 hour ago' })
+    const replies = [rep('e1', 'bay'), rep('e2', 'mpg')]
+    expect(keys(assembleToday(base({ replies })))).toEqual(expect.arrayContaining(['reply:e1', 'reply:e2']))
+    const bay = keys(assembleToday(base({ biz: 'bay', replies })))
+    expect(bay).toContain('reply:e1')
+    expect(bay).not.toContain('reply:e2')
+  })
+
   it('puts promoted Up Next rows on the queue, minus Not today skips', () => {
     const out = assembleToday(base())
     const r1 = out.items.find((i) => i.key === 'contact:r1')

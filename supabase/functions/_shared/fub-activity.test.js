@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { mapActivity, occurredAt, snippet, callDirection, dedupeByExternalId } from './fub-activity.ts'
+import { mapActivity, occurredAt, snippet, callDirection, dedupeByExternalId, emailDirection, emailFrom, myEmailsFrom, emailPassPlan, nextEmailPassState, failureSummary, isNotFoundError, wideBudgetSpent, EMAIL_PASS_BUDGET_MS, isEmailEvent } from './fub-activity.ts'
 
 describe('occurredAt', () => {
   it('prefers appointment date over created', () => {
@@ -93,5 +93,173 @@ describe('dedupeByExternalId', () => {
   it('passes a clean batch through unchanged', () => {
     const rows = [{ external_id: 'call-1' }, { external_id: 'note-1' }]
     expect(dedupeByExternalId(rows)).toEqual(rows)
+  })
+})
+
+describe('email direction', () => {
+  const mine = ['chandler@baywayhtx.com']
+  it('reads the payload flag when FUB sends one', () => {
+    expect(emailDirection({ isIncoming: true }, mine)).toBe('inbound')
+    expect(emailDirection({ isIncoming: false }, mine)).toBe('outbound')
+  })
+  it('otherwise compares the sender with his addresses', () => {
+    expect(emailDirection({ from: 'Marcus <marcus@gmail.com>' }, mine)).toBe('inbound')
+    expect(emailDirection({ fromEmail: 'Chandler@BaywayHTX.com' }, mine)).toBe('outbound')
+    expect(emailDirection({ from: { email: 'chandler@baywayhtx.com' } }, mine)).toBe('outbound')
+    expect(emailDirection({}, mine)).toBeNull()
+  })
+  it('mapActivity sets direction on emails and texts', () => {
+    const map = new Map([['42', 'c1']])
+    expect(mapActivity({ id: 1, personId: 42, from: 'marcus@gmail.com', subject: 'W-2s' }, 'email', map, { myEmails: mine }).direction).toBe('inbound')
+    expect(mapActivity({ id: 2, personId: 42, isIncoming: true, message: 'ok' }, 'text', map).direction).toBe('inbound')
+  })
+  it('reads his addresses from the secret', () => {
+    expect(myEmailsFrom(() => 'A@x.com, b@y.com')).toEqual(['a@x.com', 'b@y.com'])
+    expect(myEmailsFrom(() => undefined)).toEqual(['chandler@baywayhtx.com'])
+  })
+})
+
+describe('email direction fails safe', () => {
+  it('returns null without his addresses when the payload has no flag', () => {
+    expect(emailDirection({ from: 'marcus@gmail.com' }, [])).toBeNull()
+    expect(emailDirection({ from: 'marcus@gmail.com' })).toBeNull()
+    expect(emailDirection({ isIncoming: true }, [])).toBe('inbound')
+  })
+  it('compares against his addresses lowercased and trimmed', () => {
+    expect(emailDirection({ from: 'chandler@baywayhtx.com' }, [' Chandler@BaywayHTX.com '])).toBe('outbound')
+  })
+  it('texts take direction from the flag only, never a from field', () => {
+    const map = new Map([['42', 'c1']])
+    const mine = ['chandler@baywayhtx.com']
+    expect(mapActivity({ id: 3, personId: 42, from: '+17135550100', message: 'hi' }, 'text', map, { myEmails: mine }).direction).toBeNull()
+    expect(mapActivity({ id: 4, personId: 42, isIncoming: false, message: 'hi' }, 'text', map, { myEmails: mine }).direction).toBe('outbound')
+  })
+})
+
+describe('emailPassPlan', () => {
+  const NOW = new Date('2026-12-10T15:00:00Z').getTime()
+  const c = (id) => ({ id, external_id: `x${id}` })
+  const since = '2026-12-10T14:58:00Z'
+  const W = '2026-12-10T14:40:00Z'
+
+  it('checks only recently touched contacts between wide passes', () => {
+    const plan = emailPassPlan({ recent: [c(1)], active: [c(2)], withTasks: [c(3)], emailed: [], since, pass: { wide_at: '2026-12-10T14:50:00Z' }, now: NOW })
+    expect(plan.wide).toBe(false)
+    expect(plan.recent).toEqual([{ ...c(1), since }])
+    expect(plan.wideQueue).toEqual([])
+  })
+  it('every 15 minutes adds the board, open tasks and his recent emails, from the last wide pass', () => {
+    const plan = emailPassPlan({ recent: [c(1)], active: [c(1), c(2)], withTasks: [c(3)], emailed: [c(4)], since, pass: { wide_at: W }, now: NOW })
+    expect(plan.wide).toBe(true)
+    // recent contacts first (always fetched), reaching back to the last wide pass
+    expect(plan.recent).toEqual([{ ...c(1), since: W }])
+    // then the rest of the wide set, in id order, without repeating recent ones
+    expect(plan.wideQueue.map((x) => [x.id, x.since])).toEqual([
+      [2, W],
+      [3, W],
+      [4, W],
+    ])
+  })
+  it('the first wide pass reaches back 30 days; contacts without a FUB id are skipped', () => {
+    const plan = emailPassPlan({ recent: [], active: [{ id: 9, external_id: null }, c(2)], withTasks: [], emailed: [], since, pass: null, now: NOW })
+    expect(plan.wideQueue).toEqual([{ ...c(2), since: '2026-11-10T15:00:00.000Z' }])
+  })
+  it('a wide round cut short resumes after its cursor, from the same wide_at', () => {
+    const plan = emailPassPlan({ recent: [], active: [c('a'), c('b'), c('c'), c('d')], since, pass: { wide_at: W, cursor: 'b', round_at: '2026-12-10T14:58:00Z' }, now: NOW })
+    expect(plan.wide).toBe(true)
+    expect(plan.wideQueue.map((x) => [x.id, x.since])).toEqual([
+      ['c', W],
+      ['d', W],
+    ])
+  })
+  it('a round still in progress stays wide even if wide_at is recent', () => {
+    const plan = emailPassPlan({ recent: [], active: [c('a')], since, pass: { wide_at: '2026-12-10T14:59:00Z', cursor: null, round_at: '2026-12-10T14:59:00Z' }, now: NOW })
+    expect(plan.wide).toBe(true)
+  })
+})
+
+describe('nextEmailPassState', () => {
+  const NOW = new Date('2026-12-10T15:00:00Z').getTime()
+  const W = '2026-12-10T14:40:00Z'
+  it('no change on a narrow run', () => {
+    expect(nextEmailPassState({ prev: { wide_at: W }, wide: false, now: NOW })).toBeNull()
+  })
+  it('a finished clean round moves wide_at to when the round began', () => {
+    expect(nextEmailPassState({ prev: { wide_at: W }, wide: true, now: NOW, finished: true, failed: false })).toEqual({ wide_at: '2026-12-10T15:00:00.000Z' })
+    expect(nextEmailPassState({ prev: { wide_at: W, cursor: 'b', round_at: '2026-12-10T14:56:00Z' }, wide: true, now: NOW, finished: true, failed: false })).toEqual({ wide_at: '2026-12-10T14:56:00Z' })
+  })
+  it('a round out of time keeps wide_at and saves where it got to', () => {
+    expect(nextEmailPassState({ prev: { wide_at: W }, wide: true, now: NOW, finished: false, lastId: 'b' })).toEqual({ wide_at: W, cursor: 'b', round_at: '2026-12-10T15:00:00.000Z' })
+    // nothing fetched this run: the cursor stays where it was
+    expect(nextEmailPassState({ prev: { wide_at: W, cursor: 'b', round_at: '2026-12-10T14:56:00Z' }, wide: true, now: NOW, finished: false, lastId: null })).toEqual({ wide_at: W, cursor: 'b', round_at: '2026-12-10T14:56:00Z' })
+  })
+  it('a round with a failed contact does not move wide_at; the next round starts over', () => {
+    const mid = nextEmailPassState({ prev: { wide_at: W }, wide: true, now: NOW, finished: false, lastId: 'b', failed: true })
+    expect(mid).toEqual({ wide_at: W, cursor: 'b', round_at: '2026-12-10T15:00:00.000Z', failed: true })
+    expect(nextEmailPassState({ prev: mid, wide: true, now: NOW + 60_000, finished: true, failed: false })).toEqual({ wide_at: W })
+    expect(nextEmailPassState({ prev: { wide_at: null }, wide: true, now: NOW, finished: true, failed: true })).toEqual({ wide_at: null })
+  })
+})
+
+it('summarizes failed contacts in one line', () => {
+  expect(failureSummary([])).toBeNull()
+  expect(failureSummary([new Error('FUB GET /emails -> 500'), new Error('x')])).toBe('email: 2 contacts failed (FUB GET /emails -> 500)')
+})
+
+it('recognizes an email webhook event', () => {
+  expect(isEmailEvent('emailsCreated')).toBe(true)
+  expect(isEmailEvent('peopleUpdated')).toBe(false)
+})
+
+it('a person gone from FUB (404) is nothing to fetch, other errors are failures', () => {
+  expect(isNotFoundError(new Error('FUB GET /emails -> 404: {"errorMessage":"Not found"}'))).toBe(true)
+  expect(isNotFoundError(new Error('FUB GET /emails -> 500: oops'))).toBe(false)
+  expect(isNotFoundError(new Error('FUB GET /emails -> 429: slow down'))).toBe(false)
+  expect(isNotFoundError(new Error('network down'))).toBe(false)
+  expect(isNotFoundError(null)).toBe(false)
+})
+
+it('a wide round always gets at least one fetch per run, then stops at the budget', () => {
+  expect(wideBudgetSpent(0, EMAIL_PASS_BUDGET_MS + 30_000)).toBe(false)
+  expect(wideBudgetSpent(1, EMAIL_PASS_BUDGET_MS + 30_000)).toBe(true)
+  expect(wideBudgetSpent(5, EMAIL_PASS_BUDGET_MS - 1)).toBe(false)
+  expect(wideBudgetSpent(5, EMAIL_PASS_BUDGET_MS)).toBe(true)
+})
+
+describe('FUB email status (live payload shape)', () => {
+  const map = new Map([['42', 'c-42']])
+  const base = { personId: 42, addresses: { from: [], to: ['x@y.com'], cc: [], bcc: [] }, actionPlanId: null }
+  const received = { ...base, id: 1, status: 'Received', subject: 'W-2s', bodyExcerpt: 'attached' }
+  const drip = { ...base, id: 2, status: 'Sent', subject: 'Checking in', bodyExcerpt: 'hi', actionPlanId: 5, emailTemplateId: 9 }
+  const failed = { ...base, id: 3, status: 'Failed', subject: 'Bounced' }
+
+  it('reads direction from status, case-insensitively', () => {
+    expect(emailDirection(received, [])).toBe('inbound')
+    expect(emailDirection(drip, [])).toBe('outbound')
+    expect(emailDirection(failed, ['chandler@baywayhtx.com'])).toBeNull()
+    expect(emailDirection({ status: 'received' }, [])).toBe('inbound')
+    expect(emailDirection({ status: 'SENT' }, [])).toBe('outbound')
+  })
+  it('status wins over flags and the sender', () => {
+    expect(emailDirection({ status: 'Received', isIncoming: false }, [])).toBe('inbound')
+    expect(emailDirection({ status: 'Failed', isIncoming: true }, [])).toBeNull()
+  })
+  it('emailFrom reads addresses.from[0] as a string or an object', () => {
+    expect(emailFrom({ addresses: { from: ['Marcus <m@gmail.com>'] } })).toBe('m@gmail.com')
+    expect(emailFrom({ addresses: { from: [{ email: 'M@Gmail.com' }] } })).toBe('m@gmail.com')
+    expect(emailFrom({ addresses: { from: [] } })).toBe('')
+  })
+  it('falls back to the sender when there is no status', () => {
+    const rec = { addresses: { from: ['chandler@baywayhtx.com'] } }
+    expect(emailDirection(rec, ['chandler@baywayhtx.com'])).toBe('outbound')
+  })
+  it('mapActivity keeps the subject in notes and the right direction', () => {
+    const r = mapActivity(received, 'email', map)
+    expect(r.notes).toBe('W-2s')
+    expect(r.direction).toBe('inbound')
+    expect(r.contact_id).toBe('c-42')
+    expect(mapActivity(drip, 'email', map).direction).toBe('outbound')
+    expect(mapActivity(drip, 'email', map).notes).toBe('Checking in')
+    expect(mapActivity(failed, 'email', map).direction).toBeNull()
   })
 })

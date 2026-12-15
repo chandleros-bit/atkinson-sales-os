@@ -189,3 +189,23 @@ describe('BookPage', () => {
     expect(host.querySelector('[data-page]').textContent).toBe('mpg')
   })
 })
+
+describe('Today badge', () => {
+  // Leads needing action only: replies show on the page, not in the badge.
+  const badge = () => host.querySelector('a[href="/"] [data-badge]')?.textContent ?? null
+  it('counts the leads needing action', async () => {
+    pq = [{ bucket: 'new_lead' }, { bucket: 'overdue' }]
+    await render(<Sidebar />, '/pipeline')
+    expect(badge()).toBe('2')
+  })
+  it('shows no badge at zero', async () => {
+    await render(<Sidebar />, '/pipeline')
+    expect(badge()).toBeNull()
+  })
+  it('does not change the assistant\'s Workbench badge', async () => {
+    auth = { role: 'assistant' }
+    pq = [{ bucket: 'new_lead' }]
+    await render(<Sidebar />)
+    expect(host.querySelector('a[href="/workbench"]').textContent).toBe('Workbench1')
+  })
+})

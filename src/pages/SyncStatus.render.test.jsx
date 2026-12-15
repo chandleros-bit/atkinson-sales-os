@@ -8,7 +8,7 @@ import { MemoryRouter } from 'react-router-dom'
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
-const state = { reads: 0, fubAt: null }
+const state = { reads: 0, fubAt: null, zohoEmail: null }
 vi.mock('../lib/supabase', () => {
   const chain = (resolve) => {
     const q = {
@@ -32,6 +32,7 @@ vi.mock('../lib/supabase', () => {
           return {
             data: [
               { source: 'fub', ran_at: state.fubAt, status: 'ok', records_upserted: 18, message: null },
+              ...(state.zohoEmail ? [{ source: 'zoho-email', ran_at: state.fubAt, status: 'ok', records_upserted: 0, message: state.zohoEmail }] : []),
               { source: 'briefing-owner', ran_at: state.fubAt, status: 'ok', records_upserted: 1, message: 'sent' },
               { source: 'briefing-owner-test', ran_at: state.fubAt, status: 'ok', records_upserted: 1, message: 'test sent' },
             ],
@@ -51,6 +52,7 @@ describe('SyncStatus', () => {
   beforeEach(() => {
     vi.useFakeTimers()
     state.reads = 0
+    state.zohoEmail = null
     state.fubAt = new Date().toISOString()
     el = document.createElement('div')
     root = createRoot(el)
@@ -75,6 +77,20 @@ describe('SyncStatus', () => {
     }
     expect(state.reads).toBeGreaterThan(first + 2)
     expect(el.textContent).toMatch(/FollowUpBoss \(Bayway\)BAYWAY(just now|1m ago)/)
+  })
+
+  it('warns when Zoho email sync appears off, and only then', async () => {
+    state.zohoEmail = 'Zoho email sync appears off'
+    await act(async () => root.render(<MemoryRouter><SyncStatus /></MemoryRouter>))
+    await act(async () => {})
+    expect(el.textContent).toContain('Zoho email sync (MPG)')
+    expect(el.textContent).toContain('Zoho email sync appears off. Turn on email sync in Zoho to see MPG replies.')
+    await act(async () => root.unmount())
+    state.zohoEmail = '12 emails'
+    root = createRoot(el)
+    await act(async () => root.render(<MemoryRouter><SyncStatus /></MemoryRouter>))
+    await act(async () => {})
+    expect(el.textContent).not.toContain('Turn on email sync')
   })
 
   it('lists the daily briefing source', async () => {

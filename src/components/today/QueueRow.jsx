@@ -117,7 +117,10 @@ function SnoozeMenu({ name, onPick, night, now }) {
 
 function PrimaryAction({ item, night }) {
   const cls = night ? 'inline-flex min-h-[40px] items-center rounded-full bg-white px-4 text-body font-semibold text-night' : `${buttonClass({ size: 'sm' })} min-h-[34px]`
-  if (item.kind === 'reply' && item.email) return <a href={`mailto:${item.email}`} className={cls}>Reply</a>
+  if (item.kind === 'reply' && item.email) {
+    const href = `mailto:${item.email}${item.subject ? `?subject=${encodeURIComponent(`Re: ${item.subject}`)}` : ''}`
+    return <a href={href} className={cls}>Reply</a>
+  }
   // The Drafts page lists every waiting draft; it has no per-draft link.
   if (item.kind === 'handoff') return <Link to="/bayway/drafts" className={cls}>Review</Link>
   if (item.kind === 'file' || !item.phone) return null
@@ -216,6 +219,7 @@ export default function QueueRow({ item, next = false, context = null, now, onDo
   ) : (
     <span className={`truncate font-semibold ${next ? 'text-white' : ''}`}>{item.name}</span>
   )
+  const sub = item.sub && <span data-reply-sub className="flex-none whitespace-nowrap text-dim">{item.sub}</span>
   const botChip = item.kind === 'handoff' && <span className="flex-none rounded-full bg-[color:var(--chrome-soft)] px-2 text-micro font-semibold text-chrome">Bot</span>
 
   if (next) {
@@ -226,6 +230,7 @@ export default function QueueRow({ item, next = false, context = null, now, onDo
           <div className="flex min-w-0 items-center gap-2">
             <span className="h-2 w-2 flex-none rounded-full" style={{ background: DOT[item.book] || 'var(--dim)' }} />
             <span className="min-w-0 truncate text-lead">{name}</span>
+            {item.sub && <span data-reply-sub className="flex-none whitespace-nowrap text-body text-night-dim">{item.sub}</span>}
             {botChip}
             {tagChip}
             <span className="num ml-auto flex-none text-caption text-night-dim">{a.text}</span>
@@ -260,12 +265,14 @@ export default function QueueRow({ item, next = false, context = null, now, onDo
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 items-center gap-2 text-body">
             {name}
+            {!phone && sub}
             {botChip}
             {!phone && tagChip}
           </div>
           {/* On a phone the tag moves down here, so a long name isn't cut to two letters. */}
           <div data-why className="flex min-w-0 items-center gap-2 text-body text-muted">
             {phone && tagChip}
+            {phone && sub}
             <span className="truncate">{item.why}</span>
           </div>
         </div>

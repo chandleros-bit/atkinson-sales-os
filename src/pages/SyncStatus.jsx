@@ -14,6 +14,8 @@ const SOURCE_LABELS = {
   'fub-activity': { label: 'FollowUpBoss activity (Bayway)', biz: 'bay' },
   'fub-tasks': { label: 'FollowUpBoss tasks (Bayway)', biz: 'bay' },
   zoho: { label: 'Zoho CRM (MPG)', biz: 'mpg' },
+  // The message is EMAIL_OFF_MESSAGE in supabase/functions/_shared/zoho-activity.ts.
+  'zoho-email': { label: 'Zoho email sync (MPG)', biz: 'mpg', warn: /appears off/i },
   'zoho-tasks': { label: 'Zoho tasks (MPG)', biz: 'mpg' },
   'zoho-activity': { label: 'Zoho activity (MPG)', biz: 'mpg' },
   'outlook-mpg': { label: 'Outlook — MPG', biz: 'mpg' },
@@ -164,7 +166,8 @@ export default function SyncStatus() {
             const meta = SOURCE_LABELS[source]
             const row = bySource.get(source)
             const ok = row?.status === 'ok'
-            const dotColor = !row ? 'var(--dim)' : ok ? 'var(--bay)' : 'var(--neg-ink)'
+            const warn = ok && meta.warn?.test(row?.message || '')
+            const dotColor = !row ? 'var(--dim)' : warn ? 'var(--warn-ink)' : ok ? 'var(--bay)' : 'var(--neg-ink)'
             return (
               <div
                 key={source}
@@ -192,6 +195,7 @@ export default function SyncStatus() {
                   {row?.message && !ok && (
                     <div className="mt-1 truncate text-caption text-neg-ink/80">{row.message}</div>
                   )}
+                  {warn && <div className="mt-1 text-caption text-[color:var(--warn-ink)]">{row.message}. Turn on email sync in Zoho to see MPG replies.</div>}
                   {!row && (
                     <div className="mt-1 text-caption text-dim">
                       Not connected yet — see docs/phase2-fub-setup.md

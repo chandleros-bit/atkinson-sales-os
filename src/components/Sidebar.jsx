@@ -23,7 +23,7 @@ import { SAVED_LISTS } from '../lib/todayQueue'
 // one open lights, Today lights only when no filter is on. Drafts and Past
 // clients also light on their own pages, which still open.
 const MAIN = [
-  { to: '/', icon: 'home', label: 'Today', on: /^\/$/ },
+  { to: '/', icon: 'home', label: 'Today', on: /^\/$/, urgent: true },
   { to: '/pipeline', icon: 'pipeline', label: 'Pipeline', on: /^\/((mpg|bayway)\/)?pipeline/ },
   { to: '/people', icon: 'users', label: 'People', on: /^\/(people|contacts|activity|(mpg|bayway)\/(contacts|activity|partners))(\/|$)/ },
   { to: '/calendar', icon: 'calendar', label: 'Calendar', on: /^\/calendar/ },
@@ -79,7 +79,7 @@ function Item({ to, icon, on, children, badge, onNavigate, sync }) {
       <Icon name={icon} size={16} strokeWidth={1.8} />
       <span className="flex-1 truncate">{children}</span>
       {badge != null && (
-        <span className="rounded-full bg-[color:var(--text)] px-1.5 text-micro font-semibold leading-[17px] text-white">{badge}</span>
+        <span data-badge className="rounded-full bg-[color:var(--text)] px-1.5 text-micro font-semibold leading-[17px] text-white">{badge}</span>
       )}
       {sync && <SyncMark />}
     </Link>

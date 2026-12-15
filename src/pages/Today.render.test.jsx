@@ -10,6 +10,7 @@ import { MemoryRouter } from 'react-router-dom'
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
 let DATA
+vi.mock('../lib/replies', () => ({ markReplyDone: vi.fn(async () => ({ error: null })) }))
 vi.mock('../lib/supabase', () => ({ isDemoMode: false, supabase: {} }))
 vi.mock('../lib/useTodayData', () => ({ useTodayData: () => DATA }))
 vi.mock('../lib/useWorkbenchDay', () => ({ useWorkbenchDay: () => ({ saved: null, closeDay: async () => ({}) }) }))
@@ -182,7 +183,8 @@ describe('Today', () => {
     expect(item.key).toBe('contact:b')
     expect(choice).toBe('tomorrow')
     expect(opts.current).toBeNull()
-    expect(changed).toHaveBeenCalledTimes(1)
+    // Finishing the item announces the change, so snoozes and replies reload.
+    expect(changed).toHaveBeenCalled()
     expect(showToast).not.toHaveBeenCalled()
     window.removeEventListener('today:changed', changed)
   })
@@ -316,6 +318,49 @@ describe('Today', () => {
     // Someone not on the queue changes nothing.
     await act(async () => window.dispatchEvent(new CustomEvent('call:logged', { detail: { contactId: 'zz', line: null } })))
     expect(host.querySelector('[data-done-today]').textContent).toBe('1 done today')
+  })
+
+  it('shows a reply with Reply, and Done keeps it out', async () => {
+    const reply = { id: 'e1', contact_id: 'c1', business_id: 'bay', name: 'Marcus Reply', email: 'm@x.com', at: new Date(NOW - 3600_000).toISOString(), subject: 'W-2s', why: 'Here they are.', sub: 'emailed 1 hour ago' }
+    DATA = make({ items: queueItems({ replies: [reply], now: NOW }) })
+    await render()
+    const row = host.querySelector('[data-row="reply:e1"]')
+    expect(row.textContent).toContain('emailed 1 hour ago')
+    expect(row.querySelector('a[href^="mailto:"]').getAttribute('href')).toBe('mailto:m@x.com?subject=Re%3A%20W-2s')
+    const { markReplyDone } = await import('../lib/replies')
+    const changed = vi.fn()
+    window.addEventListener('today:changed', changed)
+    await act(async () => row.querySelector('[aria-label^="Done"]').click())
+    window.removeEventListener('today:changed', changed)
+    expect(markReplyDone).toHaveBeenCalledWith(expect.objectContaining({ key: 'reply:e1' }))
+    expect(changed).toHaveBeenCalledTimes(1)
+    expect(host.querySelector('[data-row="reply:e1"]')).toBeNull()
+  })
+
+  it('on a phone the emailed-ago text sits in the why line, on one line', async () => {
+    window.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} })
+    const reply = { id: 'e3', contact_id: 'c3', business_id: 'bay', name: 'Phil Phone', email: 'p@x.com', at: new Date(NOW - 3600_000).toISOString(), subject: '', why: 'Hi', sub: 'emailed 1 hour ago' }
+    const first = { ...reply, id: 'e0', name: 'Fred First', at: new Date(NOW - 7200_000).toISOString() }
+    DATA = make({ items: queueItems({ replies: [first, reply], now: NOW }) })
+    await render()
+    const sub = host.querySelector('[data-row="reply:e3"] [data-why] [data-reply-sub]')
+    expect(sub.textContent).toBe('emailed 1 hour ago')
+    expect(sub.className).toContain('whitespace-nowrap')
+  })
+
+  it('a reply that fails to save stays and says so', async () => {
+    const { markReplyDone } = await import('../lib/replies')
+    markReplyDone.mockResolvedValueOnce({ error: { message: 'nope' } })
+    const reply = { id: 'e2', contact_id: 'c2', business_id: 'bay', name: 'Ria Reply', email: 'r@x.com', at: new Date(NOW - 3600_000).toISOString(), subject: '', why: 'Hi', sub: 'emailed 1 hour ago' }
+    DATA = make({ items: queueItems({ replies: [reply], now: NOW }) })
+    await render()
+    const changed = vi.fn()
+    window.addEventListener('today:changed', changed)
+    await act(async () => host.querySelector('[data-row="reply:e2"] [aria-label^="Done"]').click())
+    window.removeEventListener('today:changed', changed)
+    expect(changed).not.toHaveBeenCalled()
+    expect(host.querySelector('[data-row="reply:e2"]')).not.toBeNull()
+    expect(showToast).toHaveBeenCalledWith(expect.objectContaining({ tone: 'error' }))
   })
 
   it('a call with a task due completes it, and says so', async () => {

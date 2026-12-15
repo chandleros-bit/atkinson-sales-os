@@ -15,6 +15,13 @@ import {
   fetchEmailsForContact,
   mapActivity,
   dedupeByExternalId,
+  emailPassPlan,
+  isWidePass,
+  nextEmailPassState,
+  failureSummary,
+  isNotFoundError,
+  wideBudgetSpent,
+  myEmailsFrom,
 } from '../_shared/fub-activity.ts'
 import { serveMonitored } from '../_shared/monitor.ts'
 
@@ -85,13 +92,17 @@ serveMonitored('fub-activity-sync', async (req) => {
       ['appointment', fetchAppointments],
     ]
 
+    // His own addresses decide email direction when FUB sends no flag
+    // (spec 2026-12-10 Replies; see myEmailsFrom).
+    const myEmails = myEmailsFrom((k) => Deno.env.get(k))
+
     const rows = []
     const counts = []
     const skipped = []
     for (const [type, fetchFn] of fetchers) {
       try {
         const records = await fetchFn(globalSince)
-        for (const rec of records) rows.push(mapActivity(rec, type, contactIdByExternal))
+        for (const rec of records) rows.push(mapActivity(rec, type, contactIdByExternal, { myEmails }))
         counts.push(`${type}:${records.length}`)
       } catch (e) {
         skipped.push(`${type} (${String(e?.message || e).slice(0, 100)})`)
@@ -99,15 +110,23 @@ serveMonitored('fub-activity-sync', async (req) => {
     }
 
     // Per-contact email pass. /emails won't list account-wide, so fetch by
-    // personId — but only for contacts touched since `since`. A new email bumps
-    // the contact's lastActivity, so the recently-touched set is exactly the
-    // one that can have new email, keeping this from being one call per contact
-    // in the whole book every run.
+    // personId. Every run: contacts touched since `since` (a new email bumps the
+    // contact's lastActivity, so that set is the one most likely to have new
+    // email). Every 15 minutes a "wide" round also checks every board contact,
+    // every contact with an open task, and everyone he emailed in 30 days, from
+    // the last wide round, so a reply that didn't bump lastActivity still lands.
+    // A round that doesn't fit one run's time budget carries on next run from
+    // a cursor (settings.fub_email_pass). See emailPassPlan / nextEmailPassState
+    // and spec 2026-12-10 Replies. The backfill override doesn't apply here.
+    let passState = null
     try {
+      const passStart = Date.now()
+      const { data: passRow } = await db.from('settings').select('value').eq('key', 'fub_email_pass').maybeSingle()
+      const pass = passRow?.value || null
       // Bounded by `since`, but a first run reaches back 90 days and can return
       // the whole active book — paginate so it can't truncate. A throw here is
       // caught below and recorded as a skipped email pass, not a sync failure.
-      const recentContacts = await fetchAll(() =>
+      const recent = await fetchAll(() =>
         db
           .from('contacts')
           .select('id, external_id')
@@ -115,17 +134,83 @@ serveMonitored('fub-activity-sync', async (req) => {
           .eq('source_crm', 'fub')
           .gte('last_touch_at', since),
       )
-      let emailCount = 0
-      for (const c of recentContacts) {
-        const emails = await fetchEmailsForContact(c.external_id, since)
-        for (const rec of emails) {
-          const row = mapActivity(rec, 'email', contactIdByExternal)
-          if (!row.contact_id) row.contact_id = c.id // we fetched by this person
-          rows.push(row)
+      let active = []
+      let withTasks = []
+      let emailed = []
+      if (isWidePass(pass, passStart)) {
+        const ids = new Set(
+          (await fetchAll(() => db.from('v_active_pipeline').select('id').eq('business_id', 'bay'))).map((r) => r.id),
+        )
+        const taskIds = new Set(
+          (await fetchAll(() => db.from('v_tasks').select('contact_id').eq('business_id', 'bay')))
+            .map((r) => r.contact_id)
+            .filter(Boolean),
+        )
+        // Emails stored before direction existed have direction null; count
+        // them as his so this set isn't empty for the first month.
+        const sent = new Set(
+          (
+            await fetchAll(() =>
+              db
+                .from('activities')
+                .select('contact_id')
+                .eq('business_id', 'bay')
+                .eq('type', 'email')
+                .or('direction.eq.outbound,direction.is.null')
+                .gte('occurred_at', new Date(passStart - 30 * 86_400_000).toISOString()),
+            )
+          )
+            .map((r) => r.contact_id)
+            .filter(Boolean),
+        )
+        const want = [...new Set([...ids, ...taskIds, ...sent])]
+        const rowsById = new Map()
+        for (let i = 0; i < want.length; i += 300) {
+          const { data, error } = await db.from('contacts').select('id, external_id').in('id', want.slice(i, i + 300))
+          if (error) throw new Error(`email pass contacts: ${error.message}`)
+          for (const r of data || []) rowsById.set(r.id, r)
         }
-        emailCount += emails.length
+        active = [...ids].map((id) => rowsById.get(id)).filter(Boolean)
+        withTasks = [...taskIds].map((id) => rowsById.get(id)).filter(Boolean)
+        emailed = [...sent].map((id) => rowsById.get(id)).filter(Boolean)
       }
-      counts.push(`email:${emailCount}`)
+      const plan = emailPassPlan({ recent, active, withTasks, emailed, since, pass, now: passStart })
+      let emailCount = 0
+      const errors = []
+      // One contact's failure doesn't stop the pass; it's counted instead.
+      const fetchOne = async (c) => {
+        try {
+          const emails = await fetchEmailsForContact(c.external_id, c.since)
+          for (const rec of emails) {
+            const row = mapActivity(rec, 'email', contactIdByExternal, { myEmails })
+            if (!row.contact_id) row.contact_id = c.id // we fetched by this person
+            rows.push(row)
+          }
+          emailCount += emails.length
+        } catch (e) {
+          // A person gone from FUB has nothing to fetch; anything else counts.
+          if (!isNotFoundError(e)) errors.push(e)
+        }
+      }
+      // Recent contacts first and always: their window is lost if skipped.
+      for (const c of plan.recent) await fetchOne(c)
+      // Then the wide queue, serially (fubGet has no 429 retry), until the
+      // budget runs out (at least one per run; see wideBudgetSpent). Started
+      // fetches finish; no new ones start after it.
+      let lastId = null
+      let done = 0
+      for (const c of plan.wideQueue) {
+        if (wideBudgetSpent(done, Date.now() - passStart)) break
+        await fetchOne(c)
+        lastId = c.id
+        done += 1
+      }
+      const finished = done === plan.wideQueue.length
+      passState = nextEmailPassState({ prev: pass, wide: plan.wide, now: passStart, finished, lastId, failed: errors.length > 0 })
+      const wideNote = plan.wide ? ` (wide ${plan.recent.length + done}/${plan.recent.length + plan.wideQueue.length}${finished ? '' : ', continues'})` : ''
+      counts.push(`email:${emailCount}${wideNote}`)
+      const failures = failureSummary(errors)
+      if (failures) skipped.push(failures)
     } catch (e) {
       skipped.push(`email (${String(e?.message || e).slice(0, 100)})`)
     }
@@ -162,6 +247,14 @@ serveMonitored('fub-activity-sync', async (req) => {
         .upsert(unique, { onConflict: 'source_crm,external_id' })
       if (error) throw new Error(`activity upsert: ${error.message}`)
       upserted += unique.length
+    }
+    // Record the email pass's progress only once its emails are stored, so a
+    // failed upsert makes the next run repeat from the same point.
+    if (passState) {
+      const { error } = await db
+        .from('settings')
+        .upsert({ key: 'fub_email_pass', value: passState }, { onConflict: 'key' })
+      if (error) skipped.push(`email pass mark (${error.message.slice(0, 100)})`)
     }
     const linked = await linkFubOrphans(db)
 

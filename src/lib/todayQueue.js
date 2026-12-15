@@ -197,6 +197,8 @@ export function queueItems({ lists, queue, drafts, replies, picks, quiet, badNum
       at: ms(r.at),
       dueAt: null,
       email: r.email || null,
+      subject: r.subject || '',
+      sub: r.sub || null,
       urgent: true,
       src: r,
     })
