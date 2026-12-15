@@ -328,7 +328,7 @@ export default function Today() {
           item={outcome.item}
           task={outcome.task}
           onClose={() => setOutcome(null)}
-          onLogged={({ line } = {}) => q.clearContact(outcome.item.contactId, line)}
+          onLogged={({ line } = {}) => q.clearContact(outcome.item.contactId, line) || q.finishKeys([outcome.item.key], line)}
         />
       )}
       <WorkLane

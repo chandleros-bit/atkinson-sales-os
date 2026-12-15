@@ -481,4 +481,14 @@ describe('Today', () => {
     await render()
     expect(lane.order.map((f) => f.key)).toEqual(['estimate:f', 'custom:w1'])
   })
+
+  it('a call row with no contact still clears from its own sheet, with the line once', async () => {
+    const pick = { key: 'pick:p1', kind: 'call', list: 'past_clients', group: 'today', book: 'bay', contactId: null, name: 'Pat Past', why: 'Past client check-in', at: null, dueAt: null, phone: '7135550199', stage: null, src: {} }
+    DATA = make({ items: [...DATA.items, pick] })
+    await render()
+    await act(async () => host.querySelector('[data-row="pick:p1"] [aria-label^="Done"]').click())
+    await act(async () => button('Log it').click())
+    expect(host.querySelector('[data-row="pick:p1"]')).toBeNull()
+    expect(stored().done).toEqual(['pick:p1'])
+  })
 })

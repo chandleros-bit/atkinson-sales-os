@@ -37,11 +37,14 @@ export function useTodayBatch({ ready = false, items, snoozes, view = 'main', da
   // The latest state finishKeys builds on.
   latest.current = r?.state || (batchState?.day === day ? batchState : null) || fresh(day)
 
+  // Done marks only grow: a same-day state keeps every done key already held.
+  const merge = (prev, s) => (prev?.day === s.day && Array.isArray(prev.done) ? { ...s, done: [...new Set([...prev.done, ...s.done])] } : s)
   const keep = (s) => {
-    latest.current = s
-    savedJson.current = JSON.stringify(s)
-    setBatchState(s)
-    saveBatchState(s)
+    const m = merge(latest.current, s)
+    latest.current = m
+    savedJson.current = JSON.stringify(m)
+    setBatchState((prev) => merge(prev, m))
+    saveBatchState(m)
   }
 
   // Save a batch that formed or changed. Keyed on the serialized state, so
@@ -49,17 +52,17 @@ export function useTodayBatch({ ready = false, items, snoozes, view = 'main', da
   const resolvedJson = r ? JSON.stringify(r.state) : null
   useEffect(() => {
     if (!resolvedJson || resolvedJson === savedJson.current) return
-    const s = JSON.parse(resolvedJson)
-    savedJson.current = resolvedJson
+    const s = merge(latest.current, JSON.parse(resolvedJson))
+    savedJson.current = JSON.stringify(s)
     latest.current = s
-    setBatchState(s)
+    setBatchState((prev) => merge(prev, s))
     saveBatchState(s)
   }, [resolvedJson])
 
-  // The last good resolution, shown while a later reload has failed.
-  const lastGood = useRef(null)
-  if (r) lastGood.current = r
-  const shown = r || lastGood.current
+  // The last good resolution per view, shown while a later reload has failed.
+  const lastGood = useRef(new Map())
+  if (r) lastGood.current.set(view, r)
+  const shown = r || lastGood.current.get(view) || null
   const stale = !r && !!shown
 
   const finishKeys = (keys, line = null) => {
@@ -71,13 +74,13 @@ export function useTodayBatch({ ready = false, items, snoozes, view = 'main', da
     window.dispatchEvent(new Event('today:changed'))
   }
   // A logged call clears every call row for that person (an Up Next row, a
-  // cadence step, a quiet deal, a past-client pick).
+  // cadence step, a quiet deal, a past-client pick). -> how many rows.
   const itemsRef = useRef(items)
   itemsRef.current = items
   const clearContact = (contactId, line = null) => {
     const keys = (itemsRef.current || []).filter((i) => i.kind === 'call' && contactId && i.contactId === contactId).map((i) => i.key)
+    // None: the caller decides (Today's sheet finishes its own row).
     if (keys.length) finishKeys(keys, line)
-    else if (line) setLines((l) => [...l, line])
     return keys.length
   }
 

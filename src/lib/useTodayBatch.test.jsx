@@ -112,4 +112,32 @@ describe('useTodayBatch', () => {
     api.endLocal('estimate:f')
     expect(api.startLocal('estimate:f')).toBe(true)
   })
+
+  it('a stale view shows its own batch', async () => {
+    await render()
+    await render({ view: 'files' })
+    await render({ view: 'main', ready: false })
+    expect(api.stale).toBe(true)
+    expect(keys()).toEqual(['contact:a', 'contact:b', 'estimate:f'])
+  })
+
+  it('done marks only grow, through finishes and new batches', async () => {
+    await render()
+    await act(async () => api.finishKeys(['contact:a']))
+    await render({ items: [...ITEMS, item('contact:c', { urgent: true, group: 'replied' })] })
+    await act(async () => api.finishKeys(['contact:b']))
+    await render({ view: 'files' })
+    expect(stored().done).toEqual(['contact:a', 'contact:b'])
+    expect(api.doneCount).toBe(2)
+  })
+
+  it('clearContact with no call rows returns 0 and adds no line', async () => {
+    await render()
+    let n
+    await act(async () => {
+      n = api.clearContact('nobody', 'A line')
+    })
+    expect(n).toBe(0)
+    expect(api.lines).toEqual([])
+  })
 })
