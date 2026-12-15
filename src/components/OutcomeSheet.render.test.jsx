@@ -19,7 +19,7 @@ const refreshed = []
 vi.mock('../lib/summaries', () => ({ refreshSummary: (id, role) => refreshed.push([id, role]) }))
 let auth = { role: 'owner' }
 vi.mock('../context/AuthContext', () => ({ useAuth: () => auth }))
-const { default: OutcomeSheet } = await import('./OutcomeSheet')
+const { default: OutcomeSheet, OutcomeForm } = await import('./OutcomeSheet')
 
 let host
 const person = { id: 'c1', name: 'Marcus Ramirez', biz: 'bay', stage: 'Disclosed' }
@@ -118,7 +118,7 @@ describe('OutcomeSheet', () => {
     expect(document.body.textContent).toContain('FUB is down')
     expect(onClose).not.toHaveBeenCalled()
     expect(onLogged).toHaveBeenCalledTimes(1)
-    expect(onLogged.mock.calls[0][0].tone).toBe('partial')
+    expect(onLogged.mock.calls[0][0].summary.tone).toBe('partial')
     expect(refreshed).toEqual([['c1', 'owner']])
     expect(btn('Log call')).toBeUndefined()
     expect(btn('No answer').disabled).toBe(true)
@@ -201,6 +201,92 @@ describe('OutcomeSheet', () => {
     expect(document.querySelector('input[aria-label="Note"]').disabled).toBe(true)
     release()
     await act(async () => {})
+  })
+
+  it('uses 48px pills and fills the chosen one with the chrome token', async () => {
+    await render()
+    await click('Voicemail')
+    expect(btn('Voicemail').className).toContain('min-h-[48px]')
+    expect(btn('Voicemail').className).toContain('bg-[color:var(--chrome)]')
+  })
+  it('onLogged gets the summary, and no five-try line off the cadence', async () => {
+    const onLogged = vi.fn()
+    await render({ onLogged })
+    await click('No answer')
+    await click('Log call')
+    expect(onLogged.mock.calls[0][0]).toMatchObject({ summary: { tone: 'ok' }, stopped: false, line: null })
+  })
+  it('preset picks the outcome', async () => {
+    await render({ preset: 'talked' })
+    expect(document.querySelector('[aria-label="Outcome"] [aria-pressed="true"]').textContent).toBe('Talked')
+    expect(document.body.textContent).toContain('1 week')
+  })
+  it('on the cadence, Voicemail and No answer keep the cadence timing', async () => {
+    await render({ onCadence: true, attempt: 2 })
+    await click('Voicemail')
+    expect(document.body.textContent).toContain('Next call attempt')
+    await click('Log call')
+    expect(sent[0].payload).toMatchObject({ outcome: 'Left Message', next_step: 'cadence' })
+  })
+  it('the fifth try on the cadence parks the lead and hands back the line', async () => {
+    const onLogged = vi.fn()
+    await render({ onCadence: true, attempt: 5, onLogged })
+    await click('No answer')
+    expect(document.body.textContent).toContain('Fifth try: moves to Nurture')
+    await click('Log call')
+    expect(sent[0].payload).toMatchObject({ next_step: 'none', no_next_step_reason: 'Moving to Nurture', set_stage: 'nurture' })
+    expect(onLogged.mock.calls[0][0]).toMatchObject({ stopped: true, line: 'Marcus moved to nurture after 5 tries.' })
+  })
+  it('the fifth-try hint needs the cadence', async () => {
+    await render({ attempt: 5 })
+    await click('No answer')
+    expect(document.body.textContent).not.toContain('Fifth try')
+    expect(document.body.textContent).toContain('Try again tomorrow')
+  })
+  it('Talked on the fifth try is a conversation, not a stop', async () => {
+    const onLogged = vi.fn()
+    await render({ onCadence: true, attempt: 5, onLogged })
+    await click('Talked')
+    await click('Log call')
+    expect(sent[0].payload).toMatchObject({ outcome: 'Interested', next_step: 'follow_up' })
+    expect(onLogged.mock.calls[0][0].stopped).toBe(false)
+  })
+
+  describe('OutcomeForm (embedded)', () => {
+    async function renderForm(props = {}) {
+      host = document.createElement('div')
+      document.body.appendChild(host)
+      await act(async () => createRoot(host).render(<OutcomeForm person={person} {...props} />))
+    }
+    it('adds the note suffix under the note and renders children', async () => {
+      await renderForm({ noteSuffix: 'Texted: hi', children: <div data-extra>extra</div> })
+      expect(document.querySelector('[data-extra]')).toBeTruthy()
+      await click('Voicemail')
+      const input = document.querySelector('input[aria-label="Note"]')
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, 'Call Friday')
+        input.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+      await click('Log call')
+      expect(sent[0].payload.note).toBe('Call Friday\n\nTexted: hi')
+    })
+    it('a partial result shows Close, which calls onClose', async () => {
+      reply = { status: 'ok', results: [{ step: 'log_call', ok: true }, { step: 'push_task', ok: false, error: 'FUB is down' }] }
+      const onClose = vi.fn()
+      await renderForm({ onClose })
+      await click('Voicemail')
+      await click('Log call')
+      expect(onClose).not.toHaveBeenCalled()
+      await click('Close')
+      expect(onClose).toHaveBeenCalledTimes(1)
+    })
+    it('calls onClose after a clean save', async () => {
+      const onClose = vi.fn()
+      await renderForm({ onClose })
+      await click('Voicemail')
+      await click('Log call')
+      expect(onClose).toHaveBeenCalledTimes(1)
+    })
   })
 
   describe('assistant', () => {

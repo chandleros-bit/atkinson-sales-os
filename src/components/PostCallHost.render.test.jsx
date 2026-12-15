@@ -19,16 +19,19 @@ vi.mock('../lib/writeback', () => ({
 }))
 vi.mock('./Toaster', () => ({ showToast: (t) => toasts.push(t) }))
 
-// The lead's stage (v_dial_contacts) and the Log call form's v_tasks lookups.
-const db = { stage: 'New Lead', book: 'bay' }
+// The lead's stage and logged calls (v_dial_contacts) and the open-task lookup.
+const db = { stage: 'New Lead', book: 'bay', calls: 0, task: null }
 function query(table) {
   const q = {}
   for (const m of ['select', 'eq', 'lte', 'gt', 'order', 'limit']) q[m] = () => q
   q.then = (resolve) =>
-    resolve({ data: table === 'v_dial_contacts' ? (db.stage ? [{ stage: db.stage }] : []) : [], error: null })
+    resolve({
+      data: table === 'v_dial_contacts' ? (db.stage ? [{ stage: db.stage, outbound_calls: db.calls ?? 0 }] : []) : table === 'v_tasks' && db.task ? [db.task] : [],
+      error: null,
+    })
   return q
 }
-vi.mock('../lib/supabase', () => ({ isDemoMode: false, supabase: { from: (t) => query(t) } }))
+vi.mock('../lib/supabase', () => ({ isDemoMode: false, supabase: { from: (t) => query(t), functions: { invoke: async () => ({ data: null, error: null }) } } }))
 const auth = { role: 'owner', userName: 'Chandler Atkinson' }
 vi.mock('../context/AuthContext', () => ({ useAuth: () => auth }))
 
@@ -69,6 +72,8 @@ beforeEach(async () => {
   visibility = 'visible'
   db.stage = 'New Lead'
   db.book = 'bay'
+  db.calls = 0
+  db.task = null
   auth.role = 'owner'
   window.localStorage.clear()
   await mount()
@@ -111,9 +116,9 @@ describe('PostCallHost', () => {
 
   const typeNote = async (value) =>
     act(async () => {
-      const textarea = dialog().querySelector('textarea')
-      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(textarea, value)
-      textarea.dispatchEvent(new Event('input', { bubbles: true }))
+      const el = dialog().querySelector('[aria-label="Note"]') || dialog().querySelector('textarea')
+      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value').set.call(el, value)
+      el.dispatchEvent(new Event('input', { bubbles: true }))
     })
   const openSheet = async () => {
     tapCall()
@@ -124,7 +129,7 @@ describe('PostCallHost', () => {
   it('No Answer on a cadence lead logs a call with the next attempt as the next step', async () => {
     await openSheet()
     expect(buttonNamed('Log call').disabled).toBe(true)
-    await act(async () => buttonNamed('No Answer').click())
+    await act(async () => buttonNamed('No answer').click())
     expect(dialog().textContent).toContain('Next call attempt')
     // New Lead moves to Attempted with the call.
     expect(dialog().querySelector('[data-stage-advance]').textContent).toContain('Attempted')
@@ -141,7 +146,7 @@ describe('PostCallHost', () => {
   it('adds the opened text under the note, and survives a trip to Messages', async () => {
     db.stage = 'Attempted'
     await openSheet()
-    await act(async () => buttonNamed('Left Message').click())
+    await act(async () => buttonNamed('Voicemail').click())
     await typeNote('Wants a rate quote Friday')
     const link = dialog().querySelector('[data-post-call-text="after_missed"] a')
     link.addEventListener('click', (e) => e.preventDefault())
@@ -151,7 +156,7 @@ describe('PostCallHost', () => {
     // Off to Messages and back: same sheet, note kept.
     await setVisibility('hidden')
     await setVisibility('visible')
-    expect(dialog().querySelector('textarea').value).toBe('Wants a rate quote Friday')
+    expect(dialog().querySelector('[aria-label="Note"]').value).toBe('Wants a rate quote Friday')
 
     await act(async () => buttonNamed('Log call').click())
     expect(sent[0].payload.outcome).toBe('Left Message')
@@ -163,11 +168,33 @@ describe('PostCallHost', () => {
   it('off the cadence, No Answer defaults to a follow-up task', async () => {
     db.stage = 'Disclosed'
     await openSheet()
-    await act(async () => buttonNamed('No Answer').click())
+    await act(async () => buttonNamed('No answer').click())
     expect(dialog().textContent).not.toContain('Next call attempt')
     await act(async () => buttonNamed('Log call').click())
     expect(sent[0].payload.next_step).toBe('follow_up')
     expect(sent[0].payload.follow_up.due_date).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+  })
+
+  it('the fifth try with no answer parks the lead and says so', async () => {
+    db.stage = 'Attempted'
+    db.calls = 4
+    await openSheet()
+    await act(async () => buttonNamed('No answer').click())
+    expect(dialog().textContent).toContain('Fifth try: moves to Nurture')
+    await act(async () => buttonNamed('Log call').click())
+    expect(sent[0].payload).toMatchObject({ next_step: 'none', set_stage: 'nurture' })
+    expect(toasts[0].text).toBe('Sam moved to nurture after 5 tries.')
+    expect(dialog()).toBe(null)
+  })
+
+  it("completes the contact's task due today with the call", async () => {
+    db.stage = 'Disclosed'
+    db.task = { id: 't9', title: 'Call Sam back' }
+    await openSheet()
+    expect(dialog().textContent).toContain('Completes: Call Sam back')
+    await act(async () => buttonNamed('Voicemail').click())
+    await act(async () => buttonNamed('Log call').click())
+    expect(sent[0].payload.complete_task_id).toBe('t9')
   })
 
   it('the assistant gets the note-only sheet', async () => {

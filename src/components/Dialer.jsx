@@ -1,15 +1,20 @@
 // One lead at a time (spec: The dialer). Calls go out on Chandler's phone or
 // in the CRM; this logs the outcome through crm-action and offers the text
 // for the step. items: [...dueNow, ...laterToday] at the moment dialing began.
+// Outcomes follow the same rules as everywhere else (outcomes.js): a lead on
+// the cadence keeps its timing on No answer and Voicemail, and the fifth try
+// without Talked parks it in Nurture. Talked opens the shared OutcomeForm.
 // agents / agentsChecked (useLoanAgents): a Tuesday loan's buyer's and
 // seller's agents, shown under the borrower.
 import { useState } from 'react'
-import QuickActions, { Sheet, quickActionTone } from './QuickActions'
+import { Sheet, quickActionTone } from './QuickActions'
+import { OutcomeForm } from './OutcomeSheet'
 import BizBadge from './BizBadge'
 import { Pips } from './DialList'
 import AgentCalls from './AgentCalls'
 import { invokeCrmAction } from '../lib/writeback'
-import { buildActionRequest, summarizeResult, callStageAdvance, CRM_LABEL } from '../lib/crmActions'
+import { buildActionRequest, summarizeResult, CRM_LABEL } from '../lib/crmActions'
+import { outcomeRequest, fiveTryLine, stopsAfter } from '../lib/outcomes'
 import { formatPhone, telHref } from '../lib/phone'
 import { textFor, smsHref } from '../lib/dialTexts'
 import { useAuth } from '../context/AuthContext'
@@ -27,12 +32,15 @@ export default function Dialer({ items, start = 0, onClose, skipToday, agents = 
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const [stats, setStats] = useState({ calls: 0, connected: 0, texts: 0 })
+  const [line, setLine] = useState(null) // "Sam moved to nurture after 5 tries."
   const it = queue[pos]
+  const r = it?.row || {}
   const t = quickActionTone(it?.book || 'bay')
 
   const next = () => {
     setPhase('call')
     setError(null)
+    setLine(null)
     setPos((p) => p + 1)
   }
 
@@ -49,14 +57,27 @@ export default function Dialer({ items, start = 0, onClose, skipToday, agents = 
     after()
   }
 
-  const logOutcome = (outcome) =>
-    send(
-      buildActionRequest({ action: 'log_call', contactId: it.id, outcome, durationMin: 1, nextStep: it.kind === 'attempt' ? 'cadence' : 'scheduled', setStage: callStageAdvance(it.book, it.row.stage) }),
-      () => {
-        setStats((s) => ({ ...s, calls: s.calls + 1 }))
-        setPhase(outcome === 'Bad Number' ? 'bad' : 'after')
-      },
-    )
+  // The three quick outcomes, through the same rules as everywhere else
+  // (cadence timing, the 5-try stop). key: 'no_answer' | 'voicemail' | 'bad_number'
+  const logOutcome = (key) => {
+    const onCadence = it.kind === 'attempt'
+    const attempt = onCadence ? it.step : null
+    let request
+    try {
+      request = outcomeRequest({ outcome: key, contactId: it.id, name: r.name, biz: it.book, stage: r.stage, onCadence, attempt })
+    } catch (e) {
+      setError({ text: e.message, retry: () => logOutcome(key) })
+      return undefined
+    }
+    return send(request, () => {
+      // (A Bad number also flags the number here: the next task.)
+      const stopped = onCadence && stopsAfter({ outcome: key, attempt })
+      setStats((s) => ({ ...s, calls: s.calls + 1 }))
+      if (stopped) setLine(fiveTryLine(r.name))
+      // A stopped lead is already in Nurture: no Nurture/Lost offer.
+      setPhase(key === 'bad_number' && !stopped ? 'bad' : 'after')
+    })
+  }
 
   const move = (target, reason) => send(buildActionRequest({ action: 'set_stage', contactId: it.id, target, reason }), next)
 
@@ -69,13 +90,12 @@ export default function Dialer({ items, start = 0, onClose, skipToday, agents = 
     )
   }
 
-  const r = it.row
   // A loan's buyer's agent: the log form drafts them the update.
   const buyer = agents?.get(it.id)?.find((a) => a.kind === 'buyer_agent')
   const buyerAgent = buyer ? { name: buyer.name, phone: buyer.phone || buyer.matched_phone } : null
   const text = textFor(it.book, it.textKey, r.name, { me })
   const isLead = LEAD_KINDS.has(it.kind)
-  const parkPrompt = isLead && it.book === 'bay' && (it.kind === 'move_nurture' || (it.kind === 'attempt' && it.step === 6))
+  const parkPrompt = isLead && it.book === 'bay' && it.kind === 'move_nurture'
 
   return (
     <Sheet title={r.name || '(no name)'} subtitle={`${pos + 1} of ${queue.length} · ${it.label}`} t={t} onClose={onClose}>
@@ -105,32 +125,32 @@ export default function Dialer({ items, start = 0, onClose, skipToday, agents = 
           )}
           <div className="mt-4 text-caption font-semibold text-dim">How did it go?</div>
           <div className="mt-1.5 grid grid-cols-2 gap-2">
-            <button type="button" disabled={busy} className={quiet} onClick={() => logOutcome('No Answer')}>No answer</button>
-            <button type="button" disabled={busy} className={quiet} onClick={() => logOutcome('Left Message')}>Left voicemail</button>
-            <button type="button" disabled={busy} className={quiet} onClick={() => setPhase('log')} style={{ color: 'var(--pos-ink)' }}>Connected</button>
-            <button type="button" disabled={busy} className={quiet} onClick={() => logOutcome('Bad Number')}>Bad number</button>
+            <button type="button" disabled={busy} className={quiet} onClick={() => logOutcome('no_answer')}>No answer</button>
+            <button type="button" disabled={busy} className={quiet} onClick={() => logOutcome('voicemail')}>Left voicemail</button>
+            <button type="button" disabled={busy} className={quiet} onClick={() => setPhase('log')} style={{ color: 'var(--pos-ink)' }}>Talked</button>
+            <button type="button" disabled={busy} className={quiet} onClick={() => logOutcome('bad_number')}>Bad number</button>
           </div>
         </>
       )}
 
       {phase === 'log' && (
-        <QuickActions
-          businessId={it.book}
-          contactId={it.id}
-          contactName={r.name}
-          hasPhone={!!r.phone}
-          stage={r.stage}
-          cadence={it.kind === 'attempt'}
-          agent={buyerAgent}
-          only={[]}
-          autoOpen="call"
-          onDone={() => setStats((s) => ({ ...s, calls: s.calls + 1, connected: s.connected + 1 }))}
-          onSheetClose={next}
-        />
+        <div className="mt-4">
+          <OutcomeForm
+            key={it.id}
+            person={{ id: it.id, name: r.name, biz: it.book, stage: r.stage }}
+            onCadence={it.kind === 'attempt'}
+            attempt={it.kind === 'attempt' ? it.step : null}
+            preset="talked"
+            agent={buyerAgent}
+            onLogged={() => setStats((s) => ({ ...s, calls: s.calls + 1, connected: s.connected + 1 }))}
+            onClose={next}
+          />
+        </div>
       )}
 
       {phase === 'after' && (
         <div className="mt-4 flex flex-col gap-2">
+          {line && <div className="rounded-lg bg-panel2 px-3 py-2 text-body">{line}</div>}
           {parkPrompt && <button type="button" disabled={busy} onClick={() => move('nurture')} className="min-h-[42px] rounded-lg text-body font-bold text-white" style={{ background: t.accent }}>Move to Nurture</button>}
           {text && smsHref(r.phone, text) && (
             <>
@@ -155,13 +175,12 @@ export default function Dialer({ items, start = 0, onClose, skipToday, agents = 
         <AgentCalls key={it.id} agents={agents?.get(it.id)} checked={agentsChecked} borrowerId={it.id} borrowerName={r.name} />
       )}
 
-      {phase !== 'log' && (
-        <div className="mt-4 flex gap-2 border-t border-line pt-3">
-          <button type="button" className={quiet} onClick={() => { setQueue((q) => [...q.slice(0, pos), ...q.slice(pos + 1), it]); setPhase('call'); setError(null) }}>Skip</button>
-          <button type="button" className={quiet} onClick={async () => { await skipToday(it.id); next() }}>Not today</button>
-          <button type="button" className={`${quiet} ml-auto`} onClick={next}>Next</button>
-        </div>
-      )}
+      {/* Also under the Talked form: Next or Skip leaves it unlogged. */}
+      <div className="mt-4 flex gap-2 border-t border-line pt-3">
+        <button type="button" className={quiet} onClick={() => { setQueue((q) => [...q.slice(0, pos), ...q.slice(pos + 1), it]); setPhase('call'); setError(null); setLine(null) }}>Skip</button>
+        <button type="button" className={quiet} onClick={async () => { await skipToday(it.id); next() }}>Not today</button>
+        <button type="button" className={`${quiet} ml-auto`} onClick={next}>Next</button>
+      </div>
     </Sheet>
   )
 }

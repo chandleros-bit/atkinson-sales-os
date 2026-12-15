@@ -52,13 +52,63 @@ describe('Dialer', () => {
     expect(invoke.mock.calls[1][1].body).toMatchObject({ action: 'add_note', contact_id: 'a', payload: { body: expect.stringMatching(/^Texted: Hi Sam/) } })
   })
 
-  it('offers Move to Nurture after the sixth Bayway attempt', async () => {
-    await open([item({ step: 6, calls: 5, label: 'Attempt 6', textKey: 'a6', row: { ...item().row, stage: 'Attempted' } })])
+  it('parks a Bayway lead in Nurture on the fifth try', async () => {
+    await open([item({ step: 5, calls: 4, label: 'Attempt 5', textKey: 'a5', row: { ...item().row, stage: 'Attempted' } })])
+    invoke.mockResolvedValue(ok(['log_call', 'set_stage']))
     await click(button('Left voicemail'))
-    expect(invoke.mock.calls[0][1].body.payload).toMatchObject({ outcome: 'Left Message' })
-    invoke.mockResolvedValue(ok(['set_stage']))
-    await click(button('Move to Nurture'))
-    expect(invoke.mock.calls[1][1].body).toMatchObject({ action: 'set_stage', contact_id: 'a', payload: { target: 'nurture' } })
+    expect(invoke.mock.calls[0][1].body.payload).toMatchObject({ outcome: 'Left Message', next_step: 'none', no_next_step_reason: 'Moving to Nurture', set_stage: 'nurture' })
+    expect(document.body.textContent).toContain('Sam moved to nurture after 5 tries.')
+    expect(button('Move to Nurture')).toBe(undefined)
+  })
+
+  it('a bad number on the fifth try parks too, without the Nurture/Lost offer', async () => {
+    await open([item({ step: 5, calls: 4, label: 'Attempt 5', textKey: 'a5', row: { ...item().row, stage: 'Attempted' } })])
+    await click(button('Bad number'))
+    expect(invoke.mock.calls[0][1].body.payload).toMatchObject({ outcome: 'Bad Number', next_step: 'none', set_stage: 'nurture' })
+    expect(document.body.textContent).toContain('Sam moved to nurture after 5 tries.')
+    expect(button('Mark Lost')).toBe(undefined)
+  })
+
+  it('a bad number before the fifth try still offers Nurture and Lost', async () => {
+    await open([item({ step: 2, calls: 1, label: 'Attempt 2', textKey: null, row: { ...item().row, stage: 'Attempted' } })])
+    await click(button('Bad number'))
+    expect(invoke.mock.calls[0][1].body.payload).toMatchObject({ outcome: 'Bad Number', next_step: 'none', no_next_step_reason: 'Bad number' })
+    expect(button('Mark Lost')).toBeTruthy()
+  })
+
+  it('off the cadence, No answer sets a follow-up for tomorrow', async () => {
+    await open([item({ kind: 'nurture', step: null, label: 'Nurture check-in', textKey: null, row: { ...item().row, stage: 'Nurture' } })])
+    await click(button('No answer'))
+    const p = invoke.mock.calls[0][1].body.payload
+    expect(p).toMatchObject({ outcome: 'No Answer', next_step: 'follow_up' })
+    expect(p.follow_up.due_date).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+  })
+
+  it('Talked opens the outcome form with Talked chosen', async () => {
+    await open([item()])
+    await click(button('Talked'))
+    expect(document.querySelector('[aria-label="Outcome"] [aria-pressed="true"]').textContent).toBe('Talked')
+  })
+
+  it('Next leaves the Talked form without logging', async () => {
+    await open([item(), item({ id: 'b', row: { ...item().row, id: 'b', name: 'Dawn Gast' } })])
+    await click(button('Talked'))
+    await click(button('Next'))
+    expect(invoke).not.toHaveBeenCalled()
+    expect(document.body.textContent).toContain('Dawn Gast')
+    expect(document.querySelector('[aria-label="Outcome"]')).toBe(null)
+  })
+
+  it('Talked logs a conversation with the follow-up and moves to the next lead', async () => {
+    invoke.mockResolvedValue(ok(['log_call', 'push_task']))
+    await open([item()])
+    await click(button('Talked'))
+    await click(button('3 days'))
+    await click(button('Log call'))
+    const body = invoke.mock.calls[0][1].body
+    expect(body).toMatchObject({ action: 'log_call', contact_id: 'a', payload: { outcome: 'Interested', next_step: 'follow_up', set_stage: 'attempted' } })
+    expect(document.body.textContent).toContain('Done for now')
+    expect(document.body.textContent).toContain('1 calls · 1 connected')
   })
 
   it('skips, takes a lead off for today, and ends with a summary', async () => {
@@ -114,6 +164,19 @@ describe('Dialer', () => {
       await open([loan], { agents, agentsChecked: true })
       await click(inRow(agentRow('Sam Seller'), 'Talked'))
       expect(invoke.mock.calls[0][1].body).toMatchObject({ action: 'add_note', contact_id: 'b1', payload: { body: "Called seller's agent Sam Seller: talked" } })
+    })
+
+    it("Talked on a loan drafts the buyer's agent an update from the note", async () => {
+      await open([loan], { agents, agentsChecked: true })
+      await click(button('Talked'))
+      const note = document.querySelector('[aria-label="Note"]')
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(note, 'Appraisal came in')
+        note.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+      const draft = document.querySelector('[data-agent-text]')
+      expect(draft.textContent).toContain('Hi Jane, quick update on Jo Ramirez: Appraisal came in.')
+      expect(draft.querySelector('a').getAttribute('href')).toMatch(/^sms:2815550100/)
     })
 
     it('asks for agents when FUB has none', async () => {
