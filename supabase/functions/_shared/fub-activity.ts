@@ -115,13 +115,17 @@ export const emailFrom = (rec) => address(rec.from ?? rec.fromEmail ?? rec.sende
 // Direction of a FUB email or text. A payload flag wins; else the sender is
 // compared with his addresses. VERIFY on the first live email payload which
 // of these fields FUB sends, and trim this to it. Unknown shape -> null (the
-// reply rule then ignores the row, failing safe).
+// reply rule then ignores the row, failing safe). With no list of his
+// addresses there is nothing to compare against, so that is null too: his own
+// mail must never be labelled inbound for lack of a list.
 export function emailDirection(rec, myEmails = []) {
   if (rec.isIncoming === true || rec.incoming === true || rec.direction === 'inbound') return 'inbound'
   if (rec.isIncoming === false || rec.incoming === false || rec.direction === 'outbound') return 'outbound'
+  const mine = (myEmails || []).map((s) => String(s).trim().toLowerCase()).filter(Boolean)
+  if (mine.length === 0) return null
   const from = emailFrom(rec)
   if (!from) return null
-  return myEmails.includes(from) ? 'outbound' : 'inbound'
+  return mine.includes(from) ? 'outbound' : 'inbound'
 }
 
 // contactIdByExternal: Map<fub person id (string), our contacts.id (uuid)>
@@ -137,9 +141,11 @@ export function mapActivity(rec, type, contactIdByExternal, { myEmails = [] } = 
     external_id: `${type}-${rec.id}`,
     type,
     direction:
-      type === 'call'
+      // Texts use the payload flag only: a phone number is never in his
+      // email list, so the sender comparison would mislabel them.
+      type === 'call' || type === 'text'
         ? callDirection(rec)
-        : type === 'email' || type === 'text'
+        : type === 'email'
           ? emailDirection(rec, myEmails)
           : null,
     contact_id: (personId != null && contactIdByExternal.get(String(personId))) || null,

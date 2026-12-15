@@ -118,3 +118,20 @@ describe('email direction', () => {
     expect(myEmailsFrom(() => undefined)).toEqual(['chandler@baywayhtx.com'])
   })
 })
+
+describe('email direction fails safe', () => {
+  it('returns null without his addresses when the payload has no flag', () => {
+    expect(emailDirection({ from: 'marcus@gmail.com' }, [])).toBeNull()
+    expect(emailDirection({ from: 'marcus@gmail.com' })).toBeNull()
+    expect(emailDirection({ isIncoming: true }, [])).toBe('inbound')
+  })
+  it('compares against his addresses lowercased and trimmed', () => {
+    expect(emailDirection({ from: 'chandler@baywayhtx.com' }, [' Chandler@BaywayHTX.com '])).toBe('outbound')
+  })
+  it('texts take direction from the flag only, never a from field', () => {
+    const map = new Map([['42', 'c1']])
+    const mine = ['chandler@baywayhtx.com']
+    expect(mapActivity({ id: 3, personId: 42, from: '+17135550100', message: 'hi' }, 'text', map, { myEmails: mine }).direction).toBeNull()
+    expect(mapActivity({ id: 4, personId: 42, isIncoming: false, message: 'hi' }, 'text', map, { myEmails: mine }).direction).toBe('outbound')
+  })
+})
