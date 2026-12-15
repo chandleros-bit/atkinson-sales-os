@@ -12,9 +12,9 @@ export const OUTCOMES = ['replied', 'booked', 'attended', 'referred']
 export const TYPE_LABEL = { email: 'Email', gbp_post: 'Google post', blog: 'Blog post', newsletter: 'Newsletter', text: 'Text', other: 'Draft' }
 export const BOT_LABEL = {
   cold_email: 'Cold Email', newsletter: 'RateUpdate', gbp: 'GBP', seo: 'SEO', agent_classes: 'Agent Classes',
-  agent_search: 'Agent Search', crm: 'CRM', investor: 'Investor Scenario',
+  agent_search: 'Agent Search', crm: 'CRM', investor: 'Investor Scenario', quiet_followup: 'Quiet follow-up',
 }
-export const botLabel = (bot) => BOT_LABEL[bot] || String(bot || 'Bot')
+export const botLabel = (bot) => BOT_LABEL[bot] || 'Bot'
 
 const words = (s) => String(s || '').trim().split(/\s+/).filter(Boolean)
 

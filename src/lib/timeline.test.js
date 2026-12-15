@@ -129,9 +129,10 @@ describe('visibleItems', () => {
   it('the Notes tab is notes only', () => {
     expect(visibleItems(items, 'notes', true).items.map((i) => i.id)).toEqual(['n1'])
   })
-  it('includes bot notes on the Notes tab', () => {
-    const it2 = timelineItems({ activities: [{ id: 'b', type: 'bot_note', occurred_at: '2026-12-01T10:00:00Z' }] })
-    expect(visibleItems(it2, 'notes', false).items.map((i) => i.id)).toEqual(['b'])
+  it('keeps bot notes out of the Notes tab but in Conversation', () => {
+    const it2 = timelineItems({ activities: [{ id: 'b1', type: 'bot_note', occurred_at: '2026-12-10T12:00:00Z', notes: '[CA bot draft]...' }] })
+    expect(visibleItems(it2, 'notes', true).items).toEqual([])
+    expect(visibleItems(it2, 'conversation', false).items.map((i) => i.label)).toEqual(['Bot note'])
   })
   it('Tasks and Files tabs show no timeline items', () => {
     expect(visibleItems(items, 'tasks', true).items).toEqual([])

@@ -220,7 +220,7 @@ export default function QueueRow({ item, next = false, context = null, now, onDo
     <span className={`truncate font-semibold ${next ? 'text-white' : ''}`}>{item.name}</span>
   )
   const sub = item.sub && <span data-reply-sub className="flex-none whitespace-nowrap text-dim">{item.sub}</span>
-  const botChip = item.kind === 'handoff' && <span className="flex-none rounded-full bg-[color:var(--chrome-soft)] px-2 text-micro font-semibold text-chrome">Bot</span>
+  const botChip = item.kind === 'handoff' && <span data-bot-chip className="flex-none rounded-full bg-[color:var(--chrome-soft)] px-2 text-micro font-semibold text-chrome">Bot</span>
 
   if (next) {
     return (

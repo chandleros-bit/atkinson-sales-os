@@ -108,11 +108,27 @@ describe('Today', () => {
 
   it('styles the top row as next up, and the style moves down when it is done', async () => {
     await render()
-    expect(host.querySelector('[data-next-up]').getAttribute('data-next-up')).toBe('draft:d1')
+    expect(host.querySelector('[data-next-up]').getAttribute('data-next-up')).toBe('contact:a')
     expect(host.querySelectorAll('[data-next-up]')).toHaveLength(1)
     DATA = make({ items: DATA.items.filter((i) => i.key !== 'draft:d1') })
     await render()
     expect(host.querySelector('[data-next-up]').getAttribute('data-next-up')).toBe('contact:a')
+  })
+
+  it('a synced draft shows in Handed to you with the bot chip and Review', async () => {
+    await render()
+    const row = host.querySelector('[data-group="handed"] [data-row="draft:d1"]')
+    expect(row.querySelector('[data-bot-chip]').textContent).toBe('Bot')
+    expect(row.querySelector('a[href="/bayway/drafts"]').textContent).toBe('Review')
+  })
+
+  it('a batch of only hand-offs has no next-up card and the shortcuts do nothing', async () => {
+    DATA = make({ items: DATA.items.filter((i) => i.kind === 'handoff') })
+    await render()
+    expect(host.querySelector('[data-next-up]')).toBeNull()
+    expect(host.querySelector('[data-row="draft:d1"]')).not.toBeNull()
+    await act(async () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'S', shiftKey: true })))
+    expect(host.querySelector('[data-row="draft:d1"]')).not.toBeNull()
   })
 
   it('a hand-off reviews in the Drafts page', async () => {
@@ -434,7 +450,7 @@ describe('Today', () => {
     })
     const keys = snoozeItem.mock.calls.map((c) => c[0].key)
     expect(new Set(keys).size).toBe(keys.length)
-    expect(keys[0]).toBe('draft:d1')
+    expect(keys[0]).toBe('contact:a')
     snoozeItem.mockImplementation(async () => ({ until: new Date(), count: 1 }))
   })
 

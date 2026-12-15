@@ -21,4 +21,9 @@ describe('drafts', () => {
     expect(planApproval(d, { subject: 'Class invite', body: 'Laura, want to come?' }, now).change_pct).toBeGreaterThan(0)
     expect(botLabel('cold_email')).toBe('Cold Email')
   })
+
+  it('labels the quiet follow-up bot, and unknown bots as Bot', () => {
+    expect(botLabel('quiet_followup')).toBe('Quiet follow-up')
+    expect(botLabel('mystery')).toBe('Bot')
+  })
 })
