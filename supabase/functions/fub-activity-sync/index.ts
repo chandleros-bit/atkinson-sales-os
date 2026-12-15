@@ -6,7 +6,7 @@
 import { serviceClient, logSync, fetchAll, linkFubOrphans } from '../_shared/db.ts'
 import { denyUnlessCron } from '../_shared/cron-auth.ts'
 import { fetchPersonById } from '../_shared/fub.ts'
-import { parseBotDraft, draftRow } from '../_shared/bot-draft.ts'
+import { draftsFromBotNotes } from '../_shared/bot-draft.ts'
 import { myFubUserId, unresolvedPersonIds, keepActivityRecord } from '../_shared/fub-owner.ts'
 import {
   fetchCalls,
@@ -266,34 +266,6 @@ serveMonitored('fub-activity-sync', async (req) => {
         .upsert(unique, { onConflict: 'source_crm,external_id' })
       if (error) throw new Error(`activity upsert: ${error.message}`)
       upserted += unique.length
-
-      // Duet's draft notes -> bot_drafts (spec 2026-12-10 Duet, section 3).
-      // Idempotent on fub_note_id (migration 0091). A bad note or a failed
-      // insert is a warning in the run message, not a failed run.
-      const botNotes = unique.filter((r) => r.type === 'bot_note' && r.contact_id)
-      if (botNotes.length) {
-        const ids = [...new Set(botNotes.map((r) => r.contact_id))]
-        const { data: people, error: peopleErr } = await db.from('contacts').select('id, name, email').in('id', ids)
-        if (peopleErr) {
-          skipped.push(`bot draft contacts (${peopleErr.message.slice(0, 100)})`)
-        } else {
-          const byId = new Map((people || []).map((p) => [p.id, p]))
-          const drafts = []
-          for (const n of botNotes) {
-            const parsed = parseBotDraft(n.raw?.body)
-            if (parsed.error) {
-              skipped.push(`bot draft note ${n.raw?.id}: ${parsed.error}`)
-              continue
-            }
-            drafts.push(draftRow(parsed, { noteId: n.raw?.id, contact: byId.get(n.contact_id) || { id: n.contact_id } }))
-          }
-          if (drafts.length) {
-            const { error: draftErr } = await db.from('bot_drafts').upsert(drafts, { onConflict: 'fub_note_id', ignoreDuplicates: true })
-            if (draftErr) skipped.push(`bot drafts (${draftErr.message.slice(0, 100)})`)
-            else counts.push(`bot_drafts:${drafts.length}`)
-          }
-        }
-      }
     }
     // Record the email pass's progress only once its emails are stored, so a
     // failed upsert makes the next run repeat from the same point.
@@ -305,11 +277,57 @@ serveMonitored('fub-activity-sync', async (req) => {
     }
     const linked = await linkFubOrphans(db)
 
+    // Duet's draft notes -> bot_drafts (spec 2026-12-10 Duet, section 3).
+    // A sweep over stored bot_note activities, not just this run's batch, so a
+    // note whose draft step failed, or whose contact wasn't linked yet (the
+    // orphan link above fills contact_id), is picked up on a later run.
+    // Idempotent: bot_drafts.fub_note_id is unique (0091) and we ignore
+    // duplicates. A draft DELETED from bot_drafts within 14 days of its note
+    // would be recreated; skipped/approved drafts stay in the table, so they
+    // never come back. Errors are warnings in the run message, not failures.
+    // Notes with no contact_id are not counted: that would cost another query
+    // each run for a line nobody acts on.
+    // Reported apart from `counts`: the allFailed test below reads counts, and
+    // a sweep that re-sees old drafts every run says nothing about the fetch.
+    let draftNote = ''
+    try {
+      const sinceDraft = new Date(Date.now() - 14 * 86_400_000).toISOString()
+      const botNotes = await fetchAll(() =>
+        db
+          .from('activities')
+          .select('id, external_id, contact_id, raw')
+          .eq('business_id', 'bay')
+          .eq('source_crm', 'fub')
+          .eq('type', 'bot_note')
+          .not('contact_id', 'is', null)
+          .gte('occurred_at', sinceDraft),
+      )
+      if (botNotes.length) {
+        const byId = new Map()
+        const ids = [...new Set(botNotes.map((n) => n.contact_id))]
+        for (let i = 0; i < ids.length; i += 300) {
+          const { data, error } = await db.from('contacts').select('id, name, email').in('id', ids.slice(i, i + 300))
+          if (error) throw new Error(`contacts: ${error.message}`)
+          for (const c of data || []) byId.set(c.id, c)
+        }
+        const { drafts, skipped: bad } = draftsFromBotNotes(botNotes, byId)
+        skipped.push(...bad)
+        if (drafts.length) {
+          const { error } = await db.from('bot_drafts').upsert(drafts, { onConflict: 'fub_note_id', ignoreDuplicates: true })
+          if (error) throw new Error(`upsert: ${error.message}`)
+          draftNote = `bot drafts checked:${drafts.length}`
+        }
+      }
+    } catch (e) {
+      skipped.push(`bot drafts (${String(e?.message || e).slice(0, 100)})`)
+    }
+
     // Only a total wipeout (every endpoint failed) is an error; a partial run
     // still succeeds. The message keeps per-type counts + skips for diagnosis.
     const summary = [
       overrideSince ? `backfill since ${overrideSince}` : '',
       counts.join(' '),
+      draftNote,
       linked,
       skipped.length ? `skipped ${skipped.join('; ')}` : '',
     ]

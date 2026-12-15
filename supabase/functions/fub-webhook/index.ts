@@ -17,6 +17,7 @@ import { myFubUserId, isMine } from '../_shared/fub-owner.ts'
 import {
   fetchPersonById,
   fetchDealById,
+  PEOPLE_FIELDS,
   mapContact,
   mapDeal,
 } from '../_shared/fub.ts'
@@ -94,7 +95,7 @@ serveMonitored('fub-webhook', async (req) => {
     } else {
       const myId = myFubUserId((k) => Deno.env.get(k))
       for (const id of resourceIds) {
-        const person = await fetchPersonById(id)
+        const person = await fetchPersonById(id, { fields: PEOPLE_FIELDS })
         // Another agent's lead (or one reassigned away): keep it out.
         if (!isMine(person, myId)) {
           const { error } = await db.rpc('remove_fub_contacts', { ext_ids: [String(person.id ?? id)] })

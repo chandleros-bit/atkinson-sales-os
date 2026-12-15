@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { BOT_MARKER, isBotDraftBody, parseBotDraft, draftRow } from './bot-draft.ts'
+import { BOT_MARKER, isBotDraftBody, parseBotDraft, draftRow, draftsFromBotNotes } from './bot-draft.ts'
 
 const body = `[CA bot draft]\nbot: quiet_followup\ntype: email\nsubject: Checking in on your file\n---\nHi Marcus,\n\nQuick check on the W-2s.\n\nChandler`
 
@@ -31,5 +31,50 @@ describe('bot-draft notes', () => {
     })
     expect(draftRow({ ...parseBotDraft(body), type: 'carrier pigeon' }, { noteId: 1, contact: { id: 'c1' } }).draft_type).toBe('other')
     expect(draftRow(parseBotDraft(body), { noteId: 1, contact: { id: 'c1' } }).to_email).toBe(null)
+  })
+  it('handles CRLF, an empty type line, a padded separator, and a trailing ---', () => {
+    const want = { bot: 'quiet_followup', type: 'email', subject: 'S', body: 'Hi' }
+    expect(parseBotDraft('[CA bot draft]\r\nbot: quiet_followup\r\ntype: email\r\nsubject: S\r\n---\r\nHi')).toEqual(want)
+    // empty `type:` must not swallow the next line
+    expect(parseBotDraft('[CA bot draft]\nbot: quiet_followup\ntype:\nsubject: S\n---\nHi')).toEqual(want)
+    expect(parseBotDraft('[CA bot draft]\nbot: quiet_followup\nsubject: S\n---   \nHi')).toEqual(want)
+    expect(parseBotDraft('[CA bot draft]\nbot: quiet_followup\nsubject: S\n---').error).toBe('empty body')
+  })
+  it('reads an HTML note body', () => {
+    const html = '<p>[CA bot draft]</p><p>bot: quiet_followup</p><p>type: email</p><p>subject: A &amp; B</p><p>---</p><p>Hi Marcus,<br>Quick check.</p>'
+    expect(isBotDraftBody(html)).toBe(true)
+    expect(isBotDraftBody('<p>Called, left VM</p>')).toBe(false)
+    expect(parseBotDraft(html)).toEqual({ bot: 'quiet_followup', type: 'email', subject: 'A & B', body: 'Hi Marcus,\nQuick check.' })
+  })
+})
+
+describe('draftsFromBotNotes', () => {
+  const contacts = new Map([['c1', { id: 'c1', name: 'Marcus Ramirez', email: 'm@x.com' }]])
+  it('builds drafts, taking the note id from external_id then raw.id', () => {
+    const { drafts, skipped } = draftsFromBotNotes(
+      [
+        { id: 'a1', external_id: 'note-777', contact_id: 'c1', raw: { id: 777, body } },
+        { id: 'a2', external_id: '', contact_id: 'c1', raw: { id: 778, body } },
+      ],
+      contacts,
+    )
+    expect(skipped).toEqual([])
+    expect(drafts.map((d) => d.meta.fub_note_id)).toEqual(['777', '778'])
+    expect(drafts[0]).toMatchObject({ contact_id: 'c1', to_name: 'Marcus Ramirez', to_email: 'm@x.com' })
+  })
+  it('skips unparseable notes and notes with no id, never writing "undefined"', () => {
+    const { drafts, skipped } = draftsFromBotNotes(
+      [
+        { id: 'a1', external_id: null, contact_id: 'c1', raw: { body } },
+        { id: 'a2', external_id: 'note-5', contact_id: 'c1', raw: { id: 5, body: '[CA bot draft]\nbot: x\nno separator' } },
+      ],
+      contacts,
+    )
+    expect(drafts).toEqual([])
+    expect(skipped).toEqual(['bot draft note a1: no note id', 'bot draft note 5: no ---'])
+  })
+  it('falls back to a bare contact when the contact row is missing', () => {
+    const { drafts } = draftsFromBotNotes([{ id: 'a', external_id: 'note-9', contact_id: 'zz', raw: { body } }], new Map())
+    expect(drafts[0]).toMatchObject({ contact_id: 'zz', to_name: null, to_email: null })
   })
 })

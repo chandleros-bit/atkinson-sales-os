@@ -111,8 +111,10 @@ export async function fetchDealById(id) {
   return fubGet(`/deals/${id}`)
 }
 
-export async function fetchPersonById(id) {
-  return fubGet(`/people/${id}`, { fields: PEOPLE_FIELDS })
+// Pass { fields: PEOPLE_FIELDS } when the person is stored into contacts (raw
+// must carry custom fields); owner/assignee checks need no custom fields.
+export async function fetchPersonById(id, { fields } = {}) {
+  return fubGet(`/people/${id}`, fields ? { fields } : {})
 }
 
 // --- Mapping helpers: FUB shape -> our normalized tables -------------------
