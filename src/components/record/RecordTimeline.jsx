@@ -235,7 +235,11 @@ export const CommandBox = forwardRef(function CommandBox({ rec, biz, nextTask, t
               e.preventDefault()
               submit()
             }
-            if (e.key === 'Escape') setPreview(null)
+            // Cancelling a preview uses the key, so the side panel stays open.
+            if (e.key === 'Escape' && preview) {
+              e.preventDefault()
+              setPreview(null)
+            }
           }}
           className="min-h-[44px] min-w-0 flex-1 rounded-lg border border-line2 bg-panel px-3 text-body"
         />

@@ -5,7 +5,7 @@ import Toaster from './Toaster'
 import ReminderHost from './ReminderHost'
 import PostCallHost from './PostCallHost'
 import SearchPalette, { openSearch } from './SearchPalette'
-import { PersonSheetHost } from './PersonSheet'
+import { RecordHost } from './RecordHost'
 import LogVisitHost from './LogVisitHost'
 import BusinessFilter from './BusinessFilter'
 import NewMenu from './NewMenu'
@@ -19,6 +19,7 @@ import { useNow } from '../lib/useNow'
 import { lateLeadCount, titleFor } from '../lib/cardHealth'
 import { canVisit } from '../lib/roles'
 import { peopleHref } from '../lib/navRedirects'
+import { isRecordPath } from '../lib/openPerson'
 import LockedBook from './LockedBook'
 import { filterScope, lockedBook } from '../lib/filterScope'
 import { PageSkeleton } from './ui/Skeleton'
@@ -37,6 +38,8 @@ const TITLES = [
   [/^\/people\/partners/, 'Partners'],
   [/^\/people\/activity/, 'Activity'],
   [/^\/people$/, 'People'],
+  // One person's record page (after the People tabs above, which win).
+  [/^\/people\/[^/]+$/, 'Person'],
   [/^\/activity/, 'Activity'],
   [/^\/pipeline/, 'Pipeline'],
   [/^\/contacts/, 'Contacts'],
@@ -179,6 +182,9 @@ function BottomNav({ onMore, menuOpen }) {
 export default function Layout() {
   const { isDemoMode } = useAuth()
   const { pathname } = useLocation()
+  // /people/:id has its own thumb bar on a phone: no tab bar under it, and
+  // toasts sit above it.
+  const record = isRecordPath(pathname)
   const [menuOpen, setMenuOpen] = useState(false)
   // A page change (a link, Back) closes the phone menu.
   useEffect(() => setMenuOpen(false), [pathname])
@@ -215,11 +221,11 @@ export default function Layout() {
           </Suspense>
         </ErrorBoundary>
       </main>
-      <BottomNav onMore={() => setMenuOpen(true)} menuOpen={menuOpen} />
-      <Toaster />
+      {!record && <BottomNav onMore={() => setMenuOpen(true)} menuOpen={menuOpen} />}
+      <Toaster raised={record} />
       <ConfirmHost />
       <SearchPalette />
-      <PersonSheetHost />
+      <RecordHost />
       <LogVisitHost />
       <ReminderHost />
       <PostCallHost />

@@ -277,6 +277,20 @@ describe('CommandBox', () => {
     expect(sent.length).toBe(0)
   })
 
+  it('Escape that cancels a preview is marked handled (the side panel stays open); with no preview it is not', async () => {
+    await render(box())
+    await type(input(), 'move to Processing')
+    await enter()
+    const escape = () => new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    let ev = escape()
+    await act(async () => input().dispatchEvent(ev))
+    expect(document.querySelector('[data-command-preview]')).toBe(null)
+    expect(ev.defaultPrevented).toBe(true)
+    ev = escape()
+    await act(async () => input().dispatchEvent(ev))
+    expect(ev.defaultPrevented).toBe(false)
+  })
+
   it('exposes focus(prefill) and listen() to the phone thumb bar', async () => {
     const ref = React.createRef()
     await render(h(CommandBox, { ref, rec: rec(), biz: 'bay', nextTask: null, targets: [{ key: 'processing', label: 'Processing' }], limited: false }))

@@ -32,3 +32,16 @@ describe('roles', () => {
     expect(roleLabel('assistant')).toBe('Assistant')
   })
 })
+
+describe('record page route', () => {
+  it('the assistant can open a person', () => {
+    expect(canVisit('assistant', '/people/0b9a3c2e-1f5d-4a8b-9c7e-2d4f6a8b0c1e')).toBe(true)
+    expect(canVisit('assistant', '/people/borrowers')).toBe(false)
+  })
+  it('only a single contact id, nothing after it', () => {
+    expect(canVisit('assistant', '/people/0b9a3c2e-1f5d-4a8b-9c7e-2d4f6a8b0c1e/x')).toBe(false)
+    expect(canVisit('assistant', '/people/merchants')).toBe(false)
+    expect(canVisit('assistant', '/people/partners')).toBe(false)
+    expect(canVisit('assistant', '/people/activity')).toBe(false)
+  })
+})

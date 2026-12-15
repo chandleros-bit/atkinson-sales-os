@@ -38,6 +38,7 @@ const PowerDialer = lazyPage(() => import('./pages/PowerDialer'))
 const DialScreen = lazyPage(() => import('./pages/DialScreen'))
 const PushQueue = lazyPage(() => import('./pages/PushQueue'))
 const DialerSettings = lazyPage(() => import('./pages/DialerSettings'))
+const PersonPage = lazyPage(() => import('./pages/PersonPage'))
 
 const REPORT_TABS = [
   ['/reports', 'Scoreboard'],
@@ -124,6 +125,9 @@ export default function App() {
                 <Route path="/mpg/activity" element={<Activity biz="mpg" />} />
                 <Route path="/bayway/activity" element={<Activity biz="bay" />} />
               </Route>
+              {/* One person's record page. React Router ranks the static People
+                  tabs above this dynamic segment, so they keep their pages. */}
+              <Route path="/people/:id" element={<PersonPage />} />
               {REDIRECTS.map(([from, to]) => (
                 <Route key={from} path={from} element={<Navigate replace to={to} />} />
               ))}

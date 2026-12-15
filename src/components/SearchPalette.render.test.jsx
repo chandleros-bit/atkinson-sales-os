@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // Global search against a fake Supabase: the shortcuts, the debounce and
 // 2-character minimum, grouped results, keyboard choice, stale responses,
-// page jumps, and the person sheet for a person or a task's contact.
+// page jumps, and the record page for a person or a task's contact.
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { createRoot } from 'react-dom/client'
 import { act } from 'react'
@@ -45,6 +45,9 @@ vi.mock('../lib/supabase', () => ({
   isDemoMode: false,
   supabase: { from: (t) => query(t), rpc: (...a) => rpc(...a), functions: { invoke: (...a) => invoke(...a) } },
 }))
+// The PersonSheet shim hands the id to openPerson (RecordHost shows the record).
+const opened = []
+vi.mock('../lib/openPerson', () => ({ openPerson: (id) => opened.push(id), onOpenPerson: () => () => {} }))
 vi.mock('../context/BusinessContext', () => ({ useBusiness: () => ({ biz: 'all', matches: () => true }) }))
 
 const { default: SearchPalette, openSearch } = await import('./SearchPalette')
@@ -101,6 +104,7 @@ beforeEach(() => {
   DATA.board = {}
   ratingRows.rows = []
   upserts.length = 0
+  opened.length = 0
   invoke.mockReset()
   invoke.mockResolvedValue({ data: { status: 'ok', results: [{ step: 'set_temperature', ok: true }] }, error: null })
   __resetRatingsForTest()
@@ -164,9 +168,8 @@ describe('SearchPalette', () => {
     expect(palette().textContent).not.toContain('Jo Ramirez')
   })
 
-  it('picks with the arrow keys and Enter, and opens the person sheet', async () => {
+  it('picks with the arrow keys and Enter, and opens the record page', async () => {
     rpc.mockImplementation(() => ok([jo, kim]))
-    DATA.board.c2 = { id: 'c2', stage: 'Not Contacted', open_task_count: 0, oldest_open_due_at: null, stage_since: null, crm_created_at: null, last_outbound_call_at: null }
     await mount()
     await act(async () => openSearch())
     await type('jo')
@@ -174,86 +177,19 @@ describe('SearchPalette', () => {
     await key(input(), 'ArrowDown')
     await key(input(), 'Enter')
     expect(palette()).toBe(null)
-    const sheet = document.querySelector('[role="dialog"][aria-label="Jo Kim"]')
-    expect(sheet.textContent).toContain('MPG · Not Contacted')
-    expect(sheet.textContent).toContain('jo@deli.test')
-    // MPG Not Contacted is on the call cadence: its next step is the next attempt.
-    expect(sheet.textContent).toContain('Call cadence')
-    expect(sheet.textContent).toContain('Open in Zoho')
-    expect(sheet.querySelector('[aria-label="Log call"]')).not.toBe(null)
-    expect(sheet.querySelector('[aria-label="Lead temperature"]')).not.toBe(null)
+    expect(opened).toEqual(['c2'])
   })
 
-  it('the picker follows a newer saved amount instead of showing stale fields', async () => {
-    rpc.mockImplementation(() => ok([jo]))
-    ratingRows.rows = [{ contact_id: 'c1', business_id: 'bay', temperature: 'hot', est_amount: 300000, close_month: null }]
-    await mount()
-    await act(async () => openSearch())
-    await type('jo')
-    await settle()
-    await key(input(), 'Enter')
-    await act(async () => {})
-    const field = () => document.querySelector('[role="dialog"][aria-label="Jo Ramirez"] [aria-label="Estimated loan amount"]')
-    expect(field().value).toBe('300000')
-    const { saveRating } = await import('../lib/useLeadRatings')
-    await act(async () => {
-      await saveRating({ contactId: 'c1', businessId: 'bay', temperature: 'hot', estAmount: 500000 })
-    })
-    expect(field().value).toBe('500000')
-  })
-
-  it('rates from the sheet: a different temperature resets the month, the same one keeps it, Save clears a blanked amount', async () => {
-    rpc.mockImplementation(() => ok([jo]))
-    ratingRows.rows = [{ contact_id: 'c1', business_id: 'bay', temperature: 'hot', est_amount: 300000, close_month: null }]
-    await mount()
-    await act(async () => openSearch())
-    await type('jo')
-    await settle()
-    await key(input(), 'Enter')
-    const sheet = () => document.querySelector('[role="dialog"][aria-label="Jo Ramirez"]')
-    const press = async (label) => act(async () => [...sheet().querySelectorAll('button')].find((b) => b.textContent === label).click())
-    const field = () => sheet().querySelector('[aria-label="Estimated loan amount"]')
-    const typeAmount = async (v) =>
-      act(async () => {
-        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(field(), v)
-        field().dispatchEvent(new Event('input', { bubbles: true }))
-      })
-    await act(async () => {}) // let the shared ratings load
-    expect(field().value).toBe('300000')
-
-    // Different temperature: month back to its default (null), amount from the field.
-    await press('Warm')
-    expect(upserts[0]).toMatchObject({ contact_id: 'c1', business_id: 'bay', temperature: 'warm', est_amount: 300000, close_month: null })
-    const tagCalls = () => invoke.mock.calls.map((c) => c[1].body).filter((b) => b.action === 'set_temperature')
-    expect(tagCalls()[0]).toMatchObject({ payload: { temperature: 'warm' } })
-
-    // Same temperature, empty field: the saved amount is left alone; no month was pinned, so none is.
-    await typeAmount('')
-    await press('Warm')
-    expect('est_amount' in upserts[1]).toBe(false)
-    expect(upserts[1].close_month).toBe(null) // unpinned stays unpinned
-
-    // Save with the field blanked on purpose clears the amount.
-    await typeAmount('')
-    await press('Save')
-    expect(upserts[2]).toMatchObject({ temperature: 'warm', est_amount: null })
-    expect(upserts[2].close_month).toBe(null)
-  })
-
-  it('opens the person sheet for a task\'s contact', async () => {
+  it('opens the record page for a task\'s contact', async () => {
     DATA.tasks = [{ id: 't1', title: 'Send terms', contact_id: 'c9', contact_name: 'Jonathan Bang', business_id: 'bay', due_at: '2026-10-13T00:00:00Z' }]
     DATA.people.c9 = { id: 'c9', business_id: 'bay', name: 'Jonathan Bang', company: null, phone: '2815550100', email: null, stage: 'Attempted', on_board: true, crm_profile_url: 'https://fub/9' }
-    DATA.board.c9 = { id: 'c9', stage: 'Attempted', open_task_count: 1, oldest_open_due_at: '2026-10-13T00:00:00Z', stage_since: null, crm_created_at: null, last_outbound_call_at: null }
     await mount()
     await act(async () => openSearch())
     await type('send')
     await settle()
     await act(async () => document.querySelector('[data-result="t:t1"]').click())
     await act(async () => {})
-    const sheet = document.querySelector('[role="dialog"][aria-label="Jonathan Bang"]')
-    expect(sheet.textContent).toContain('Bayway · Attempted')
-    expect(sheet.textContent).toContain('overdue')
-    expect(sheet.textContent).toContain('Open in FollowUpBoss')
+    expect(opened).toEqual(['c9'])
   })
 
   it('jumps to a page', async () => {
