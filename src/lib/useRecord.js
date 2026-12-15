@@ -1,6 +1,7 @@
 // Everything the record page shows about one person, in one load: the
 // v_people row, the board row (stage, health, docs, source), touch times, the
-// matched Arive loan, quick facts, the Zoho record (MPG), Where it stands,
+// matched Arive loan, quick facts, the lead form's first note (Bayway), the
+// Zoho record (MPG), Where it stands,
 // recent bot drafts, stage events, open tasks and recent activity. Plus the
 // two fact writers. Reloads after any crm-action and when this contact's
 // summary is rewritten.
@@ -30,7 +31,7 @@ const BOT_DAYS = 14
 
 const EMPTY = {
   forId: null, status: 'loading', error: null, failed: [], touchKnown: true, draftsKnown: true,
-  person: null, board: null, signal: null, loan: null, quick: {}, raw: {},
+  person: null, board: null, signal: null, loan: null, quick: {}, raw: {}, firstNote: null,
   summary: null, drafts: [], stageEvents: [], tasks: [], activity: [],
 }
 
@@ -67,13 +68,16 @@ export function useRecord(id, { readOnly = false } = {}) {
       const biz = person.business_id
       const cfg = person.on_board ? BOARD[biz] : null
       const since = new Date(Date.now() - BOT_DAYS * 86_400_000).toISOString()
-      const [board, touch, signal, loans, quick, raw, summary, drafts, stageEvents, tasks, activity] = await Promise.all([
+      const [board, touch, signal, loans, quick, raw, firstNote, summary, drafts, stageEvents, tasks, activity] = await Promise.all([
         cfg ? settle(() => supabase.from(cfg.view).select(cfg.columns).eq('id', id).maybeSingle()) : none(),
         settle(() => fetchContactTouch(id)),
         settle(() => supabase.from('v_lead_signals').select('lead_source, crm_created_at').eq('id', id).maybeSingle()),
         biz === 'bay' ? settle(() => supabase.from('loans').select(LOAN_COLUMNS).eq('contact_id', id).order('updated_at', { ascending: false }).limit(10)) : none(),
         biz === 'bay' ? settle(() => supabase.from('lead_quick_facts').select('field, value').eq('contact_id', id).limit(10)) : none(),
         biz === 'mpg' ? settle(() => supabase.from('contacts').select('raw').eq('id', id).maybeSingle()) : none(),
+        // The lead form note (fub-sync fills contacts.first_note for Bayway only).
+        // Read here, not from activity: that list is capped and often never had it.
+        biz === 'bay' ? settle(() => supabase.from('contacts').select('first_note').eq('id', id).maybeSingle()) : none(),
         settle(() => supabase.from('contact_summaries').select('summary, generated_at').eq('contact_id', id).maybeSingle()),
         settle(() => supabase.from('bot_drafts').select('id, bot, created_at, status').eq('contact_id', id).gte('created_at', since)),
         settle(() => supabase.from('contact_stage_events').select('id, from_stage, to_stage, at').eq('contact_id', id).order('at', { ascending: false }).order('id', { ascending: false }).limit(50)),
@@ -82,7 +86,7 @@ export function useRecord(id, { readOnly = false } = {}) {
           .order('occurred_at', { ascending: false }).limit(60)),
       ])
       if (!fresh()) return
-      const parts = { board, touches: touch, signals: signal, loan: loans, quick, raw, summary, drafts, stageEvents, tasks, activity }
+      const parts = { board, touches: touch, signals: signal, loan: loans, quick, raw, firstNote, summary, drafts, stageEvents, tasks, activity }
       const failed = Object.keys(parts).filter((k) => parts[k].error)
       const touchKnown = !touch.error
       const t = touchKnown ? touch.data : null
@@ -108,6 +112,7 @@ export function useRecord(id, { readOnly = false } = {}) {
         loan: matchLoan(loans.data, id),
         quick: quickFactsMap(quick.data),
         raw: raw.data?.raw || {},
+        firstNote: firstNote.data?.first_note || null,
         summary: summary.data || null,
         drafts: drafts.data || [],
         stageEvents: stageEvents.data || [],

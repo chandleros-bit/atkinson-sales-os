@@ -77,7 +77,7 @@ const base = (o = {}) => ({
   person: { id: 'c1', business_id: 'bay', name: 'Marcus Ramirez', phone: '7135550142', email: 'm@x.com', stage: 'Disclosed', on_board: true, company: null },
   board: { id: 'c1', stage: 'Disclosed', stage_since: ago(4) },
   signal: { lead_source: 'Zillow', last_outbound_at: ago(1), last_inbound_at: null, crm_last_activity_at: null },
-  loan: null, quick: {}, raw: {}, summary: null, drafts: [], stageEvents: [], tasks: [], activity: [],
+  loan: null, quick: {}, raw: {}, firstNote: null, summary: null, drafts: [], stageEvents: [], tasks: [], activity: [],
   reload: vi.fn(), saveQuick: vi.fn(async () => null), saveZoho: vi.fn(async () => null),
   ...o,
 })
@@ -618,5 +618,45 @@ describe('RecordPage: PersonSheet features kept', () => {
       expect(host.querySelector('[data-next-step]').compareDocumentPosition(up) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
       expect(up.compareDocumentPosition(host.querySelector('[data-timeline]')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     }
+  })
+})
+
+// Ported from PersonSheet.render.test.jsx (deleted in 6abc77f): the lead form's
+// first note as facts ("opens from a name with the lead form note") and the
+// Loan tab's scenario ("Loan shows the lead form scenario"). Owner, 2026-12-14:
+// bring back only these two. Docs already have their own block.
+describe('RecordPage: lead form (PersonSheet features brought back)', () => {
+  const FIRST = 'Credit: 660-699 / loan type: DSCR Purchase / state: North Carolina / loan amount: $200K - $500K'
+  const lead = () => host.querySelector('[data-lead-form]')
+  it('Bayway without an Arive file shows the lead form scenario under Facts, in every layout', async () => {
+    REC = base({ firstNote: FIRST })
+    for (const layout of ['panel', 'full', 'phone']) {
+      await again(layout)
+      expect([...lead().querySelectorAll('[data-lead-fact]')].map((d) => d.textContent)).toEqual(['660-699', 'DSCR Purchase', 'North Carolina', '$200K - $500K'])
+      expect([...lead().querySelectorAll('dt')].map((d) => d.textContent)).toEqual(['Credit', 'Loan type', 'State', 'Amount'])
+      expect(lead().textContent).toContain('Lead form')
+      expect(host.querySelector('[data-facts]').compareDocumentPosition(lead()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    }
+  })
+  it('a lead form note with no labelled facts shows as a short snippet', async () => {
+    REC = base({ firstNote: 'Looking to refi my rental in Katy, call after 5' })
+    await render()
+    expect(lead().querySelector('[data-lead-fact]')).toBeNull()
+    expect(lead().textContent).toContain('Looking to refi my rental in Katy, call after 5')
+  })
+  it('no first note, an Arive file, or MPG: no lead form card', async () => {
+    await render()
+    expect(lead()).toBeNull()
+    REC = base({ firstNote: FIRST, loan: { id: 'L1', contact_id: 'c1', amount: 384000, purpose: 'Purchase', loan_type: 'Conventional', term_months: 360, lender: 'UWM', last_seen_at: '2026-12-09T14:00:00Z' } })
+    await again()
+    expect(lead()).toBeNull()
+    REC = mpg({ firstNote: FIRST })
+    await again()
+    expect(lead()).toBeNull()
+  })
+  it('a failed first-note read says so quietly', async () => {
+    REC = base({ firstNote: null, failed: ['firstNote'] })
+    await render()
+    expect(lead().querySelector('[data-block-failed="lead-form"]')).not.toBeNull()
   })
 })

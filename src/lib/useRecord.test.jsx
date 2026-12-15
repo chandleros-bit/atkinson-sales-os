@@ -203,7 +203,28 @@ describe('useRecord load', () => {
     await mount('c1')
     expect(callsTo('loans')).toHaveLength(1)
     expect(callsTo('v_active_pipeline')).toHaveLength(1)
-    expect(callsTo('contacts')).toHaveLength(0)
+    // Bayway reads only the lead form's first note from contacts, never raw.
+    expect(callsTo('contacts').map((c) => c.select)).toEqual(['first_note'])
+  })
+
+  it('Bayway reads the lead form first note from contacts, not the capped activity list', async () => {
+    h.tables.contacts = (call) => ok(call.select === 'first_note' ? { first_note: 'Credit: 660-699 / loan type: DSCR Purchase' } : { raw: {} })
+    await mount('c1')
+    expect(latest.firstNote).toBe('Credit: 660-699 / loan type: DSCR Purchase')
+    expect(callsTo('contacts')[0].eq).toEqual([['id', 'c1']])
+  })
+
+  it('MPG has no lead form note; a failed first-note read is its own failed part', async () => {
+    h.tables.v_people = ok({ ...PERSON, business_id: 'mpg' })
+    await mount('c1')
+    expect(latest.firstNote).toBe(null)
+    expect(callsTo('contacts').map((c) => c.select)).toEqual(['raw'])
+    base()
+    h.tables.contacts = bad('down')
+    await mount('c1')
+    expect(latest.status).toBe('ready')
+    expect(latest.firstNote).toBe(null)
+    expect(latest.failed).toEqual(['firstNote'])
   })
 
   it('reads loans newest-updated first before the limit', async () => {

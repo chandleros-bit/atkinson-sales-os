@@ -7,8 +7,9 @@
 // Call, Text and Email, read-only facts, notes and tasks in the command box,
 // and no Where it stands (owner-only summaries). Kept from the old contact
 // card: the CRM link and MPG's Log visit on the phone and email line (the
-// action row is the same for both books), and upcoming booked events under
-// the next step.
+// action row is the same for both books), upcoming booked events under
+// the next step, and (Bayway, before an Arive file) the lead form's scenario
+// under Facts.
 import { useEffect, useRef, useState } from 'react'
 import { useAuth } from '../../context/AuthContext'
 import { useRecord } from '../../lib/useRecord'
@@ -18,6 +19,7 @@ import { useBorrowerDocs } from '../../lib/useBorrowerDocs'
 import { useLoanAgents } from '../../lib/loanAgents'
 import { docRows } from '../../lib/docChecklist'
 import { factsFor } from '../../lib/recordFacts'
+import { loanView } from '../../lib/contactCard'
 import { stageTrack } from '../../lib/stageTrack'
 import { nextStepFor, botState, moveTargets, recordHealth, peopleFor } from '../../lib/recordState'
 import { calendarDaysSince, humanTouchAt } from '../../lib/priorityQueue'
@@ -32,7 +34,7 @@ import { Loading, SkeletonLines } from '../ui/Skeleton'
 import OutcomeSheet from '../OutcomeSheet'
 import LogVisitDialog from '../LogVisitDialog'
 import { UpcomingEvents } from '../ScheduleEvent'
-import { RecordHeader, NextStepCard, StageTrack, FactsBlock, PeopleBlock, DocsBlock, WhereItStands } from './RecordBlocks'
+import { RecordHeader, NextStepCard, StageTrack, FactsBlock, LeadFormBlock, PeopleBlock, DocsBlock, WhereItStands } from './RecordBlocks'
 import { Timeline, CommandBox } from './RecordTimeline'
 
 const BOOK = { bay: 'Bayway', mpg: 'MPG' }
@@ -240,6 +242,8 @@ export default function RecordPage({ id, layout = 'panel', onClose, onExpand, he
   const quietLine = quiet ? `Quiet limit for this stage: ${quiet.limit} days. Last touch ${ago(quiet.daysSinceTouch)}.` : null
   const stageBlock = <StageTrack track={track} biz={biz} quietLine={layout === 'full' ? quietLine : null} failed={failedPart('board')} />
   const factsBlock = <FactsBlock facts={facts} onSave={saveFact} readOnly={limited} failed={factsFailed} />
+  // Bayway before an Arive file: the lead form's scenario, under Facts.
+  const leadBlock = biz === 'bay' && facts.mode !== 'arive' ? <LeadFormBlock lead={loanView({ firstNote: rec.firstNote })} failed={failedPart('firstNote')} /> : null
   const peopleBlock = <PeopleBlock people={peopleFor({ biz, loan: rec.loan, agents: agents.byContact.get(id), raw: rec.raw })} failed={peopleFailed} />
   const docsBlock = <DocsBlock biz={biz} person={person} needed={needed} statementStatus={statementStatus} failed={docsFailed} />
   const upcoming = <UpcomingEvents contactId={id} />
@@ -274,6 +278,7 @@ export default function RecordPage({ id, layout = 'panel', onClose, onExpand, he
         <div className="grid gap-5 lg:grid-cols-[360px_minmax(0,1fr)]">
           <div className="flex flex-col gap-4">
             {factsBlock}
+            {leadBlock}
             {stageBlock}
             {docsBlock}
             {peopleBlock}
@@ -299,6 +304,7 @@ export default function RecordPage({ id, layout = 'panel', onClose, onExpand, he
       {upcoming}
       {stageBlock}
       {factsBlock}
+      {leadBlock}
       {peopleBlock}
       {docsBlock}
       {timeline}

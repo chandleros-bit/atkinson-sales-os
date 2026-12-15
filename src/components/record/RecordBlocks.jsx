@@ -403,6 +403,33 @@ export function FactsBlock({ facts, onSave, readOnly, failed }) {
 }
 
 // people: [{ key, role, name, contactId?, phone? }]
+// The lead form's first note (Bayway, no Arive file yet): the scenario the
+// lead asked about (Credit, Loan type, State, Amount), or a short snippet when
+// the note has no labelled facts. lead: loanView({ firstNote }) from contactCard.
+export function LeadFormBlock({ lead, failed }) {
+  if (!failed && !lead?.facts?.length && !lead?.snippet) return null
+  return (
+    <Card title="Lead form" data-lead-form>
+      {failed ? (
+        <Failed block="lead-form" />
+      ) : lead.facts.length ? (
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3">
+          {lead.facts.map((f) => (
+            <div key={f.k} className="min-w-0">
+              <dt className="text-caption text-dim">{f.k}</dt>
+              <dd data-lead-fact className="mt-0.5 text-lead">
+                {f.v}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      ) : (
+        <p className="whitespace-pre-line break-words text-body">{lead.snippet}</p>
+      )}
+    </Card>
+  )
+}
+
 export function PeopleBlock({ people, failed }) {
   if (failed) {
     return (
