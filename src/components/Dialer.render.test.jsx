@@ -225,6 +225,33 @@ describe('Dialer', () => {
     expect(button('Mark Lost')).toBe(undefined)
   })
 
+  it('announces call:logged after a quick outcome and after the Talked form, with the line', async () => {
+    const heard = []
+    const on = (e) => heard.push(e.detail)
+    window.addEventListener('call:logged', on)
+    await open([item({ step: 5, calls: 4, label: 'Attempt 5', textKey: 'a5', row: { ...item().row, stage: 'Attempted' } }), item({ id: 'b', row: { ...item().row, id: 'b', name: 'Dawn Gast' } })])
+    await click(button('Left voicemail'))
+    expect(heard).toEqual([{ contactId: 'a', line: 'Sam moved to nurture after 5 tries.' }])
+    await click(button('Next'))
+    invoke.mockResolvedValue(ok(['log_call', 'push_task']))
+    await click(button('Talked'))
+    await click(button('3 days'))
+    await click(button('Log call'))
+    window.removeEventListener('call:logged', on)
+    expect(heard).toEqual([{ contactId: 'a', line: 'Sam moved to nurture after 5 tries.' }, { contactId: 'b', line: null }])
+  })
+
+  it('does not announce call:logged on a CRM error', async () => {
+    invoke.mockResolvedValue({ data: { status: 'error', results: [{ step: 'log_call', ok: false, error: 'FUB down' }] }, error: null })
+    const heard = []
+    const on = (e) => heard.push(e.detail)
+    window.addEventListener('call:logged', on)
+    await open([item()])
+    await click(button('No answer'))
+    window.removeEventListener('call:logged', on)
+    expect(heard).toEqual([])
+  })
+
   it('shows a CRM error with Retry and stays on the lead', async () => {
     invoke.mockResolvedValue({ data: { status: 'error', results: [{ step: 'log_call', ok: false, error: 'FUB down' }] }, error: null })
     await open([item()])

@@ -20,6 +20,7 @@ import { textFor, smsHref } from '../lib/dialTexts'
 import { useAuth } from '../context/AuthContext'
 import { firstWord } from '../lib/names'
 import { flagBadNumber, shouldFlagBadNumber } from '../lib/badNumbers'
+import { announceCallLogged } from '../lib/callLogged'
 
 // Lead cadence kinds (dialList.js); theme calls (dialThemes.js) never park or lose anyone.
 const LEAD_KINDS = new Set(['attempt', 'move_nurture', 'nurture', 'cold', 'credit_repair'])
@@ -80,6 +81,8 @@ export default function Dialer({ items, start = 0, onClose, skipToday, agents = 
       const stopped = onCadence && stopsAfter({ outcome: key, attempt })
       setStats((s) => ({ ...s, calls: s.calls + 1 }))
       if (stopped) setLine(fiveTryLine(r.name))
+      // Today clears this contact's call rows (callLogged.js).
+      announceCallLogged(it.id, stopped ? fiveTryLine(r.name) : null)
       // A stopped lead is already in Nurture: no Nurture/Lost offer.
       setPhase(key === 'bad_number' && !stopped ? 'bad' : 'after')
     })
@@ -149,7 +152,10 @@ export default function Dialer({ items, start = 0, onClose, skipToday, agents = 
             attempt={it.kind === 'attempt' ? it.step : null}
             preset="talked"
             agent={buyerAgent}
-            onLogged={() => setStats((s) => ({ ...s, calls: s.calls + 1, connected: s.connected + 1 }))}
+            onLogged={({ line } = {}) => {
+              setStats((s) => ({ ...s, calls: s.calls + 1, connected: s.connected + 1 }))
+              announceCallLogged(it.id, line)
+            }}
             onClose={next}
             onBusy={setFormBusy}
           />

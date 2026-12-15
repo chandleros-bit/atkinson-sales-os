@@ -4,13 +4,18 @@
 // which keeps its own batch (the main queue's batch survives a visit there).
 // Nothing about the batch is resolved or saved until every source has loaded
 // (data.ready): a half-loaded queue would form, and save, the wrong batch.
-import { useEffect, useMemo, useRef, useState } from 'react'
+// A call logged anywhere (PostCallHost, the Dialer: call:logged) clears that
+// contact's call rows. Files that finish in a CRM (estimates, Zoho tasks) go
+// through the Open file sheet; only local kinds are marked done here.
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useTodayData } from '../lib/useTodayData'
 import { useWorkbenchDay } from '../lib/useWorkbenchDay'
 import { GROUPS, SAVED_LISTS, visibleQueue } from '../lib/todayQueue'
 import { resolveBatch, markDone, loadBatchState, saveBatchState } from '../lib/todayBatch'
-import { snoozeItem } from '../lib/snooze'
+import { snoozeItem, isSnoozed } from '../lib/snooze'
+import { loadCallTask } from '../lib/callTask'
+import { onCallLogged } from '../lib/callLogged'
 import { nextUpModel } from '../lib/workNext'
 import { saveWorkItem } from '../lib/workItems'
 import { localDateKey } from '../lib/crmActions'
@@ -18,9 +23,10 @@ import { buildWrap, movedToday, wrapDue } from '../lib/dayWrap'
 import { valueIndex, itemValue } from '../lib/workValue'
 import { showToast } from '../components/Toaster'
 import Button from '../components/ui/Button'
-import { Loading, SkeletonRows } from '../components/ui/Skeleton'
+import { Loading, SkeletonLines, SkeletonRows } from '../components/ui/Skeleton'
+import { Sheet, quickActionTone } from '../components/QuickActions'
 import NewMenu from '../components/NewMenu'
-import OutcomeSheet from '../components/OutcomeSheet'
+import { OutcomeForm } from '../components/OutcomeSheet'
 import WorkLane from '../components/WorkLane'
 import Dialer from '../components/Dialer'
 import QueueRow from '../components/today/QueueRow'
@@ -40,7 +46,62 @@ function useIsPhone() {
   return phone
 }
 
+// The swipe hint shows on the first 3 days Today opens on a phone.
+const HINT_KEY = 'today-swipe-hint-days'
+function useSwipeHint(on, day) {
+  const [show, setShow] = useState(false)
+  useEffect(() => {
+    if (!on) return
+    try {
+      const raw = JSON.parse(window.localStorage.getItem(HINT_KEY) || '[]')
+      const days = Array.isArray(raw) ? raw : []
+      if (days.includes(day)) return setShow(true)
+      if (days.length >= 3) return setShow(false)
+      window.localStorage.setItem(HINT_KEY, JSON.stringify([...days, day]))
+      setShow(true)
+    } catch {
+      setShow(false)
+    }
+  }, [on, day])
+  return on && show
+}
+
+// Files marked done here; the rest (estimate, mpg_task) finish in a CRM
+// through the Open file sheet (WorkLane's finish and canDone).
+const LOCAL_DONE = new Set(['application', 'custom', 'disclosed'])
+
 const label = 'text-micro font-semibold uppercase tracking-[.5px]'
+
+// The outcome sheet (OutcomeSheet's, plus the task the call completes, as
+// PostCallHost shows it). task: undefined while it loads.
+function CallOutcome({ item, task, onLogged, onClose }) {
+  const busy = useRef(false)
+  const onBusy = useCallback((b) => {
+    busy.current = b
+  }, [])
+  return (
+    <Sheet title="How did the call go?" subtitle={item.name} t={quickActionTone(item.book)} onClose={() => !busy.current && onClose()}>
+      {task === undefined ? (
+        <Loading label="Loading" className="py-6">
+          <SkeletonLines lines={3} />
+        </Loading>
+      ) : (
+        <>
+          {task && <div className="mb-3 text-caption text-dim">Completes: {task.title || 'the task due today'}</div>}
+          <OutcomeForm
+            person={{ id: item.contactId, name: item.name, biz: item.book, stage: item.stage ?? null, phone: item.phone || null }}
+            completeTaskId={task?.id}
+            onCadence={!!item.cadence}
+            attempt={item.attempt ?? null}
+            onLogged={onLogged}
+            onClose={onClose}
+            onBusy={onBusy}
+          />
+        </>
+      )}
+    </Sheet>
+  )
+}
 
 export default function Today() {
   const data = useTodayData()
@@ -82,24 +143,59 @@ export default function Today() {
     saveBatchState(s)
   }, [resolvedJson])
 
-  const finish = (item, line) => {
-    keep(markDone(r?.state || batchState || { day, done: [], views: {} }, item.key))
+  const finishKeys = (itemKeys, line) => {
+    let s = r?.state || batchState || { day, done: [], views: {} }
+    for (const k of itemKeys) s = markDone(s, k)
+    keep(s)
     if (line) setLines((l) => [...l, line])
     window.dispatchEvent(new Event('today:changed'))
   }
+  const finish = (item, line) => finishKeys([item.key], line)
 
+  const openOutcome = (item) => {
+    setOutcome({ item, task: undefined })
+    loadCallTask(item.contactId).then((task) => setOutcome((o) => (o?.item.key === item.key ? { ...o, task: task || null } : o)))
+  }
   const onDone = async (item) => {
-    if (item.kind === 'call') return setOutcome(item)
+    if (item.kind === 'handoff') return undefined
+    if (item.kind === 'call') return openOutcome(item)
     if (item.kind === 'file') {
+      if (!LOCAL_DONE.has(item.src?.kind)) return setOpenKey(item.src?.key || null)
       const { error } = await saveWorkItem(item.src, { status: 'done' })
       if (error) return showToast({ tone: 'error', text: `Couldn't save: ${error.message}` })
     }
     finish(item)
   }
+
+  // Snoozed rows hide at once (pending) until the snoozes reload with them;
+  // a failed snooze brings the row back. inFlight stops a second snooze of
+  // the same row before the first returns.
+  const [pending, setPending] = useState(() => new Set())
+  const inFlight = useRef(new Set())
+  const unpend = (key) => setPending((p) => (p.has(key) ? new Set([...p].filter((k) => k !== key)) : p))
+  useEffect(() => {
+    const byKey = new Map((data.snoozes || []).map((sn) => [sn.item_key, sn]))
+    setPending((p) => {
+      const left = [...p].filter((k) => !isSnoozed(byKey.get(k), data.now))
+      return left.length === p.size ? p : new Set(left)
+    })
+  }, [data.snoozes, data.now])
   const onSnooze = async (item, choice, picked) => {
+    if (inFlight.current.has(item.key)) return
+    inFlight.current.add(item.key)
+    setPending((p) => new Set([...p, item.key]))
     const current = (data.snoozes || []).find((s) => s.item_key === item.key) || null
-    const res = await snoozeItem(item, choice, { picked, current })
-    if (!res?.until) return showToast({ tone: 'error', text: `Couldn't snooze: ${res?.error?.message || 'unknown error'}` })
+    let res
+    try {
+      res = await snoozeItem(item, choice, { picked, current })
+    } catch (e) {
+      res = { error: e }
+    }
+    inFlight.current.delete(item.key)
+    if (!res?.until) {
+      unpend(item.key)
+      return showToast({ tone: 'error', text: `Couldn't snooze: ${res?.error?.message || 'unknown error'}` })
+    }
     window.dispatchEvent(new Event('today:changed'))
     if (res.error) {
       const what = item.kind === 'file' ? "the file's check-back day" : 'the dial list'
@@ -108,8 +204,10 @@ export default function Today() {
   }
 
   const morning = useWorkbenchDay({ lists: data.lists, ready: data.ready, create: true, morning: null })
-  const batch = r?.batch || []
+  const batch = (r?.batch || []).filter((i) => !pending.has(i.key))
+  const left = r ? r.left - visible.filter((i) => pending.has(i.key)).length : 0
   const top = batch[0] || null
+  const hint = useSwipeHint(phone, day)
   const chips = top && (top.kind === 'call' || top.kind === 'file') ? nextUpModel(top.src)?.chips || [] : []
   const context = chips.length ? chips.slice(0, 3).join(' · ') : null
   const dialable = batch.filter((i) => i.kind === 'call' && i.dial).map((i) => i.dial)
@@ -135,7 +233,7 @@ export default function Today() {
   // Shift+D done and Shift+S snooze to tomorrow, on the top row; never while
   // typing or with a sheet open (Workbench's guard).
   const keys = useRef({})
-  keys.current = { top, onDone, onSnooze }
+  keys.current = { top, onDone, onSnooze, items: data.items, finishKeys }
   useEffect(() => {
     const onKey = (e) => {
       const { top: t, onDone: done, onSnooze: snooze } = keys.current
@@ -151,12 +249,23 @@ export default function Today() {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
+  // A call logged elsewhere clears every call row for that contact.
+  useEffect(
+    () =>
+      onCallLogged(({ contactId, line }) => {
+        const { items, finishKeys: clear } = keys.current
+        const hit = (items || []).filter((i) => i.kind === 'call' && i.contactId === contactId).map((i) => i.key)
+        if (hit.length) clear(hit, line)
+      }),
+    [],
+  )
+
   return (
     <div className="flex flex-col gap-4">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <div className="text-ui text-dim">{d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</div>
-          <h1 className="text-display font-semibold text-heading">{phone && r ? `Today · ${r.left} left` : 'Today'}</h1>
+          <h1 className="text-display font-semibold text-heading">{phone && r ? `Today · ${left} left` : 'Today'}</h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button data-wrap-open variant={wrapDue(data.lists, data.now) && !closed ? 'primary' : 'secondary'} onClick={() => setWrapping(true)}>
@@ -189,7 +298,7 @@ export default function Today() {
         <section className="cc-card min-w-0 rounded-card border border-line bg-panel shadow-card" aria-label="Queue">
           <div className="flex flex-wrap items-center gap-3 rounded-t-card bg-panel2 px-4 py-3">
             <span data-left className="text-lead font-semibold">
-              {r ? `${r.left} left` : 'Loading'}
+              {r ? `${left} left` : 'Loading'}
             </span>
             {r && (
               <span data-done-today className="text-body text-dim">
@@ -251,22 +360,28 @@ export default function Today() {
               ))}
             </div>
           )}
-          {phone && r && batch.length > 0 && <div className="px-4 pb-3 text-caption text-dim">Swipe right when done. Swipe left to push to tomorrow.</div>}
+          {hint && r && batch.length > 0 && <div className="px-4 pb-3 text-caption text-dim">Swipe right when done. Swipe left to push to tomorrow.</div>}
         </section>
 
         <RightColumn numbers={data.numbers} quiet={data.quiet || []} drafts={data.drafts || []} now={data.now} />
       </div>
 
       {outcome && (
-        <OutcomeSheet
-          person={{ id: outcome.contactId, name: outcome.name, biz: outcome.book, stage: outcome.stage ?? null, phone: outcome.phone || null }}
-          onCadence={!!outcome.cadence}
-          attempt={outcome.attempt ?? null}
+        <CallOutcome
+          item={outcome.item}
+          task={outcome.task}
           onClose={() => setOutcome(null)}
-          onLogged={({ line } = {}) => finish(outcome, line)}
+          onLogged={({ line } = {}) => finish(outcome.item, line)}
         />
       )}
-      <WorkLane sheetOnly groups={data.groups || []} openKey={openKey} onOpenKey={setOpenKey} onChanged={data.work?.reload} />
+      <WorkLane
+        sheetOnly
+        groups={data.groups || []}
+        openKey={openKey}
+        onOpenKey={setOpenKey}
+        onChanged={data.work?.reload}
+        onFinished={(file) => finishKeys([file.key])}
+      />
       {dialRun && (
         <Dialer
           items={dialRun.items}

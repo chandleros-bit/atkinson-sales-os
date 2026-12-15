@@ -3,7 +3,7 @@
 // Done, left is Tomorrow morning (section 9). A swipe only starts on a mostly
 // sideways drag past a few pixels, so a tap or a vertical scroll never
 // swipes, and the click that follows a swipe is swallowed.
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { buttonClass } from '../ui/Button'
 import Icon from '../Icon'
@@ -34,8 +34,25 @@ const toneCls = { neg: 'text-neg-ink', warn: 'text-warn-ink', dim: 'text-dim' }
 function SnoozeMenu({ onPick, night }) {
   const [open, setOpen] = useState(false)
   const [picking, setPicking] = useState(false)
+  const box = useRef(null)
+  // Closes on a press outside it and on Escape.
+  useEffect(() => {
+    if (!open) return undefined
+    const close = () => {
+      setOpen(false)
+      setPicking(false)
+    }
+    const onDown = (e) => box.current && !box.current.contains(e.target) && close()
+    const onKey = (e) => e.key === 'Escape' && close()
+    document.addEventListener('pointerdown', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', onDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [open])
   return (
-    <div className="relative">
+    <div ref={box} className="relative">
       <button type="button" aria-label="Snooze" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)} className={night ? nightPill : round}>
         {night ? 'Snooze' : <Icon name="clock" size={16} />}
       </button>
@@ -91,7 +108,8 @@ function PrimaryAction({ item, night }) {
 }
 
 // Pointer handlers for a phone row. onSwipe('done' | 'tomorrow').
-function useSwipe(on, onSwipe) {
+// right: whether a right swipe (Done) is allowed.
+function useSwipe(on, onSwipe, right = true) {
   const drag = useRef(null) // { x, y, id, swiping }
   const swallow = useRef(false)
   const [dx, setDx] = useState(0)
@@ -102,7 +120,7 @@ function useSwipe(on, onSwipe) {
     setDx(0)
     if (!d?.swiping || cancelled) return
     swallow.current = true
-    const act = swipeAction(e.clientX - d.x)
+    const act = swipeAction(right ? e.clientX - d.x : Math.min(0, e.clientX - d.x))
     if (act) onSwipe(act)
   }
   return {
@@ -132,7 +150,7 @@ function useSwipe(on, onSwipe) {
             // no capture (synthetic pointer): the row still tracks the move
           }
         }
-        setDx(mx)
+        setDx(right ? mx : Math.min(0, mx))
       },
       onPointerUp: (e) => end(e, false),
       onPointerCancel: (e) => end(e, true),
@@ -159,9 +177,11 @@ function SwipeStrip({ dx }) {
 }
 
 // onDone(item), onSnooze(item, choice, picked), onOpen(item) for files.
+// A hand-off has no Done: it is finished by reviewing the draft.
 export default function QueueRow({ item, next = false, context = null, now, onDone, onSnooze, onOpen, phone = false }) {
   const a = age(item, now)
-  const { dx, handlers } = useSwipe(phone, (act) => (act === 'done' ? onDone(item) : onSnooze(item, 'tomorrow')))
+  const canDone = item.kind !== 'handoff'
+  const { dx, handlers } = useSwipe(phone, (act) => (act === 'done' ? onDone(item) : onSnooze(item, 'tomorrow')), canDone)
   const slide = dx ? { transform: `translateX(${dx}px)` } : undefined
   const swipeCls = phone ? 'touch-pan-y select-none' : ''
   const tag = snoozeTag(item.snoozeCount)
@@ -195,9 +215,11 @@ export default function QueueRow({ item, next = false, context = null, now, onDo
                 Open
               </button>
             )}
-            <button type="button" aria-label="Done" onClick={() => onDone(item)} className={nightPill}>
-              Done
-            </button>
+            {canDone && (
+              <button type="button" aria-label="Done" onClick={() => onDone(item)} className={nightPill}>
+                Done
+              </button>
+            )}
             <SnoozeMenu night onPick={(c, p) => onSnooze(item, c, p)} />
           </div>
         </div>
@@ -206,9 +228,10 @@ export default function QueueRow({ item, next = false, context = null, now, onDo
   }
 
   return (
-    <div data-row={item.key} className={`relative border-b border-line last:border-b-0 ${dx ? 'overflow-hidden' : ''} ${swipeCls}`} {...handlers}>
+    <div data-row={item.key} className={`relative border-b border-line last:rounded-b-card last:border-b-0 ${dx ? 'overflow-hidden' : ''} ${swipeCls}`} {...handlers}>
       <SwipeStrip dx={dx} />
-      <div className="relative flex items-center gap-3 bg-panel px-4 py-3" style={slide}>
+      {/* Filled only while it slides over the strip, so the last row keeps the card's round corners. */}
+      <div className={`relative flex items-center gap-3 px-4 py-3 ${dx ? 'bg-panel' : ''}`} style={slide}>
         <span className="h-2 w-2 flex-none rounded-full" style={{ background: DOT[item.book] || 'var(--dim)' }} />
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 items-center gap-2 text-body">
@@ -226,9 +249,11 @@ export default function QueueRow({ item, next = false, context = null, now, onDo
               Open
             </button>
           )}
-          <button type="button" aria-label="Done" onClick={() => onDone(item)} className={round}>
-            <Icon name="check" size={16} />
-          </button>
+          {canDone && (
+            <button type="button" aria-label="Done" onClick={() => onDone(item)} className={round}>
+              <Icon name="check" size={16} />
+            </button>
+          )}
           <SnoozeMenu onPick={(c, p) => onSnooze(item, c, p)} />
         </div>
       </div>

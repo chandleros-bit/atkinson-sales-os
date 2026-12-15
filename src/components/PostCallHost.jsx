@@ -22,7 +22,9 @@ import { Sheet, quickActionTone, inputCls } from './QuickActions'
 import { OutcomeForm } from './OutcomeSheet'
 import { showToast } from './Toaster'
 import { invokeCrmAction } from '../lib/writeback'
-import { buildActionRequest, summarizeResult, endOfTodayIso } from '../lib/crmActions'
+import { buildActionRequest, summarizeResult } from '../lib/crmActions'
+import { loadCallTask } from '../lib/callTask'
+import { announceCallLogged } from '../lib/callLogged'
 import { formatPhone } from '../lib/phone'
 import { textFor, smsHref } from '../lib/dialTexts'
 import { supabase } from '../lib/supabase'
@@ -91,7 +93,7 @@ function useCallInfo(contactId) {
     Promise.all([
       one(supabase.from('v_dial_contacts').select('stage, outbound_calls').eq('id', contactId).limit(1)),
       one(supabase.from('contacts').select('person_stage').eq('id', contactId).limit(1)),
-      one(supabase.from('v_tasks').select('id, title, due_at').eq('contact_id', contactId).lte('due_at', endOfTodayIso()).order('due_at', { ascending: true }).limit(1)),
+      loadCallTask(contactId),
     ]).then(
       ([dial, contact, task]) =>
         alive && setInfo({ stage: dial?.stage ?? contact?.person_stage ?? null, calls: Number(dial?.outbound_calls) || 0, task }),
@@ -130,7 +132,11 @@ function PostCallSheet({ call, onClose }) {
             onCadence={cadence}
             attempt={cadence ? info.calls + 1 : null}
             noteSuffix={texted ? `Texted: ${texted}` : ''}
-            onLogged={({ summary, line }) => showToast(line ? { tone: 'ok', text: line } : summary)}
+            onLogged={({ summary, line }) => {
+              showToast(line ? { tone: 'ok', text: line } : summary)
+              // Today clears this contact's call rows.
+              announceCallLogged(call.id, line)
+            }}
             onClose={onClose}
             onBusy={setSaving}
           >

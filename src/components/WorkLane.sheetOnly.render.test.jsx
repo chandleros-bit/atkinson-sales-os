@@ -4,7 +4,9 @@ import { createRoot } from 'react-dom/client'
 import { act } from 'react'
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
-vi.mock('../lib/writeback', () => ({ invokeCrmAction: async () => ({ status: 'ok', results: [] }), useWritebackFlags: () => ({}) }))
+let crm = { status: 'ok', results: [{ step: 'complete_task', ok: true }] }
+vi.mock('../lib/writeback', () => ({ invokeCrmAction: async () => crm, useWritebackFlags: () => ({ bay: true, mpg: true }) }))
+vi.mock('./Toaster', () => ({ showToast: () => {} }))
 vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ role: 'owner' }) }))
 vi.mock('../lib/workItems', async (importOriginal) => ({
   ...(await importOriginal()),
@@ -28,7 +30,12 @@ async function render(props) {
 
 beforeEach(() => {
   document.body.innerHTML = ''
+  crm = { status: 'ok', results: [{ step: 'complete_task', ok: true }] }
 })
+
+const press = (pred) => act(async () => [...document.querySelectorAll('button')].find(pred).click())
+const choose = (label) => press((b) => b.textContent === label && b.hasAttribute('aria-pressed'))
+const done = () => press((b) => b.textContent.trim() === 'Done' && !b.hasAttribute('aria-pressed'))
 
 describe('WorkLane sheetOnly', () => {
   it('renders nothing when no file is open', async () => {
@@ -46,5 +53,31 @@ describe('WorkLane sheetOnly', () => {
     await render({ openKey: 'k1' })
     expect(document.body.textContent).toContain('Marcus Ramirez')
     expect(host.querySelector('.flex.flex-col.pb-2')).toBeNull()
+  })
+
+  it('calls onFinished after a local Done in the sheet', async () => {
+    const onFinished = vi.fn()
+    await render({ openKey: 'k1', onFinished })
+    await choose('Done')
+    await done()
+    expect(onFinished).toHaveBeenCalledWith(expect.objectContaining({ key: 'k1' }))
+  })
+
+  const task = { key: 'm1', kind: 'mpg_task', taskId: 'z1', book: 'mpg', name: 'Ola Shop', title: 'Send pricing', contactId: 'c2', status: 'open' }
+  it('calls onFinished after the CRM completes a Zoho task', async () => {
+    const onFinished = vi.fn()
+    await render({ openKey: 'm1', onFinished, groups: [{ id: 'files', items: [task] }] })
+    await choose('Task done')
+    await done()
+    expect(onFinished).toHaveBeenCalledWith(expect.objectContaining({ key: 'm1' }))
+  })
+
+  it('does not call onFinished when the CRM refuses', async () => {
+    crm = { status: 'error', results: [{ step: 'complete_task', ok: false, error: 'Zoho down' }] }
+    const onFinished = vi.fn()
+    await render({ openKey: 'm1', onFinished, groups: [{ id: 'files', items: [task] }] })
+    await choose('Task done')
+    await done()
+    expect(onFinished).not.toHaveBeenCalled()
   })
 })

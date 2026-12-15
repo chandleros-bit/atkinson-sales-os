@@ -13,11 +13,12 @@ const sent = []
 const toasts = []
 let saveGate = null
 let releaseSave
+let saveResult = null
 vi.mock('../lib/writeback', () => ({
   invokeCrmAction: async (req) => {
     sent.push(req)
     if (saveGate) await saveGate
-    return { status: 'ok', results: [{ step: 'push_note', ok: true }] }
+    return saveResult || { status: 'ok', results: [{ step: 'push_note', ok: true }] }
   },
 }))
 vi.mock('./Toaster', () => ({ showToast: (t) => toasts.push(t) }))
@@ -87,6 +88,7 @@ beforeEach(async () => {
   db.calls = 0
   db.task = null
   saveGate = null
+  saveResult = null
   auth.role = 'owner'
   window.localStorage.clear()
   await mount()
@@ -208,6 +210,32 @@ describe('PostCallHost', () => {
     expect(sent[0].payload).toMatchObject({ next_step: 'none', set_stage: 'nurture' })
     expect(toasts[0].text).toBe('Sam moved to nurture after 5 tries.')
     expect(dialog()).toBe(null)
+  })
+
+  it('announces call:logged with the contact and the five-try line after a save', async () => {
+    db.stage = 'Attempted'
+    db.calls = 4
+    const heard = []
+    const on = (e) => heard.push(e.detail)
+    window.addEventListener('call:logged', on)
+    await openSheet()
+    await act(async () => buttonNamed('No answer').click())
+    await act(async () => buttonNamed('Log call').click())
+    window.removeEventListener('call:logged', on)
+    expect(heard).toEqual([{ contactId: 'c1', line: 'Sam moved to nurture after 5 tries.' }])
+  })
+
+  it('does not announce call:logged when the save fails', async () => {
+    saveResult = { status: 'error', results: [{ step: 'log_call', ok: false, error: 'FUB down' }] }
+    const heard = []
+    const on = (e) => heard.push(e.detail)
+    window.addEventListener('call:logged', on)
+    await openSheet()
+    await act(async () => buttonNamed('No answer').click())
+    await act(async () => buttonNamed('Log call').click())
+    window.removeEventListener('call:logged', on)
+    expect(heard).toEqual([])
+    expect(dialog()).not.toBe(null)
   })
 
   it("completes the contact's task due today with the call", async () => {

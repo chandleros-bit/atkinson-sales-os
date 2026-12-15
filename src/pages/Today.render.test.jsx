@@ -15,13 +15,17 @@ vi.mock('../lib/useTodayData', () => ({ useTodayData: () => DATA }))
 vi.mock('../lib/useWorkbenchDay', () => ({ useWorkbenchDay: () => ({ saved: null, closeDay: async () => ({}) }) }))
 vi.mock('../lib/workItems', () => ({ saveWorkItem: vi.fn(async () => ({})) }))
 vi.mock('../components/OutcomeSheet', () => ({
-  default: ({ person, onCadence, attempt, onLogged, onClose }) => (
-    <div data-outcome-sheet={person.id} data-stage={person.stage} data-phone={person.phone} data-cadence={String(onCadence)} data-attempt={String(attempt)}>
+  OutcomeForm: ({ person, onCadence, attempt, completeTaskId, onLogged, onClose }) => (
+    <div data-outcome-sheet={person.id} data-stage={person.stage} data-phone={person.phone} data-cadence={String(onCadence)} data-attempt={String(attempt)} data-complete-task={completeTaskId || ''}>
       <button type="button" onClick={() => { onLogged({ summary: { tone: 'ok' } }); onClose() }}>Log it</button>
     </div>
   ),
 }))
-vi.mock('../components/WorkLane', () => ({ default: () => null }))
+vi.mock('../components/QuickActions', () => ({ Sheet: ({ children }) => <div data-sheet>{children}</div>, quickActionTone: () => ({}) }))
+let TASK = null
+vi.mock('../lib/callTask', () => ({ loadCallTask: vi.fn(async () => TASK) }))
+let lane = null
+vi.mock('../components/WorkLane', () => ({ default: (p) => { lane = p; return p.openKey ? <div data-file-sheet={p.openKey} /> : null } }))
 vi.mock('../components/NewMenu', () => ({ default: () => <button type="button">+ New</button> }))
 vi.mock('../components/TodayAgenda', () => ({ default: () => <div data-agenda /> }))
 vi.mock('../components/Dialer', () => ({ default: ({ items }) => <div data-dialer={items.map((i) => i.id).join(',')} /> }))
@@ -32,6 +36,8 @@ vi.mock('../lib/snooze', async (orig) => ({ ...(await orig()), snoozeItem: vi.fn
 const { queueItems } = await import('../lib/todayQueue')
 const { snoozeItem } = await import('../lib/snooze')
 const { showToast } = await import('../components/Toaster')
+const { saveWorkItem } = await import('../lib/workItems')
+const { loadCallTask } = await import('../lib/callTask')
 const { default: Today } = await import('./Today')
 
 const NOW = new Date('2026-12-10T10:00:00').getTime()
@@ -39,7 +45,7 @@ const call = (id, name, o = {}) => ({ id, book: 'bay', kind: 'attempt', step: 2,
 const make = (o = {}) => {
   const lists = [
     { key: 'calls', items: [call('a', 'Ann First'), call('b', 'Ben Second')] },
-    { key: 'files', items: [{ key: 'estimate:f', kind: 'estimate', book: 'bay', contactId: 'f', name: 'Fay File', title: 'Work estimate', why: '', late: false }] },
+    { key: 'files', items: [{ key: 'estimate:f', kind: 'estimate', book: 'bay', contactId: 'f', name: 'Fay File', title: 'Work estimate', why: '', late: false }, ...(o.files || [])] },
     { key: 'partners', items: [] },
   ]
   return {
@@ -73,6 +79,8 @@ beforeEach(() => {
   root = null
   window.localStorage.clear()
   vi.clearAllMocks()
+  TASK = null
+  lane = null
   DATA = make()
 })
 afterEach(async () => {
@@ -115,6 +123,8 @@ describe('Today', () => {
     expect(sheet.getAttribute('data-phone')).toBe('7135550142')
     expect(sheet.getAttribute('data-cadence')).toBe('true')
     expect(sheet.getAttribute('data-attempt')).toBe('2')
+    expect(sheet.getAttribute('data-complete-task')).toBe('')
+    expect(loadCallTask).toHaveBeenCalledWith('a')
     await act(async () => button('Log it').click())
     expect(host.querySelector('[data-row="contact:a"]')).toBeNull()
     expect(host.querySelector('[data-done-today]').textContent).toBe('1 done today')
@@ -234,13 +244,14 @@ describe('Today', () => {
     window.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} })
     await render()
     const doneBtn = host.querySelector('[data-row="contact:b"] [aria-label="Done"]')
+    // A short sideways drag: a swipe that doesn't reach the threshold.
     await act(async () => {
       pointer(doneBtn, 'pointerdown', 200)
-      pointer(doneBtn, 'pointermove', 100)
-      pointer(doneBtn, 'pointerup', 100)
+      pointer(doneBtn, 'pointermove', 160)
+      pointer(doneBtn, 'pointerup', 160)
       doneBtn.click()
     })
-    expect(snoozeItem).toHaveBeenCalledTimes(1)
+    expect(snoozeItem).not.toHaveBeenCalled()
     expect(host.querySelector('[data-outcome-sheet]')).toBeNull()
     // A plain tap still works.
     await act(async () => {
@@ -258,13 +269,125 @@ describe('Today', () => {
   })
 
   it('wrap up and the shortcuts work on the top row', async () => {
+    DATA = make({ items: DATA.items.filter((i) => i.kind !== 'handoff') })
     await render()
     await act(async () => button('Wrap up the day').click())
     expect(host.querySelector('[data-wrap-sheet]')).not.toBeNull()
     await act(async () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'S', shiftKey: true })))
-    expect(snoozeItem.mock.calls[0][0].key).toBe('draft:d1')
+    expect(snoozeItem.mock.calls[0][0].key).toBe('contact:a')
+    expect(host.querySelector('[data-row="contact:a"]')).toBeNull()
     await act(async () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'D', shiftKey: true })))
+    expect(host.querySelector('[data-outcome-sheet="b"]')).not.toBeNull()
+  })
+
+  it('a call logged elsewhere (call:logged) clears the row, counts done and shows the line', async () => {
+    await render()
+    await act(async () => window.dispatchEvent(new CustomEvent('call:logged', { detail: { contactId: 'b', line: 'Ben moved to nurture after 5 tries.' } })))
+    expect(host.querySelector('[data-row="contact:b"]')).toBeNull()
     expect(host.querySelector('[data-done-today]').textContent).toBe('1 done today')
-    expect(host.querySelector('[data-row="draft:d1"]')).toBeNull()
+    expect(host.textContent).toContain('Ben moved to nurture after 5 tries.')
+    // Someone not on the queue changes nothing.
+    await act(async () => window.dispatchEvent(new CustomEvent('call:logged', { detail: { contactId: 'zz', line: null } })))
+    expect(host.querySelector('[data-done-today]').textContent).toBe('1 done today')
+  })
+
+  it('a call with a task due completes it, and says so', async () => {
+    TASK = { id: 't1', title: 'Call Ann back' }
+    DATA = make({ items: DATA.items.filter((i) => i.kind !== 'handoff') })
+    await render()
+    await act(async () => host.querySelector('[data-row="contact:a"] [aria-label="Done"]').click())
+    expect(host.querySelector('[data-outcome-sheet="a"]').getAttribute('data-complete-task')).toBe('t1')
+    expect(host.textContent).toContain('Completes: Call Ann back')
+  })
+
+  it('Done on an estimate opens the file sheet; finishing there clears the row', async () => {
+    await render()
+    await act(async () => host.querySelector('[data-row="estimate:f"] [aria-label="Done"]').click())
+    expect(saveWorkItem).not.toHaveBeenCalled()
+    expect(host.querySelector('[data-file-sheet="estimate:f"]')).not.toBeNull()
+    await act(async () => lane.onFinished({ key: 'estimate:f' }))
+    expect(host.querySelector('[data-row="estimate:f"]')).toBeNull()
+    expect(host.querySelector('[data-done-today]').textContent).toBe('1 done today')
+  })
+
+  it('Done on a custom file saves it done here', async () => {
+    DATA = make({ files: [{ key: 'custom:w1', kind: 'custom', book: 'bay', contactId: null, name: 'Order appraisal', title: 'Order appraisal', why: '', late: false }] })
+    await render()
+    await act(async () => host.querySelector('[data-row="custom:w1"] [aria-label="Done"]').click())
+    expect(saveWorkItem).toHaveBeenCalledWith(expect.objectContaining({ key: 'custom:w1' }), { status: 'done' })
+    expect(host.querySelector('[data-file-sheet]')).toBeNull()
+    expect(host.querySelector('[data-row="custom:w1"]')).toBeNull()
+  })
+
+  it('a hand-off has Review and Snooze but no Done, and Shift+D leaves it', async () => {
+    await render()
+    const row = host.querySelector('[data-row="draft:d1"]')
+    expect(row.querySelector('[aria-label="Done"]')).toBeNull()
+    expect(row.querySelector('[aria-label="Snooze"]')).not.toBeNull()
+    await act(async () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'D', shiftKey: true })))
+    expect(host.querySelector('[data-row="draft:d1"]')).not.toBeNull()
+    expect(host.querySelector('[data-done-today]').textContent).toBe('0 done today')
+  })
+
+  it('a snoozed row hides at once, and comes back if the snooze fails', async () => {
+    let fail
+    snoozeItem.mockImplementationOnce(() => new Promise((res) => (fail = () => res({ error: new Error('offline') }))))
+    await render()
+    const row = host.querySelector('[data-row="contact:b"]')
+    await act(async () => row.querySelector('[aria-label="Snooze"]').click())
+    await act(async () => [...row.querySelectorAll('[role="menuitem"]')].find((b) => b.textContent === 'Tomorrow morning').click())
+    expect(host.querySelector('[data-row="contact:b"]')).toBeNull()
+    expect(host.querySelector('[data-left]').textContent).toBe('3 left')
+    await act(async () => fail())
+    expect(host.querySelector('[data-row="contact:b"]')).not.toBeNull()
+  })
+
+  it('stays hidden after a good snooze until the snoozes reload with it', async () => {
+    await render()
+    const row = host.querySelector('[data-row="contact:b"]')
+    await act(async () => row.querySelector('[aria-label="Snooze"]').click())
+    await act(async () => [...row.querySelectorAll('[role="menuitem"]')].find((b) => b.textContent === 'Tomorrow morning').click())
+    expect(host.querySelector('[data-row="contact:b"]')).toBeNull()
+    DATA = { ...DATA, snoozes: [{ item_key: 'contact:b', until: new Date(NOW + 86_400_000).toISOString(), count: 1 }] }
+    await render()
+    expect(host.querySelector('[data-row="contact:b"]')).toBeNull()
+  })
+
+  it('repeated Shift+S never snoozes the same row twice', async () => {
+    snoozeItem.mockImplementation(() => new Promise(() => {}))
+    await render()
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'S', shiftKey: true }))
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'S', shiftKey: true }))
+    })
+    const keys = snoozeItem.mock.calls.map((c) => c[0].key)
+    expect(new Set(keys).size).toBe(keys.length)
+    expect(keys[0]).toBe('draft:d1')
+    snoozeItem.mockImplementation(async () => ({ until: new Date(), count: 1 }))
+  })
+
+  it('the snooze menu closes on Escape and on an outside click', async () => {
+    await render()
+    const row = host.querySelector('[data-row="contact:b"]')
+    await act(async () => row.querySelector('[aria-label="Snooze"]').click())
+    expect(row.querySelector('[role="menu"]')).not.toBeNull()
+    await act(async () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
+    expect(row.querySelector('[role="menu"]')).toBeNull()
+    await act(async () => row.querySelector('[aria-label="Snooze"]').click())
+    await act(async () => document.body.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true })))
+    expect(row.querySelector('[role="menu"]')).toBeNull()
+  })
+
+  it('the swipe hint shows on the first 3 days Today opens on a phone', async () => {
+    window.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} })
+    const hint = () => host.textContent.includes('Swipe right when done')
+    for (const [i, d] of ['2026-12-10', '2026-12-11', '2026-12-11', '2026-12-12'].entries()) {
+      DATA = make({ now: new Date(`${d}T10:00:00`).getTime() })
+      await render()
+      expect(hint(), `open ${i}`).toBe(true)
+    }
+    DATA = make({ now: new Date('2026-12-14T10:00:00').getTime() })
+    await render()
+    expect(hint()).toBe(false)
   })
 })

@@ -405,8 +405,9 @@ function GroupTitle({ g, count, children }) {
 
 // info(item) -> { loan, value } (Workbench). openKey / onOpenKey: Workbench can
 // open a file (Next up, Start first file); order: the Files items in the day's
-// order, for Done and next file.
-export default function WorkLane({ groups, onChanged, info = null, openKey = null, onOpenKey = null, order = null, sheetOnly = false }) {
+// order, for Done and next file. onFinished(item): after a "When done" in the
+// sheet succeeds (Today clears the row).
+export default function WorkLane({ groups, onChanged, info = null, openKey = null, onOpenKey = null, order = null, sheetOnly = false, onFinished = null }) {
   const flags = useWritebackFlags()
   // The assistant login can't move stages (estimate sent, review outcomes).
   const { role } = useAuth() || {}
@@ -431,6 +432,7 @@ export default function WorkLane({ groups, onChanged, info = null, openKey = nul
     const { error } = await saveWorkItem(item, { ...extra, status: 'done' })
     if (error) showToast({ tone: 'error', text: `Couldn't save in the dashboard: ${error.message}` })
     else if (okText) showToast({ tone: 'ok', text: okText })
+    return !error
   }
 
   const run = async (item, request, okText, extra) => {
@@ -441,6 +443,8 @@ export default function WorkLane({ groups, onChanged, info = null, openKey = nul
     if (summary.tone === 'ok') await record(item, null, extra)
     setBusy(null)
     if (summary.tone !== 'error') onChanged?.()
+    // Done in the CRM, even if the dashboard's own record failed.
+    return summary.tone === 'ok'
   }
 
   const finish = async (item) => {
@@ -486,17 +490,19 @@ export default function WorkLane({ groups, onChanged, info = null, openKey = nul
         const following = next ? nextAfter(item.key) : null
         setUpdating(null)
         const extra = notes ? { notes } : undefined
+        let ok
         if (choice.action === 'stage') {
           const label = choice.target === 'estimate_sent' || choice.target === 'application_sent' ? `${item.name} moved to ${choice.label} in FollowUpBoss` : OUTCOMES.find((o) => o.key === choice.target)?.done(item.name)
-          await run(item, buildActionRequest({ action: 'set_stage', contactId: item.contactId, target: choice.target, reason }), label, extra)
+          ok = await run(item, buildActionRequest({ action: 'set_stage', contactId: item.contactId, target: choice.target, reason }), label, extra)
         } else if (choice.action === 'complete') {
-          await run(item, buildActionRequest({ action: 'complete_task', taskId: item.taskId }), null, extra)
+          ok = await run(item, buildActionRequest({ action: 'complete_task', taskId: item.taskId }), null, extra)
         } else {
           setBusy(item.key)
-          await record(item, choice.action === 'reviewed' ? `${item.name} reviewed. Back in 3 days, or sooner if docs change.` : `Done: ${item.title}`, extra)
+          ok = await record(item, choice.action === 'reviewed' ? `${item.name} reviewed. Back in 3 days, or sooner if docs change.` : `Done: ${item.title}`, extra)
           setBusy(null)
           onChanged?.()
         }
+        if (ok) onFinished?.(item)
         if (following) setUpdating(following)
       }}
       onClose={() => setUpdating(null)}
