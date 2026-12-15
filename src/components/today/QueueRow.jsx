@@ -11,6 +11,7 @@ import { telHref } from '../../lib/phone'
 import { callAttrs } from '../../lib/pendingCall'
 import { openPerson } from '../../lib/openPerson'
 import { SNOOZE_CHOICES, snoozeTag } from '../../lib/snooze'
+import { localDateKey } from '../../lib/crmActions'
 import { swipeAction } from '../../lib/todayPace'
 
 const DOT = { bay: 'var(--bay)', mpg: 'var(--mpg)' }
@@ -34,7 +35,10 @@ const toneCls = { neg: 'text-neg-ink', warn: 'text-warn-ink', dim: 'text-dim' }
 // A disclosure: the trigger shows or hides the four choices. Opening moves
 // focus to the first choice; Escape or a choice returns it to the trigger; a
 // press outside just closes it.
-function SnoozeMenu({ name, onPick, night }) {
+// A typed date fires a change per year digit (0002-12-20, 0020-...), so a
+// pick waits for a whole date from today on.
+function SnoozeMenu({ name, onPick, night, now }) {
+  const today = localDateKey(new Date(now ?? Date.now()))
   const [open, setOpen] = useState(false)
   const [picking, setPicking] = useState(false)
   const box = useRef(null)
@@ -79,12 +83,14 @@ function SnoozeMenu({ name, onPick, night }) {
                 key="date"
                 type="date"
                 aria-label="Snooze until"
+                min={today}
                 autoFocus
                 className="w-full rounded-md border border-line2 px-2 py-2 text-body"
                 onChange={(e) => {
-                  if (!e.target.value) return
+                  const v = e.target.value
+                  if (!/^\d{4}-\d{2}-\d{2}$/.test(v) || v < today) return
                   close(true)
-                  onPick('pick', e.target.value)
+                  onPick('pick', v)
                 }}
               />
             ) : (
@@ -202,6 +208,7 @@ export default function QueueRow({ item, next = false, context = null, now, onDo
   const slide = dx ? { transform: `translateX(${dx}px)` } : undefined
   const swipeCls = phone ? 'touch-pan-y select-none' : ''
   const tag = snoozeTag(item.snoozeCount)
+  const tagChip = tag && <span data-snooze-tag className="flex-none rounded-full bg-warn-bg px-2 text-micro font-semibold text-warn-ink">{tag}</span>
   const name = item.contactId ? (
     <button type="button" onClick={() => openPerson(item.contactId)} className={`truncate text-left font-semibold hover:underline ${next ? 'text-white' : ''}`}>
       {item.name}
@@ -220,7 +227,7 @@ export default function QueueRow({ item, next = false, context = null, now, onDo
             <span className="h-2 w-2 flex-none rounded-full" style={{ background: DOT[item.book] || 'var(--dim)' }} />
             <span className="min-w-0 truncate text-lead">{name}</span>
             {botChip}
-            {tag && <span className="flex-none rounded-full bg-warn-bg px-2 text-micro font-semibold text-warn-ink">{tag}</span>}
+            {tagChip}
             <span className="num ml-auto flex-none text-caption text-night-dim">{a.text}</span>
           </div>
           <div className="text-body text-night-soft">{item.why}</div>
@@ -237,7 +244,7 @@ export default function QueueRow({ item, next = false, context = null, now, onDo
                 Done
               </button>
             )}
-            <SnoozeMenu night name={item.name} onPick={(c, p) => onSnooze(item, c, p)} />
+            <SnoozeMenu night now={now} name={item.name} onPick={(c, p) => onSnooze(item, c, p)} />
           </div>
         </div>
       </div>
@@ -254,9 +261,13 @@ export default function QueueRow({ item, next = false, context = null, now, onDo
           <div className="flex min-w-0 items-center gap-2 text-body">
             {name}
             {botChip}
-            {tag && <span className="flex-none rounded-full bg-warn-bg px-2 text-micro font-semibold text-warn-ink">{tag}</span>}
+            {!phone && tagChip}
           </div>
-          <div className="truncate text-body text-muted">{item.why}</div>
+          {/* On a phone the tag moves down here, so a long name isn't cut to two letters. */}
+          <div data-why className="flex min-w-0 items-center gap-2 text-body text-muted">
+            {phone && tagChip}
+            <span className="truncate">{item.why}</span>
+          </div>
         </div>
         <span className={`num flex-none text-caption ${toneCls[a.tone]}`}>{a.text}</span>
         <div className="flex flex-none items-center gap-1.5">
@@ -271,7 +282,7 @@ export default function QueueRow({ item, next = false, context = null, now, onDo
               <Icon name="check" size={16} />
             </button>
           )}
-          <SnoozeMenu name={item.name} onPick={(c, p) => onSnooze(item, c, p)} />
+          <SnoozeMenu now={now} name={item.name} onPick={(c, p) => onSnooze(item, c, p)} />
         </div>
       </div>
     </div>
