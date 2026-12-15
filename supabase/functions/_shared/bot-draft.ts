@@ -5,8 +5,15 @@
 //   subject: {subject}
 //   ---
 //   {body}
+// Enrichment results are notes too (spec 2026-12-15: no FUB custom fields):
+//   [CA enrich]
+//   status: matched | needs title rep | not found
+//   checked: YYYY-MM-DD
+//   ---
+//   {what Duet found}
 // Pure: recognize, parse, and build the bot_drafts row.
 export const BOT_MARKER = '[CA bot draft]'
+export const ENRICH_MARKER = '[CA enrich]'
 const TYPES = new Set(['email', 'gbp_post', 'blog', 'newsletter', 'text', 'other'])
 
 // FUB can hand notes back as HTML. Turn block breaks into newlines, drop the
@@ -32,6 +39,31 @@ export function normalizeNoteBody(body) {
 // The marker must open the note (leading whitespace is fine); a body that only
 // mentions it further down is an ordinary note.
 export const isBotDraftBody = (body) => normalizeNoteBody(body).trimStart().startsWith(BOT_MARKER)
+
+// Either of Duet's notes. Stored as bot_note, so neither counts as a human touch.
+export const isBotNoteBody = (body) => {
+  const s = normalizeNoteBody(body).trimStart()
+  return s.startsWith(BOT_MARKER) || s.startsWith(ENRICH_MARKER)
+}
+
+const ENRICH_STATUS = new Set(['matched', 'needs title rep', 'not found'])
+
+// -> { status, checked, body } or { error }. Header fields are read only
+// above the --- line, so a body line can't pose as one. A missing --- or an
+// empty body is fine (a "not found" may have nothing to say).
+export function parseEnrichNote(text) {
+  const s = normalizeNoteBody(text).trimStart()
+  if (!s.startsWith(ENRICH_MARKER)) return { error: 'no marker' }
+  const sep = s.match(/^---[ \t]*$/m)
+  const head = s.slice(ENRICH_MARKER.length, sep ? sep.index : undefined)
+  const body = sep ? s.slice(sep.index + sep[0].length).trim() : ''
+  const field = (k) => head.match(new RegExp(`^[ \\t]*${k}:[ \\t]*(.*)$`, 'mi'))?.[1]?.trim() || ''
+  const status = field('status').toLowerCase()
+  if (!ENRICH_STATUS.has(status)) return { error: 'bad status' }
+  const checked = field('checked')
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(checked)) return { error: 'bad checked' }
+  return { status, checked, body }
+}
 
 export function parseBotDraft(text) {
   const s = normalizeNoteBody(text).trimStart()
@@ -70,6 +102,8 @@ export function draftsFromBotNotes(notes, contactsById) {
   const drafts = []
   const skipped = []
   for (const n of notes || []) {
+    // bot_note also holds [CA enrich] notes: not drafts, and not worth a warning.
+    if (!isBotDraftBody(n.raw?.body)) continue
     const fromExternal = String(n.external_id || '').replace(/^note-/, '')
     const noteId = fromExternal || (n.raw?.id != null ? String(n.raw.id) : '')
     if (!noteId) {

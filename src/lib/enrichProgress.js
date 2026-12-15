@@ -1,5 +1,5 @@
 // Today's Bot block: Duet's past-client enrichment (v_enrich_progress,
-// migration 0091). Pure, plus one loader.
+// migrations 0091, 0093: read from [CA enrich] notes). Pure, plus one loader.
 import { supabase, isDemoMode } from './supabase'
 
 const centralKey = (t) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' }).format(new Date(t))
