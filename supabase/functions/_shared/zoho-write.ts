@@ -108,3 +108,49 @@ export function buildZohoLead({ firstName, lastName, company, phone, email }) {
   lead.Lead_Status = 'Not Contacted'
   return { data: [lead] }
 }
+
+// The MPG facts the record page edits (spec 2026-12-10 record page). Field API
+// names checked against the live org on 2026-12-11. Anything else is refused
+// (Lead_Source is read-only here). Zoho picklists are locked, so a picklist
+// value must be one of its existing options. Keep in step with MPG_FIELDS in
+// src/lib/recordFacts.js (write-builders.test.js checks they match).
+export const ZOHO_LEAD_FIELDS: Record<string, any> = {
+  Monthly_Volume_1: 'number',
+  Current_Processor: { options: ['Square', 'Toast', 'Clover', 'Stripe', 'My Bank', 'Not yet taking cards', 'Not sure', 'Someone else'] },
+  Dual_Pricing: 'bool',
+  Statement_Status: { options: ['Uploaded', 'Sending by text', 'Not yet provided'] },
+  Software: 'text',
+}
+const MAX_VOLUME = 1e10
+const MAX_TEXT = 255
+
+// PUT /crm/v2/Leads/{id}. null clears a field.
+export function buildZohoLeadFields(fields) {
+  if (!fields || typeof fields !== 'object' || Array.isArray(fields)) throw new Error('Nothing to save')
+  const rec = {}
+  for (const [k, v] of Object.entries(fields)) {
+    const kind = Object.prototype.hasOwnProperty.call(ZOHO_LEAD_FIELDS, k) ? ZOHO_LEAD_FIELDS[k] : null
+    if (!kind) throw new Error(`Field not editable from Sales OS: ${k}`)
+    if (kind === 'bool') {
+      // A Zoho checkbox has no empty state, so null is refused too.
+      if (typeof v !== 'boolean') throw new Error('Pricing must be Dual pricing or Standard')
+      rec[k] = v
+    } else if (v === null) {
+      rec[k] = null
+    } else if (kind === 'number') {
+      if (typeof v !== 'number' || !Number.isFinite(v) || v < 0) throw new Error(`${k} must be a number`)
+      if (v > MAX_VOLUME) throw new Error(`${k} is out of range`)
+      rec[k] = v
+    } else if (typeof kind === 'object') {
+      if (typeof v !== 'string' || !kind.options.includes(v)) throw new Error(`${k} is not one of the Zoho options`)
+      rec[k] = v
+    } else {
+      if (typeof v !== 'string') throw new Error(`${k} must be text`)
+      const s = v.trim()
+      if (s.length > MAX_TEXT) throw new Error(`${k} is too long`)
+      rec[k] = s || null
+    }
+  }
+  if (!Object.keys(rec).length) throw new Error('Nothing to save')
+  return { data: [rec] }
+}

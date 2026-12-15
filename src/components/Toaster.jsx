@@ -61,7 +61,9 @@ function Toast({ toast, onDismiss }) {
   )
 }
 
-export default function Toaster() {
+// raised: on the record page, above its phone thumb bar while that shows
+// (below 640px, sm, the app's phone breakpoint), like the normal lift.
+export default function Toaster({ raised = false }) {
   const [toasts, setToasts] = useState([])
 
   useEffect(() => {
@@ -80,7 +82,11 @@ export default function Toaster() {
 
   if (!toasts.length) return null
   return (
-    <div className="pointer-events-none fixed bottom-[calc(72px+env(safe-area-inset-bottom))] left-1/2 z-toast flex -translate-x-1/2 flex-col items-center gap-2 sm:bottom-4">
+    <div
+      className={`pointer-events-none fixed left-1/2 z-toast flex -translate-x-1/2 flex-col items-center gap-2 ${
+        raised ? 'bottom-[calc(88px+env(safe-area-inset-bottom))] sm:bottom-4' : 'bottom-[calc(72px+env(safe-area-inset-bottom))] sm:bottom-4'
+      }`}
+    >
       {toasts.map((t) => (
         <Toast key={t.id} toast={t} onDismiss={() => setToasts((list) => list.filter((x) => x.id !== t.id))} />
       ))}

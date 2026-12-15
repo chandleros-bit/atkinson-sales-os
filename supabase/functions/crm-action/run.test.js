@@ -1246,3 +1246,53 @@ expect(res.body.status).toBe('ok')
     expect(touchRow().crm_action_id).toBe(db.tables.crm_actions.at(-1).id)
   })
 })
+
+describe('crm-action run: set_fields (MPG facts)', () => {
+  const req = (contactId, fields, n = 40) => ({ client_action_id: uuid(n), action: 'set_fields', contact_id: contactId, payload: { fields } })
+  beforeEach(() => {
+    mpg.send.setFields = vi.fn(async ({ externalId }) => ({ id: externalId }))
+    mpg.read.person = async (id) => ({ id, Last_Name: 'Ruiz', Lead_Status: 'Open', Monthly_Volume_1: 42000 })
+    mpg.map.contact = (rec) => ({ business_id: 'mpg', source_crm: 'zoho', external_id: String(rec.id), name: 'Ana Ruiz', phone: null, person_stage: 'Open', raw: rec })
+  })
+
+  it('writes the fields to the Zoho lead and mirrors the lead back', async () => {
+    const res = await go(req('c-mpg', { Monthly_Volume_1: 42000 }))
+    expect(res.body.status).toBe('ok')
+    expect(mpg.send.setFields).toHaveBeenCalledWith({ externalId: 'L555', fields: { Monthly_Volume_1: 42000 } })
+    expect(db.tables.contacts.find((c) => c.external_id === 'L555').raw.Monthly_Volume_1).toBe(42000)
+  })
+  it('is MPG only', async () => {
+    expect((await go(req('c-bay', { Software: 'x' }, 41))).body).toEqual({ status: 'refused', error: 'Facts write back for MPG only' })
+    expect(mpg.send.setFields).not.toHaveBeenCalled()
+  })
+  it('refuses a field Sales OS does not edit', async () => {
+    expect((await go(req('c-mpg', { Lead_Source: 'x' }, 42))).body).toEqual({ status: 'refused', error: 'Field not editable from Sales OS: Lead_Source' })
+    expect(mpg.send.setFields).not.toHaveBeenCalled()
+  })
+  it('refuses bad values before anything is sent', async () => {
+    expect((await go(req('c-mpg', { Monthly_Volume_1: '42000' }, 43))).body).toMatchObject({ status: 'refused', error: 'Monthly_Volume_1 must be a number' })
+    expect((await go(req('c-mpg', { Current_Processor: 'Fiserv' }, 44))).body).toMatchObject({ status: 'refused', error: 'Current_Processor is not one of the Zoho options' })
+    expect((await go(req('c-mpg', {}, 45))).body).toMatchObject({ status: 'refused', error: 'Nothing to save' })
+    expect(mpg.send.setFields).not.toHaveBeenCalled()
+  })
+  it('refuses clearing Pricing and an out-of-range volume', async () => {
+    expect((await go(req('c-mpg', { Dual_Pricing: null }, 49))).body).toMatchObject({ status: 'refused', error: 'Pricing must be Dual pricing or Standard' })
+    expect((await go(req('c-mpg', { Monthly_Volume_1: 1e12 }, 50))).body).toMatchObject({ status: 'refused', error: 'Monthly_Volume_1 is out of range' })
+    expect(mpg.send.setFields).not.toHaveBeenCalled()
+  })
+  it('refuses the assistant login, even on a field and book it could otherwise see', async () => {
+    const ASSISTANT = '00000000-0000-4000-8000-0000000000a1'
+    const res = await go(req('c-mpg', { Software: 'Toast' }, 46), { userId: ASSISTANT, role: 'assistant' })
+    expect(res.body).toMatchObject({ status: 'refused', error: 'The assistant login cannot do that' })
+    expect(mpg.send.setFields).not.toHaveBeenCalled()
+  })
+  it('403s someone who is not the owner or the assistant', async () => {
+    expect((await go(req('c-mpg', { Software: 'Toast' }, 47), { userId: 'someone-else' })).http).toBe(403)
+    expect(mpg.send.setFields).not.toHaveBeenCalled()
+  })
+  it('refuses when write-back is off for MPG', async () => {
+    db.tables.settings[0].value = { bay: true, mpg: false }
+    expect((await go(req('c-mpg', { Software: 'Toast' }, 48))).body).toEqual({ status: 'refused', error: 'Write-back is off for MPG' })
+    expect(mpg.send.setFields).not.toHaveBeenCalled()
+  })
+})

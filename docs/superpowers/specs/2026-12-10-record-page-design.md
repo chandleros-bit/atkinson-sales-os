@@ -55,7 +55,7 @@ One component, `RecordPage`, configured per business the way `Contacts.jsx` uses
 
 ### Next step card
 
-The dark card style from Workbench v2 Next up. Shows the next open task or cadence step, how overdue it is, and three actions: **Call now**, **Tomorrow** (snooze to tomorrow 9 AM), **Done**. Done runs the same outcome flow as Today (Talked, Voicemail, No answer, Bad number; see the Today spec section 5). With no open next step, the card reads "No next step" in amber with an **Add one** button, because a deal without a next step is the one that slips.
+The dark card style from Workbench v2 Next up. Shows the next open task or cadence step, how overdue it is, and three actions: **Call now**, **Tomorrow** (snooze to tomorrow 9 AM), **Done**. Done runs the same outcome flow as Today (Talked, Voicemail, No answer, Bad number; see the Today spec section 5). Here Bad number only logs the call with no follow-up; flagging the number so the queue and dialer skip it comes with the Today plan (owner decision 2026-12-14). With no open next step, the card reads "No next step" in amber with an **Add one** button, because a deal without a next step is the one that slips.
 
 ### Stage track
 

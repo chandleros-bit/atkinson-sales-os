@@ -44,3 +44,11 @@ describe('titles after the slim-down', () => {
     expect(pageTitle(path)).toBe(title)
   })
 })
+
+describe('the record page title', () => {
+  it('names a person page without taking the People tabs', () => {
+    expect(pageTitle('/people/0b9a3c2e-1f5d-4a8b-9c7e-2d4f6a8b0c1e')).toBe('Person')
+    expect(pageTitle('/people/borrowers')).toBe('Borrowers')
+    expect(pageTitle('/people/activity')).toBe('Activity')
+  })
+})

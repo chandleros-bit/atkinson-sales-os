@@ -7,7 +7,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase, isDemoMode } from './supabase'
 
-export const AGENT_LABEL = { buyer_agent: "Buyer's agent", seller_agent: "Seller's agent" }
+import { AGENT_LABEL } from './agentLabels'
+export { AGENT_LABEL }
 const ORDER = { buyer_agent: 0, seller_agent: 1 }
 // crm-action pulls at most this many borrowers per call.
 const MAX_IDS = 25

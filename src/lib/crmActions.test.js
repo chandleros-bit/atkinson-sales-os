@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   OUTCOMES,
   followUpDate,
+  offWeekend,
   defaultNextStep,
   needsNextStepPrompt,
   callStageAdvance,
@@ -20,6 +21,15 @@ import {
 
 // 2026-10-16 is a Friday.
 const at = (iso) => new Date(iso)
+
+describe('offWeekend', () => {
+  it('moves Saturday and Sunday to Monday, leaves weekdays alone', () => {
+    expect(offWeekend(at('2026-10-17T10:00:00'))).toBe('2026-10-19') // Sat -> Mon
+    expect(offWeekend(at('2026-10-18T10:00:00'))).toBe('2026-10-19') // Sun -> Mon
+    expect(offWeekend(at('2026-10-16T10:00:00'))).toBe('2026-10-16') // Fri stays
+    expect(offWeekend(at('2026-10-19T23:30:00'))).toBe('2026-10-19') // Mon late stays
+  })
+})
 
 describe('followUpDate', () => {
   it('returns today for "today", weekend included', () => {
@@ -363,5 +373,23 @@ describe('promote_prospect', () => {
   })
   it('gives a fresh client_action_id each call', () => {
     expect(buildActionRequest(base).client_action_id).not.toBe(buildActionRequest(base).client_action_id)
+  })
+})
+
+describe('set_fields', () => {
+  it('builds the request', () => {
+    const r = buildActionRequest({ action: 'set_fields', contactId: 'c1', fields: { Software: 'Toast' } })
+    expect(r).toMatchObject({ action: 'set_fields', contact_id: 'c1', payload: { fields: { Software: 'Toast' } } })
+  })
+  it('refuses an empty save', () => {
+    expect(() => buildActionRequest({ action: 'set_fields', contactId: 'c1', fields: {} })).toThrow('Nothing to save')
+  })
+  it('refuses a number that is not finite (NaN would clear the field)', () => {
+    expect(() => buildActionRequest({ action: 'set_fields', contactId: 'c1', fields: { Monthly_Volume_1: NaN } })).toThrow(/Monthly_Volume_1/)
+    expect(() => buildActionRequest({ action: 'set_fields', contactId: 'c1', fields: { Monthly_Volume_1: Infinity } })).toThrow(/Monthly_Volume_1/)
+    expect(buildActionRequest({ action: 'set_fields', contactId: 'c1', fields: { Monthly_Volume_1: 0 } }).payload.fields).toEqual({ Monthly_Volume_1: 0 })
+  })
+  it('summarizes a saved fact', () => {
+    expect(summarizeResult({ status: 'ok', results: [{ step: 'set_fields', ok: true }] }, 'mpg').text).toBe('Facts saved in Zoho')
   })
 })

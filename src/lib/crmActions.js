@@ -16,7 +16,7 @@ export const FOLLOW_UP_PRESETS = [
   { key: 'pick', label: 'Pick a date' },
 ]
 
-const ACTIONS = new Set(['log_call', 'add_note', 'create_task', 'complete_task', 'push_task', 'set_stage', 'set_temperature', 'create_contact', 'promote_prospect'])
+const ACTIONS = new Set(['log_call', 'add_note', 'create_task', 'complete_task', 'push_task', 'set_stage', 'set_temperature', 'set_fields', 'create_contact', 'promote_prospect'])
 
 const pad = (n) => String(n).padStart(2, '0')
 
@@ -31,6 +31,14 @@ function addDays(d, n) {
   return out
 }
 
+// YYYY-MM-DD of d, or of the Monday after if d is a Saturday or Sunday.
+export function offWeekend(d) {
+  const day = d.getDay() // 0 Sun .. 6 Sat
+  if (day === 6) return localDateKey(addDays(d, 2))
+  if (day === 0) return localDateKey(addDays(d, 1))
+  return localDateKey(d)
+}
+
 // preset: 'today' | 'tomorrow' | 'in3' | 'nextMonday' | 'pick'. "Tomorrow" on
 // a Friday, Saturday or Sunday lands on Monday. "Next Monday" on a Monday is a
 // week out. "Today" is today, weekend or not.
@@ -38,13 +46,8 @@ export function followUpDate(preset, now = new Date(), picked) {
   switch (preset) {
     case 'today':
       return localDateKey(now)
-    case 'tomorrow': {
-      const t = addDays(now, 1)
-      const day = t.getDay() // 0 Sun .. 6 Sat
-      if (day === 6) return localDateKey(addDays(t, 2))
-      if (day === 0) return localDateKey(addDays(t, 1))
-      return localDateKey(t)
-    }
+    case 'tomorrow':
+      return offWeekend(addDays(now, 1))
     case 'in3':
       return localDateKey(addDays(now, 3))
     case 'nextMonday': {
@@ -195,6 +198,15 @@ export function buildActionRequest(form) {
       payload: { due_date: form.dueDate, title: trimmed(form.title) || 'Follow up', type: form.type || 'Follow Up' },
     }
   }
+  if (action === 'set_fields') {
+    const fields = form.fields || {}
+    if (!Object.keys(fields).length) throw new Error('Nothing to save')
+    // NaN would go out as JSON null and clear the field.
+    for (const [k, v] of Object.entries(fields)) {
+      if (typeof v === 'number' && !Number.isFinite(v)) throw new Error(`${k} is not a valid number`)
+    }
+    return { ...base, contact_id: form.contactId, payload: { fields } }
+  }
   if (action === 'complete_task') return { ...base, task_id: form.taskId, payload: {} }
   if (action === 'create_contact') {
     if (!['bay', 'mpg'].includes(form.businessId)) throw new Error('Pick Bayway or MPG')
@@ -258,6 +270,7 @@ const DONE = {
   push_task: 'task moved',
   set_stage: 'stage moved',
   set_temperature: 'temperature saved',
+  set_fields: 'facts saved',
   create_contact: 'lead created',
 }
 const LABEL = {
@@ -268,6 +281,7 @@ const LABEL = {
   push_task: 'Moving the task',
   set_stage: 'Moving the stage',
   set_temperature: 'Temperature tag',
+  set_fields: 'Save to Zoho',
   create_contact: 'Creating the lead',
 }
 

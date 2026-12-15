@@ -26,6 +26,9 @@ describe('peopleHref', () => {
   it('stays put when already inside People', () => {
     for (const p of ['/people/merchants', '/people/partners', '/mpg/activity', '/bayway/activity']) expect(peopleHref(p)).toBe(p)
   })
+  it('points at /people from one person\'s record page, so People still goes somewhere', () => {
+    for (const p of ['/people/0b9a3c2e-1f5d-4a8b-9c7e-2d4f6a8b0c1e', '/people/d1']) expect(peopleHref(p)).toBe('/people')
+  })
   it('points at /people from anywhere else', () => {
     for (const p of ['/', '/pipeline', '/people', '/reports', '/bayway/loans']) expect(peopleHref(p)).toBe('/people')
   })

@@ -15,7 +15,7 @@ import { mapActivity as fubMapActivity } from '../_shared/fub-activity.ts'
 import { mapTask as fubMapTask } from '../_shared/fub-tasks.ts'
 import { getAccessToken, zohoGet, zohoSend, mapContact as zohoMapContact } from '../_shared/zoho.ts'
 import {
-  buildZohoCall, buildZohoNote, buildZohoTask, buildZohoTaskUpdate, buildZohoLead, zohoCreatedId,
+  buildZohoCall, buildZohoNote, buildZohoTask, buildZohoTaskUpdate, buildZohoLead, buildZohoLeadFields, zohoCreatedId,
 } from '../_shared/zoho-write.ts'
 import { mpgTarget, mpgTargetForStatus } from '../_shared/mpg-stages.ts'
 import { findLeadsQuery, matchLeads, buildPromotedLead } from '../_shared/zoho-leads.ts'
@@ -238,6 +238,11 @@ export function zohoAdapter(env, { db = null } = {}) {
       // Only ever sets Open, on an "Initial lead" being linked.
       setLeadOpen: async ({ externalId }) => {
         await send('PUT', `Leads/${externalId}`, { data: [{ Lead_Status: 'Open' }] })
+        return { id: String(externalId) }
+      },
+      // Record page facts (spec 2026-12-10 record page): a few Lead fields.
+      setFields: async ({ externalId, fields }) => {
+        await send('PUT', `Leads/${externalId}`, buildZohoLeadFields(fields))
         return { id: String(externalId) }
       },
     },

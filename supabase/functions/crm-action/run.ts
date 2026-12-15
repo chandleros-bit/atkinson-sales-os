@@ -18,6 +18,7 @@ import { isStageTarget } from '../_shared/bay-stages.ts'
 import { isMpgStageTarget } from '../_shared/mpg-stages.ts'
 import { mapRelationship } from '../_shared/fub-relationships.ts'
 import { isExcludedLead } from '../_shared/zoho.ts'
+import { buildZohoLeadFields } from '../_shared/zoho-write.ts'
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const SOURCE_FOR = { bay: 'fub', mpg: 'zoho' }
@@ -215,6 +216,14 @@ function preflight(req, target) {
   }
   if (TASK_ACTIONS.has(req.action) && task?.is_completed) return 'Task is already completed'
   if (req.action === 'log_call' && task?.is_completed) return 'That task is already completed'
+  if (req.action === 'set_fields') {
+    if (businessId !== 'mpg') return 'Facts write back for MPG only'
+    try {
+      buildZohoLeadFields(req.payload?.fields)
+    } catch (e) {
+      return msg(e)
+    }
+  }
   if (req.action === 'set_stage') return stageRefusal(businessId, contact, req.payload?.target)
   if (req.action === 'set_temperature') {
     if (businessId !== 'bay') return 'Temperature tags are Bayway only; MPG temperature stays in the dashboard'
@@ -270,6 +279,8 @@ async function send(adapter, step, target) {
       return adapter.send.setStage({ externalId: contact.external_id, target: step.target })
     case 'set_temperature':
       return adapter.send.setTemperature({ externalId: contact.external_id, temperature: step.temperature })
+    case 'set_fields':
+      return adapter.send.setFields({ externalId: contact.external_id, fields: step.fields })
     case 'push_task':
       return adapter.send.pushTask({
         externalId: task.external_id, dueDate: step.dueDate,
@@ -306,7 +317,7 @@ async function mirror(db, adapter, step, out, target, now) {
     target.contact = data || null
     return
   }
-  if (step.step === 'set_stage' || step.step === 'set_temperature') {
+  if (step.step === 'set_stage' || step.step === 'set_temperature' || step.step === 'set_fields') {
     // Re-read the person and upsert it through the people sync's own mapper;
     // the stage trigger then records the move (stage_key / stage_since).
     const rec = await adapter.read.person(out.id)

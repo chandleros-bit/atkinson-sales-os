@@ -37,3 +37,15 @@ describe('deploy.json', () => {
     }
   })
 })
+
+describe('browser-called functions', () => {
+  it('answer the CORS preflight (withCors or an OPTIONS branch) when deploy.json says the app calls them', () => {
+    const appCalled = Object.entries(functions).filter(([, f]) => /\bapp\b|Run sync now/i.test(f.caller))
+    expect(appCalled.map(([n]) => n)).toEqual(expect.arrayContaining(['fub-sync', 'where-it-stands']))
+    expect(readFileSync(join(here, 'where-it-stands', 'index.ts'), 'utf8')).toMatch(/withCors\(/)
+    for (const [name] of appCalled) {
+      const src = readFileSync(join(here, name, 'index.ts'), 'utf8')
+      expect(/withCors\(|req\.method === 'OPTIONS'/.test(src), `${name} is called from the browser and must answer the CORS preflight`).toBe(true)
+    }
+  })
+})

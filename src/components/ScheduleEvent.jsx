@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Sheet, Chip, SubmitButton, inputCls, quickActionTone } from './QuickActions'
 import { showToast } from './Toaster'
+import Button from './ui/Button'
 import { useWritebackFlags, invokeCrmAction } from '../lib/writeback'
 import { CRM_LABEL, buildActionRequest, summarizeResult, localDateKey } from '../lib/crmActions'
 import {
@@ -199,13 +200,17 @@ const CalendarSvg = ({ size = 16 }) => (
 )
 
 // variant 'pill': labeled button (person sheet). 'icon': a small icon button (Contacts rows).
-export function ScheduleButton({ businessId, contactId, contactName, variant = 'pill', className = '' }) {
+export function ScheduleButton({ businessId, contactId, contactName, variant = 'pill', className = '', size }) {
   const [open, setOpen] = useState(false)
   const t = quickActionTone(businessId)
   if (!contactId || !['bay', 'mpg'].includes(businessId)) return null
   return (
     <>
-      {variant === 'icon' ? (
+      {variant === 'record' ? (
+        <Button variant="secondary" size={size} className={className} onClick={() => setOpen(true)} data-action="book">
+          Book
+        </Button>
+      ) : variant === 'icon' ? (
         <button
           type="button"
           aria-label={`Schedule call or meeting with ${contactName || 'contact'}`}

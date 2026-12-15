@@ -5,6 +5,7 @@
 // Spec: docs/superpowers/specs/2026-10-29-contact-events-design.md
 import { supabase, isDemoMode } from './supabase'
 import { localDateKey } from './crmActions'
+import { dueDayKey } from './tasks'
 
 export const KINDS = [
   { key: 'call', label: 'Call' },
@@ -120,13 +121,19 @@ export function toCalendarEvent(row) {
   }
 }
 
+// What a shown reminder is remembered by: the event and its start, so an
+// event moved to a new time (moveFollowUpEvent) reminds again.
+export const firedKey = (e) => `${e.id}@${e.starts_at}`
+
 // Scheduled events whose reminder window is open at `now`: from remind_min
-// before the start until REMIND_GRACE_MIN after it. firedIds: ids this browser
-// already showed (the reminded_at write may not have landed yet).
+// before the start until REMIND_GRACE_MIN after it. firedIds: firedKey()s this
+// browser already showed (the reminded_at write may not have landed yet). A
+// plain id, stored before keys carried the start, still counts as fired.
 export function dueReminders(rows, now = Date.now(), firedIds = new Set()) {
   const t = new Date(now).getTime()
   return (rows || []).filter((e) => {
-    if (e.status !== 'scheduled' || e.remind_min == null || e.reminded_at || firedIds.has(e.id)) return false
+    if (e.status !== 'scheduled' || e.remind_min == null || e.reminded_at) return false
+    if (firedIds.has(firedKey(e)) || firedIds.has(e.id)) return false
     const start = new Date(e.starts_at).getTime()
     return t >= start - e.remind_min * 60000 && t < start + REMIND_GRACE_MIN * 60000
   })
@@ -162,6 +169,50 @@ export async function fetchContactUpcoming(contactId, now = new Date()) {
 
 export async function insertContactEvent(row) {
   return supabase.from('contact_events').insert(row).select(COLUMNS).single()
+}
+
+// A timed reschedule (record page command box) moves the task's calendar entry
+// instead of adding a second one (owner, 2026-12-14). contact_events has no task
+// link, but followUpEventRow puts the task title in note, so the candidates are
+// this contact's scheduled follow_ups with that note, from the start of the
+// task's due day (dueAt, before the push; today when it has none). The one on
+// the due day wins, else the earliest after it; one before the due day is
+// never rewritten. RLS (0045, 0056, 0082) lets a user select and update only
+// her own rows: someone else's entry is never found, and an update that
+// changes no row inserts instead. A real update error is returned as is (no
+// insert, so no duplicate). gcal-push keys the Google event on the row id, so
+// the moved row updates its Google event in place.
+// row: a followUpEventRow. -> { data, error, moved }
+export async function moveFollowUpEvent(row, { dueAt, now = new Date() } = {}) {
+  if (row.note) {
+    const known = dueAt && !Number.isNaN(new Date(dueAt).getTime())
+    const dueDay = known ? dueDayKey(dueAt) : localDateKey(now)
+    const [y, m, d] = dueDay.split('-').map(Number)
+    const { data: found, error: findErr } = await supabase
+      .from('contact_events')
+      .select('id, starts_at')
+      .eq('contact_id', row.contact_id)
+      .eq('kind', 'follow_up')
+      .eq('status', 'scheduled')
+      .eq('note', row.note)
+      .gte('starts_at', new Date(y, m - 1, d).toISOString())
+      .order('starts_at', { ascending: true })
+      .limit(20)
+    const dayOf = (e) => localDateKey(new Date(e.starts_at))
+    const fromDue = (findErr ? [] : found || []).filter((e) => dayOf(e) >= dueDay).sort((p, q) => new Date(p.starts_at) - new Date(q.starts_at))
+    const pick = fromDue.find((e) => dayOf(e) === dueDay) || fromDue[0]
+    if (pick) {
+      const { data, error } = await supabase
+        .from('contact_events')
+        .update({ starts_at: row.starts_at, duration_min: row.duration_min, remind_min: row.remind_min, reminded_at: null })
+        .eq('id', pick.id)
+        .select(COLUMNS)
+      if (error) return { data: null, error, moved: false }
+      if (data?.length) return { data: data[0], error: null, moved: true }
+    }
+  }
+  const res = await insertContactEvent(row)
+  return { ...res, moved: false }
 }
 
 export async function setContactEventStatus(id, status) {

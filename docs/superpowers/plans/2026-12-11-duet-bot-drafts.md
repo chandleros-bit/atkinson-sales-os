@@ -8,7 +8,7 @@
 - **One quiet rule, shared by browser and edge function.** The pure quiet functions move to `supabase/functions/_shared/quiet-core.ts`; `src/lib/quiet.js` re-exports them, the same way `pipeline.js` already imports `bay-stages.ts`.
 - **A new edge function,** `quiet-publish`, computes the plan with pure helpers (`_shared/quiet-publish.ts`) and writes only the `CA` tag and field.
 - **Bot-draft notes** are recognized in `mapActivity` (`_shared/bot-draft.ts` parser), so every path that mirrors FUB notes agrees. `fub-activity-sync` inserts the drafts, idempotent on a generated `fub_note_id` column.
-- **Migrations:** 0089 (`bot_drafts.fub_note_id`, `v_enrich_progress`) and 0090 (the cron job).
+- **Migrations:** 0091 (`bot_drafts.fub_note_id`, `v_enrich_progress`) and 0092 (the cron job).
 
 **Spec:** `docs/superpowers/specs/2026-12-10-duet-bot-drafts-design.md` (visual notes and the routine text included). **Needs:**
 - the pipeline plan (`quiet.js`, `DEFAULT_RULES.quiet_days_by_stage`, migration 0084);
@@ -19,7 +19,7 @@
 - **FUB custom fields must be requested.** FUB only returns custom fields on `/people` when asked for `fields=allFields`. `fetchPeople` and `fetchPersonById` now ask, so `CA Enrich Status` / `CA Enrich Checked` (and the Database Opportunity Agent fields) land in `contacts.raw`.
 - **Field API names:**
   - `quiet-publish` looks up `CA Quiet Info` by its label through `GET /customFields`, so its API name doesn't matter.
-  - The enrichment view reads `customCAEnrichStatus` and `customCAEnrichChecked`, FUB's naming for those labels. Task 7 checks the real names after the fields are created, before 0089 is applied.
+  - The enrichment view reads `customCAEnrichStatus` and `customCAEnrichChecked`, FUB's naming for those labels. Task 7 checks the real names after the fields are created, before 0091 is applied.
 - **Bot notes are recognized where notes are mapped** (`mapActivity`): sync, crm-action mirrors and the contact card refresh all agree.
   - `external_id` stays `note-<id>`, so no path makes a second row.
   - Only `type` becomes `bot_note`.
@@ -41,7 +41,7 @@
 - **Create:** `supabase/functions/_shared/quiet-publish.ts`, `supabase/functions/_shared/quiet-publish.test.js`
 - **Create:**
   - `supabase/functions/quiet-publish/index.ts`
-  - `supabase/migrations/0089_bot_drafts_fub_note.sql`, `supabase/migrations/0090_quiet_publish_cron.sql`
+  - `supabase/migrations/0091_bot_drafts_fub_note.sql`, `supabase/migrations/0092_quiet_publish_cron.sql`
   - `src/lib/duetMigration.test.js`
 - **Modify:** `supabase/functions/deploy.json`
 - **Create:** `supabase/functions/_shared/bot-draft.ts`, `supabase/functions/_shared/bot-draft.test.js`
@@ -306,11 +306,11 @@ git commit -m "feat(duet): quiet-publish plan (CA tag and field only)"
 
 ---
 
-### Task 3: The `quiet-publish` function, migrations 0089 and 0090
+### Task 3: The `quiet-publish` function, migrations 0091 and 0092
 
 **Files:**
 - Create `supabase/functions/quiet-publish/index.ts`
-- Create `supabase/migrations/0089_bot_drafts_fub_note.sql`, `supabase/migrations/0090_quiet_publish_cron.sql`, `src/lib/duetMigration.test.js`
+- Create `supabase/migrations/0091_bot_drafts_fub_note.sql`, `supabase/migrations/0092_quiet_publish_cron.sql`, `src/lib/duetMigration.test.js`
 - Modify `supabase/functions/deploy.json`, `src/pages/SyncStatus.jsx`
 
 - [ ] **Step 1: Write the failing migration test** (`src/lib/duetMigration.test.js`)
@@ -322,19 +322,19 @@ import { fileURLToPath } from 'node:url'
 
 const read = (f) => readFileSync(fileURLToPath(new URL(`../../supabase/migrations/${f}`, import.meta.url)), 'utf8')
 
-describe('migrations 0089 and 0090', () => {
+describe('migrations 0091 and 0092', () => {
   it('makes FUB note ids unique on bot_drafts', () => {
-    const sql = read('0089_bot_drafts_fub_note.sql')
+    const sql = read('0091_bot_drafts_fub_note.sql')
     expect(sql).toMatch(/add column if not exists fub_note_id text generated always as \(meta->>'fub_note_id'\) stored/)
     expect(sql).toMatch(/create unique index if not exists bot_drafts_fub_note_id_key on public\.bot_drafts \(fub_note_id\)/)
   })
   it('adds the enrichment progress view', () => {
-    const sql = read('0089_bot_drafts_fub_note.sql')
+    const sql = read('0091_bot_drafts_fub_note.sql')
     expect(sql).toMatch(/create or replace view public\.v_enrich_progress\s+with \(security_invoker = on\)/)
     expect(sql).toMatch(/customCAEnrichChecked/)
   })
   it('schedules quiet-publish weekdays at 6:30 AM Central through invoke_edge', () => {
-    const sql = read('0090_quiet_publish_cron.sql')
+    const sql = read('0092_quiet_publish_cron.sql')
     expect(sql).toMatch(/'quiet-publish-weekdays'/)
     expect(sql).toMatch(/'30 12 \* \* 1-5'/)
     expect(sql).toMatch(/private\.invoke_edge/)
@@ -349,7 +349,7 @@ Expected: FAIL.
 
 - [ ] **Step 3: Write the migrations**
 
-`supabase/migrations/0089_bot_drafts_fub_note.sql`:
+`supabase/migrations/0091_bot_drafts_fub_note.sql`:
 
 ```sql
 -- Duet drafts through FUB (spec 2026-12-10 Duet). Drafts arrive as FUB notes;
@@ -381,7 +381,7 @@ select
   (select count(*) from pc, last where raw->>'customCAEnrichChecked' = last.d and lower(raw->>'customCAEnrichStatus') = 'needs title rep')::int as last_title_rep;
 ```
 
-`supabase/migrations/0090_quiet_publish_cron.sql`:
+`supabase/migrations/0092_quiet_publish_cron.sql`:
 
 ```sql
 -- quiet-publish weekdays at 12:30 UTC: 6:30 AM Central in winter (CST),
@@ -400,7 +400,7 @@ select cron.schedule(
 // Publishes Bayway quiet deals to FollowUpBoss for Claude Duet (spec
 // 2026-12-10 Duet, section 1): tag CA Quiet and field CA Quiet Info on quiet
 // contacts, removed when they're no longer quiet. Touches nothing else.
-// pg_cron weekdays 6:30 AM Central (migration 0090).
+// pg_cron weekdays 6:30 AM Central (migration 0092).
 import { serviceClient, logSync, fetchAll } from '../_shared/db.ts'
 import { denyUnlessCron } from '../_shared/cron-auth.ts'
 import { fubGet, fubSend } from '../_shared/fub.ts'
@@ -467,7 +467,7 @@ Expected: PASS.
 - [ ] **Step 6: Commit**
 
 ```bash
-git add supabase/functions/quiet-publish supabase/functions/deploy.json supabase/migrations/0089_bot_drafts_fub_note.sql supabase/migrations/0090_quiet_publish_cron.sql src/lib/duetMigration.test.js src/pages/SyncStatus.jsx
+git add supabase/functions/quiet-publish supabase/functions/deploy.json supabase/migrations/0091_bot_drafts_fub_note.sql supabase/migrations/0092_quiet_publish_cron.sql src/lib/duetMigration.test.js src/pages/SyncStatus.jsx
 git commit -m "feat(duet): quiet-publish to FUB, bot_drafts note id, enrichment view"
 ```
 
@@ -611,7 +611,7 @@ export function draftRow(d, { noteId, contact }) {
 
 ```ts
     // Duet's draft notes -> bot_drafts (spec 2026-12-10 Duet, section 3).
-    // Idempotent on fub_note_id (migration 0089).
+    // Idempotent on fub_note_id (migration 0091).
     const botNotes = rows.filter((r) => r.type === 'bot_note' && r.contact_id)
     if (botNotes.length) {
       const ids = [...new Set(botNotes.map((r) => r.contact_id))]
@@ -789,7 +789,7 @@ Expected: FAIL.
 
 ```js
 // Today's Bot block: Duet's past-client enrichment (v_enrich_progress,
-// migration 0089). Pure, plus one loader.
+// migration 0091). Pure, plus one loader.
 import { supabase, isDemoMode } from './supabase'
 
 const centralKey = (t) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' }).format(new Date(t))
@@ -867,8 +867,8 @@ account. Everything it writes is labeled CA.
    - the Database Opportunity Agent fields
 3. **Check their API names** with the FUB API (`GET /v1/customFields`).
    - `quiet-publish` finds `CA Quiet Info` by label, so its name doesn't matter.
-   - `v_enrich_progress` (migration 0089) reads `customCAEnrichStatus` and `customCAEnrichChecked`. If FUB named them differently, change those two names in 0089 before applying it.
-4. **Apply 0089 and 0090. Deploy** `quiet-publish`, `fub-activity-sync` and `fub-sync`. `fub-sync` now asks FUB for all fields, so custom fields reach Sales OS.
+   - `v_enrich_progress` (migration 0091) reads `customCAEnrichStatus` and `customCAEnrichChecked`. If FUB named them differently, change those two names in 0091 before applying it.
+4. **Apply 0091 and 0092. Deploy** `quiet-publish`, `fub-activity-sync` and `fub-sync`. `fub-sync` now asks FUB for all fields, so custom fields reach Sales OS.
 5. **Run quiet-publish once** from the SQL editor: `select private.invoke_edge('quiet-publish', 60000);`. Check:
    - a few quiet contacts now carry `CA Quiet` and a `CA Quiet Info` line in FUB;
    - Sync Status shows "Quiet deals to FUB".

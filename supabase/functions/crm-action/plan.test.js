@@ -2,6 +2,9 @@ import { describe, it, expect } from 'vitest'
 import { planSteps, shouldStop, overallStatus } from './plan.ts'
 
 describe('planSteps', () => {
+  it('plans one set_fields step', () => {
+    expect(planSteps({ action: 'set_fields', payload: { fields: { Software: 'Toast' } } })).toEqual([{ step: 'set_fields', fields: { Software: 'Toast' } }])
+  })
   it('orders a full Log call as call, complete, follow-up', () => {
     const steps = planSteps({
       action: 'log_call',

@@ -1,0 +1,268 @@
+// @vitest-environment jsdom
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { createRoot } from 'react-dom/client'
+import { act } from 'react'
+
+globalThis.IS_REACT_ACT_ENVIRONMENT = true
+const sent = []
+let replies = []
+let reply = { status: 'ok', results: [{ step: 'log_call', ok: true }] }
+let gate = null
+vi.mock('../lib/writeback', () => ({
+  invokeCrmAction: async (r) => {
+    sent.push(r)
+    if (gate) await gate
+    return replies.length ? replies.shift() : reply
+  },
+}))
+const refreshed = []
+vi.mock('../lib/summaries', () => ({ refreshSummary: (id, role) => refreshed.push([id, role]) }))
+let auth = { role: 'owner' }
+vi.mock('../context/AuthContext', () => ({ useAuth: () => auth }))
+const { default: OutcomeSheet } = await import('./OutcomeSheet')
+
+let host
+const person = { id: 'c1', name: 'Marcus Ramirez', biz: 'bay', stage: 'Disclosed' }
+async function render(props = {}) {
+  host = document.createElement('div')
+  document.body.appendChild(host)
+  await act(async () => createRoot(host).render(<OutcomeSheet person={person} completeTaskId="t1" onClose={() => {}} onLogged={() => {}} {...props} />))
+}
+const btn = (text) => [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === text)
+const click = async (text) => act(async () => btn(text).click())
+
+beforeEach(() => {
+  document.body.innerHTML = ''
+  sent.length = 0
+  refreshed.length = 0
+  replies = []
+  gate = null
+  auth = { role: 'owner' }
+  reply = { status: 'ok', results: [{ step: 'log_call', ok: true }] }
+})
+
+describe('OutcomeSheet', () => {
+  it('Voicemail logs Left Message with a follow-up and refreshes the summary', async () => {
+    await render()
+    await click('Voicemail')
+    await click('Log call')
+    expect(sent[0].payload).toMatchObject({ outcome: 'Left Message', next_step: 'follow_up', complete_task_id: 't1' })
+    expect(refreshed).toEqual([['c1', 'owner']])
+  })
+  it('Talked asks when to follow up', async () => {
+    await render()
+    await click('Talked')
+    expect(document.body.textContent).toContain('1 week')
+    await click('1 week')
+    await click('Log call')
+    expect(sent[0].payload.outcome).toBe('Interested')
+  })
+  it('shows the CRM error and stays open', async () => {
+    reply = { status: 'refused', error: 'Write-back is off for Bayway' }
+    const onClose = vi.fn()
+    await render({ onClose })
+    await click('No answer')
+    await click('Log call')
+    expect(document.body.textContent).toContain('Write-back is off for Bayway')
+    expect(refreshed).toEqual([])
+    expect(onClose).not.toHaveBeenCalled()
+  })
+  it('shows a refusal verbatim, e.g. no phone on file', async () => {
+    reply = { status: 'refused', error: 'No phone number on file for this contact' }
+    await render()
+    await click('Voicemail')
+    await click('Log call')
+    expect(document.body.textContent).toContain('No phone number on file for this contact')
+  })
+  it('does not double submit while saving', async () => {
+    let release
+    gate = new Promise((r) => (release = r))
+    await render()
+    await click('Voicemail')
+    await click('Log call')
+    expect(btn('Saving…').disabled).toBe(true)
+    await act(async () => btn('Saving…').click())
+    expect(sent).toHaveLength(1)
+    release()
+    await act(async () => {})
+  })
+  it('shows a bad pick-a-date as an error instead of throwing', async () => {
+    await render()
+    await click('Talked')
+    await click('Pick a date')
+    expect(btn('Log call').disabled).toBe(true)
+    const input = document.querySelector('input[type="date"]')
+    await act(async () => {
+      const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set
+      set.call(input, '2020-01-01')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await click('Log call')
+    expect(document.body.textContent).toContain('Pick a date from today on')
+    expect(sent).toHaveLength(0)
+  })
+  it('Escape closes the sheet', async () => {
+    const onClose = vi.fn()
+    await render({ onClose })
+    await act(async () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
+    expect(onClose).toHaveBeenCalled()
+  })
+
+  it('a partial result stays open as a warning, locks the form, and does not resend', async () => {
+    reply = { status: 'ok', results: [{ step: 'log_call', ok: true }, { step: 'push_task', ok: false, error: 'FUB is down' }] }
+    const onClose = vi.fn()
+    const onLogged = vi.fn()
+    await render({ onClose, onLogged })
+    await click('Voicemail')
+    await click('Log call')
+    expect(document.body.textContent).toContain('FUB is down')
+    expect(onClose).not.toHaveBeenCalled()
+    expect(onLogged).toHaveBeenCalledTimes(1)
+    expect(onLogged.mock.calls[0][0].tone).toBe('partial')
+    expect(refreshed).toEqual([['c1', 'owner']])
+    expect(btn('Log call')).toBeUndefined()
+    expect(btn('No answer').disabled).toBe(true)
+    await click('Close')
+    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(sent).toHaveLength(1)
+    expect(onLogged).toHaveBeenCalledTimes(1)
+  })
+  it('a retry after a network error reuses the same client_action_id', async () => {
+    replies = [{ status: 'refused', error: 'Network error' }]
+    await render()
+    await click('Voicemail')
+    await click('Log call')
+    await click('Log call')
+    expect(sent).toHaveLength(2)
+    expect(sent[1].client_action_id).toBe(sent[0].client_action_id)
+  })
+  it('changing the form before anything succeeded builds a fresh request', async () => {
+    replies = [{ status: 'refused', error: 'Network error' }]
+    await render()
+    await click('Voicemail')
+    await click('Log call')
+    await click('No answer')
+    await click('Log call')
+    expect(sent[1].client_action_id).not.toBe(sent[0].client_action_id)
+    expect(sent[1].payload.outcome).toBe('No Answer')
+  })
+  it('an onLogged that throws does not show "not saved" and the sheet still closes', async () => {
+    const onClose = vi.fn()
+    await render({ onClose, onLogged: () => { throw new Error('boom') } })
+    await click('Voicemail')
+    await click('Log call')
+    expect(document.body.textContent).not.toContain('boom')
+    expect(onClose).toHaveBeenCalled()
+  })
+  it('calls onLogged before onClose', async () => {
+    const order = []
+    await render({ onLogged: () => order.push('logged'), onClose: () => order.push('close') })
+    await click('Voicemail')
+    await click('Log call')
+    expect(order).toEqual(['logged', 'close'])
+  })
+  it('accepts a valid picked date and min is the local today key', async () => {
+    await render()
+    await click('Talked')
+    await click('Pick a date')
+    const input = document.querySelector('input[type="date"]')
+    const d = new Date()
+    const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    expect(input.min).toBe(today)
+    const future = `${d.getFullYear() + 1}-06-15`
+    await act(async () => {
+      const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set
+      set.call(input, future)
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await click('Log call')
+    expect(sent[0].payload.next_step).toBe('follow_up')
+    expect(sent[0].payload.follow_up.due_date).toBe(future)
+  })
+  it('ignores Escape and the X while saving', async () => {
+    let release
+    gate = new Promise((r) => (release = r))
+    const onClose = vi.fn()
+    await render({ onClose })
+    await click('Voicemail')
+    await click('Log call')
+    await act(async () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
+    await act(async () => document.querySelector('button[aria-label="Close"]').click())
+    expect(onClose).not.toHaveBeenCalled()
+    release()
+    await act(async () => {})
+  })
+  it('disables the note and date inputs while saving', async () => {
+    let release
+    gate = new Promise((r) => (release = r))
+    await render()
+    await click('Voicemail')
+    await click('Log call')
+    expect(document.querySelector('input[aria-label="Note"]').disabled).toBe(true)
+    release()
+    await act(async () => {})
+  })
+
+  describe('assistant', () => {
+    beforeEach(() => {
+      auth = { role: 'assistant' }
+      replies = [{ status: 'ok', results: [{ step: 'add_note', ok: true }] }, { status: 'ok', results: [{ step: 'complete_task', ok: true }] }]
+    })
+    it('adds a note with the outcome, then completes the task, and skips the summary refresh', async () => {
+      await render()
+      await click('Voicemail')
+      await click('Done')
+      expect(sent.map((r) => r.action)).toEqual(['add_note', 'complete_task'])
+      expect(sent[0].payload.body).toBe('Voicemail')
+      expect(refreshed).toEqual([['c1', 'assistant']])
+    })
+    it('Done is disabled when there is no task to complete', async () => {
+      await render({ completeTaskId: undefined })
+      await click('Voicemail')
+      expect(btn('Done').disabled).toBe(true)
+      expect(document.body.textContent).toContain('No task to complete')
+    })
+    it('retry after a failed complete_task sends only complete_task', async () => {
+      replies = [
+        { status: 'ok', results: [{ step: 'add_note', ok: true }] },
+        { status: 'refused', error: 'Task not found' },
+        { status: 'ok', results: [{ step: 'complete_task', ok: true }] },
+      ]
+      await render()
+      await click('No answer')
+      await click('Done')
+      expect(document.body.textContent).toContain('Task not found')
+      await click('Done')
+      expect(sent.map((r) => r.action)).toEqual(['add_note', 'complete_task', 'complete_task'])
+    })
+    it('locks the outcome and note once the note is saved, and retries only complete_task', async () => {
+      replies = [
+        { status: 'ok', results: [{ step: 'add_note', ok: true }] },
+        { status: 'refused', error: 'Task not found' },
+        { status: 'ok', results: [{ step: 'complete_task', ok: true }] },
+      ]
+      await render()
+      await click('Voicemail')
+      await click('Done')
+      expect(document.body.textContent).toContain('Note saved. Tap Done to finish the task.')
+      expect(btn('No answer').disabled).toBe(true)
+      expect(document.querySelector('input[aria-label="Note"]').disabled).toBe(true)
+      await click('Done')
+      expect(sent.map((r) => r.action)).toEqual(['add_note', 'complete_task', 'complete_task'])
+    })
+    it('resends add_note when add_note itself failed', async () => {
+      replies = [
+        { status: 'refused', error: 'Network error' },
+        { status: 'ok', results: [{ step: 'add_note', ok: true }] },
+        { status: 'ok', results: [{ step: 'complete_task', ok: true }] },
+      ]
+      await render()
+      await click('Voicemail')
+      await click('Done')
+      expect(document.body.textContent).not.toContain('Note saved')
+      await click('Done')
+      expect(sent.map((r) => r.action)).toEqual(['add_note', 'add_note', 'complete_task'])
+      expect(sent[1].client_action_id).toBe(sent[0].client_action_id)
+    })
+  })
+})

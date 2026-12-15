@@ -18,9 +18,10 @@ vi.mock('./NewMenu', () => ({ default: () => null }))
 vi.mock('./PostCallHost', () => ({ default: () => null }))
 vi.mock('./ReminderHost', () => ({ default: () => null }))
 vi.mock('./LogVisitHost', () => ({ default: () => null }))
-vi.mock('./PersonSheet', () => ({ PersonSheetHost: () => null }))
+vi.mock('./RecordHost', () => ({ RecordHost: () => null }))
 
 const { default: Layout } = await import('./Layout')
+const { showToast } = await import('./Toaster')
 
 let host
 async function render(path) {
@@ -84,5 +85,33 @@ describe('locked chip', () => {
   it('replaces the switch on People > Borrowers', async () => {
     await render('/people/borrowers')
     expect(host.querySelector('[data-locked-book="bay"]')).not.toBeNull()
+  })
+})
+
+describe('the record page (/people/:id)', () => {
+  const tabBar = () => host.querySelector('nav[aria-label="Tabs"]')
+  const toasts = () => host.querySelector('[data-toast]').parentElement
+  it('hides the phone tab bar there (the record has its own thumb bar)', async () => {
+    await render('/people/0b9a3c2e-1f5d-4a8b-9c7e-2d4f6a8b0c1e')
+    expect(tabBar()).toBeNull()
+  })
+  it('keeps the tab bar on the People tabs', async () => {
+    for (const p of ['/people/borrowers', '/people/merchants', '/people/partners', '/people/activity', '/people']) {
+      document.body.innerHTML = ''
+      await render(p)
+      expect(tabBar()).not.toBeNull()
+    }
+  })
+  it('lifts toasts above the thumb bar there while it shows (under 640px), back down from sm', async () => {
+    await render('/people/c1')
+    await act(async () => showToast({ tone: 'error', text: 'Not saved' }))
+    const cls = toasts().className.split(/\s+/)
+    expect(cls).toContain('bottom-[calc(88px+env(safe-area-inset-bottom))]')
+    expect(cls).toContain('sm:bottom-4')
+    expect(cls).not.toContain('md:bottom-4')
+    document.body.innerHTML = ''
+    await render('/pipeline')
+    await act(async () => showToast({ tone: 'error', text: 'Not saved' }))
+    expect(toasts().className).toContain('sm:bottom-4')
   })
 })

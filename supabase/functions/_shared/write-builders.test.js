@@ -1,8 +1,9 @@
 import { describe, it, expect } from 'vitest'
+import { MPG_FIELDS } from '../../../src/lib/recordFacts.js'
 import { buildFubCall, buildFubNote, buildFubTask, buildFubTaskUpdate, buildFubLeadEvent, FUB_OUTCOMES } from './fub-write.ts'
 import {
   buildZohoCall, buildZohoNote, buildZohoTask, buildZohoTaskUpdate,
-  zohoDuration, zohoDateTime, zohoCallResult, zohoCreatedId, buildZohoLead,
+  zohoDuration, zohoDateTime, zohoCallResult, zohoCreatedId, buildZohoLead, buildZohoLeadFields, ZOHO_LEAD_FIELDS,
 } from './zoho-write.ts'
 
 describe('buildFubCall', () => {
@@ -137,5 +138,66 @@ describe('buildZohoLead', () => {
     expect(buildZohoLead({ firstName: ' Ana ', lastName: 'Ruiz', company: ' Ruiz Deli ', phone: '', email: 'ana@example.com' })).toEqual({
       data: [{ First_Name: 'Ana', Last_Name: 'Ruiz', Company: 'Ruiz Deli', Email: 'ana@example.com', Lead_Status: 'Not Contacted' }],
     })
+  })
+})
+
+describe('buildZohoLeadFields', () => {
+  it('builds a Leads PUT body from the editable fields', () => {
+    expect(buildZohoLeadFields({ Monthly_Volume_1: 42000, Dual_Pricing: true, Current_Processor: 'Square', Software: ' Toast ', Statement_Status: null })).toEqual({
+      data: [{ Monthly_Volume_1: 42000, Dual_Pricing: true, Current_Processor: 'Square', Software: 'Toast', Statement_Status: null }],
+    })
+  })
+  it('lets the other fields be cleared with null, and a blank POS clears it', () => {
+    expect(buildZohoLeadFields({ Monthly_Volume_1: null, Current_Processor: null, Statement_Status: null, Software: '  ' }))
+      .toEqual({ data: [{ Monthly_Volume_1: null, Current_Processor: null, Statement_Status: null, Software: null }] })
+  })
+  it('does not clear Pricing: a Zoho checkbox has no empty state', () => {
+    expect(() => buildZohoLeadFields({ Dual_Pricing: null })).toThrow('Pricing must be Dual pricing or Standard')
+    expect(buildZohoLeadFields({ Dual_Pricing: false }).data[0].Dual_Pricing).toBe(false)
+  })
+  it('refuses anything else, and bad values', () => {
+    expect(() => buildZohoLeadFields({ Lead_Source: 'x' })).toThrow('Field not editable from Sales OS: Lead_Source')
+    expect(() => buildZohoLeadFields({ Lead_Status: 'Open' })).toThrow('Field not editable from Sales OS: Lead_Status')
+    expect(() => buildZohoLeadFields({ Monthly_Volume_1: -5 })).toThrow('Monthly_Volume_1 must be a number')
+    expect(() => buildZohoLeadFields({ Dual_Pricing: 'yes' })).toThrow('Pricing must be Dual pricing or Standard')
+    expect(() => buildZohoLeadFields({})).toThrow('Nothing to save')
+  })
+  it('takes a currency only as a real number, never a string, blank or junk', () => {
+    for (const bad of ['42000', '', ' ', NaN, Infinity, true, [], {}, -5]) {
+      expect(() => buildZohoLeadFields({ Monthly_Volume_1: bad })).toThrow('Monthly_Volume_1 must be a number')
+    }
+    expect(() => buildZohoLeadFields({ Monthly_Volume_1: 1e12 })).toThrow('Monthly_Volume_1 is out of range')
+    expect(buildZohoLeadFields({ Monthly_Volume_1: 0 }).data[0].Monthly_Volume_1).toBe(0)
+  })
+  it('takes a picklist only as one of its existing options (Zoho picklists are locked)', () => {
+    expect(() => buildZohoLeadFields({ Current_Processor: 'Fiserv' })).toThrow('Current_Processor is not one of the Zoho options')
+    expect(() => buildZohoLeadFields({ Statement_Status: 'Reviewed' })).toThrow('Statement_Status is not one of the Zoho options')
+    expect(() => buildZohoLeadFields({ Current_Processor: 5 })).toThrow('Current_Processor is not one of the Zoho options')
+    expect(buildZohoLeadFields({ Statement_Status: 'Uploaded' }).data[0].Statement_Status).toBe('Uploaded')
+  })
+  it('caps text and rejects non-text', () => {
+    expect(() => buildZohoLeadFields({ Software: 'x'.repeat(256) })).toThrow('Software is too long')
+    expect(() => buildZohoLeadFields({ Software: 12 })).toThrow('Software must be text')
+    expect(() => buildZohoLeadFields({ Software: { a: 1 } })).toThrow('Software must be text')
+    expect(buildZohoLeadFields({ Software: 'x'.repeat(255) }).data[0].Software).toHaveLength(255)
+  })
+  it('refuses a body that is not a plain object', () => {
+    for (const bad of [null, undefined, 'Software', ['Software'], 5]) {
+      expect(() => buildZohoLeadFields(bad)).toThrow('Nothing to save')
+    }
+  })
+  it('does not reach prototype keys', () => {
+    expect(() => buildZohoLeadFields(JSON.parse('{"__proto__":{"a":1}}'))).toThrow('Field not editable from Sales OS: __proto__')
+    expect(() => buildZohoLeadFields({ toString: 'x' })).toThrow('Field not editable from Sales OS: toString')
+  })
+  it('stays in step with the record page: same editable fields and picklist options', () => {
+    const page = MPG_FIELDS.filter((f) => !f.readOnly)
+    expect(Object.keys(ZOHO_LEAD_FIELDS).sort()).toEqual(page.map((f) => f.key).sort())
+    for (const f of page) {
+      if (f.type === 'bool') expect(ZOHO_LEAD_FIELDS[f.key]).toBe('bool')
+      else if (f.type === 'money') expect(ZOHO_LEAD_FIELDS[f.key]).toBe('number')
+      else if (f.options) expect(ZOHO_LEAD_FIELDS[f.key]).toEqual({ options: f.options })
+      else expect(ZOHO_LEAD_FIELDS[f.key]).toBe('text')
+    }
   })
 })

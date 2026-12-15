@@ -81,6 +81,9 @@ vi.mock('../lib/supabase', () => ({
   },
 }))
 vi.mock('../context/BusinessContext', () => ({ useBusiness: () => ({ biz: 'all', matches: () => true }) }))
+// A lead opens in the record page: the lanes hand its id to openPerson (RecordHost).
+const opened = []
+vi.mock('../lib/openPerson', () => ({ openPerson: (id) => opened.push(id), onOpenPerson: () => () => {} }))
 // The login's role: the owner unless a test signs in as the assistant.
 vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ role: globalThis.__role || 'owner' }) }))
 
@@ -101,6 +104,7 @@ class FakeSpeech {
 let mobile = false
 beforeEach(() => {
   document.body.innerHTML = ''
+  opened.length = 0
   invoke.mockReset()
   // Opening a lead card reads its CRM notes; answer that read instead of resolving undefined.
   invoke.mockResolvedValue({ data: { status: 'ok', results: [] }, error: null })
@@ -515,7 +519,7 @@ describe('Workbench', () => {
     await render()
     await act(async () => button(workItem('Gil Estimate'), 'Gil Estimate').click())
     await act(async () => {})
-    expect(document.querySelector('[role="dialog"][aria-label="Gil Estimate"]')).not.toBe(null)
+    expect(opened).toEqual(['e1'])
     // Applications get Mark reviewed, never a CRM Done.
     expect(button(workItem('Ivy Application'), 'Done')).toBe(undefined)
     expect(button(workItem('Ivy Application'), 'Mark reviewed')).not.toBe(undefined)

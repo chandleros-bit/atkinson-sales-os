@@ -194,6 +194,20 @@ describe('zohoAdapter', () => {
       ])
     })
 
+    it('setFields PUTs the fields to the lead', async () => {
+      globalThis.fetch = zohoFetch(response(200, { data: [{ status: 'success', details: { id: 'L7' } }] }))
+      expect(await zohoAdapter(env()).send.setFields({ externalId: 'L7', fields: { Software: ' Toast ', Monthly_Volume_1: 42000 } })).toEqual({ id: 'L7' })
+      const [url, init] = apiCall()
+      expect([String(url), init.method, JSON.parse(init.body)]).toEqual([
+        'https://www.zohoapis.com/crm/v2/Leads/L7', 'PUT', { data: [{ Software: 'Toast', Monthly_Volume_1: 42000 }] },
+      ])
+    })
+
+    it('setFields rejects a 200 response with a record-level error', async () => {
+      globalThis.fetch = zohoFetch(response(200, { data: [{ status: 'error', code: 'INVALID_DATA', message: 'invalid data', details: { api_name: 'Software' } }] }))
+      await expect(zohoAdapter(env()).send.setFields({ externalId: 'L7', fields: { Software: 'x' } })).rejects.toThrow(/INVALID_DATA/)
+    })
+
     it('findLeads throws on a 2xx COQL error body', async () => {
       globalThis.fetch = zohoFetch(response(200, { code: 'INVALID_QUERY', message: 'bad', status: 'error' }))
       await expect(zohoAdapter(env()).send.findLeads({ phoneKey: '5551234567', company: 'Acme' })).rejects.toThrow(/Zoho COQL -> INVALID_QUERY: bad/)
