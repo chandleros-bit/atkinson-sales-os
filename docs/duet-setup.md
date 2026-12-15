@@ -13,7 +13,7 @@ Everything it writes is labeled CA.
    - `CA Enrich Checked`
    - the Database Opportunity Agent fields
 3. **Check their API names** with `GET /v1/customFields`.
-   - `quiet-publish` finds `CA Quiet Info` by label, so its name doesn't matter. The name must be plain letters, digits and underscores; the function refuses anything else.
+   - `quiet-publish` finds `CA Quiet Info` by label, so any API name works as long as it is plain letters, digits and underscores (FUB's usual `customCAQuietInfo`); the function refuses anything else.
    - `v_enrich_progress` (migration 0091) reads `customCAEnrichStatus` and `customCAEnrichChecked`. If FUB named them differently, edit those two names in 0091 before applying it.
 4. **Apply migration 0091.** It adds the draft note id and the enrichment view. Don't apply 0092 yet.
 5. **Deploy.** Merging to main runs the "Deploy Supabase functions" workflow. This branch changes `_shared/`, so the workflow redeploys every function in `deploy.json`, not just the ones below. The ones that actually change behavior:
