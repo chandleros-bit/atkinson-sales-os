@@ -5,6 +5,7 @@ import { sortByAttention } from './overview'
 // Bayway columns, from the FUB tag mapping shared with crm-action
 // (docs/superpowers/specs/2026-10-19-bayway-stage-tags-design.md).
 import { BAY_STAGES, STAGE_TARGETS } from '../../supabase/functions/_shared/bay-stages.ts'
+import { LOST_WORDS } from '../../supabase/functions/_shared/quiet-core.ts'
 import { MPG_STAGES, MPG_STAGE_TARGETS } from '../../supabase/functions/_shared/mpg-stages.ts'
 
 export const LOAN_FLOW_ORDER = BAY_STAGES
@@ -14,18 +15,7 @@ export const LOAN_FLOW_ORDER = BAY_STAGES
 // statuses fall in alphabetically after these.
 export const MPG_LEAD_FLOW = MPG_STAGES
 
-export const LOST_KEYWORDS = [
-  'lost',
-  'dead',
-  'disengaged',
-  'withdrawn',
-  'denied',
-  'junk',
-  'unqualified',
-  'not qualified',
-  // MPG's Closed Non-Compatible.
-  'non-compatible',
-]
+export const LOST_KEYWORDS = LOST_WORDS
 
 export function isLostStage(stage) {
   const s = (stage || '').toLowerCase()
