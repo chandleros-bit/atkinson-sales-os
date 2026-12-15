@@ -1,61 +1,77 @@
 // Batches of 10 (spec 2026-12-10 Today, section 3). Pure. state:
-//   { day, n, keys, done, seen }
-// keys: the current batch; done: cleared today; seen: every key present when
-// the batch formed (an urgent item already waiting then is not an arrival).
+//   { day, done, views: { [view]: { n, keys, seen } } }
+// A view is the main queue or one saved list; each has its own batch slot, so
+// switching lists and back returns the same batch. done is shared by all views.
+//   keys: the view's current batch, stored in display order.
+//   seen: every key present when that batch formed. It resets with each new
+//         batch, so an urgent item that was snoozed at formation counts as an
+//         arrival when it returns.
+// An item that leaves the batch (snoozed, or done elsewhere) is pruned from
+// keys and waits for the next batch.
 // visible: visibleQueue() output (already ordered, done and snoozed removed).
 import { GROUP_RANK } from './todayQueue'
 
 export const BATCH_SIZE = 10
 
-const fresh = (day) => ({ day, n: 0, keys: [], done: [], seen: [] })
+const fresh = (day) => ({ day, done: [], views: {} })
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
+const rankOf = (item) => GROUP_RANK[item.group] ?? 99
 
-// A stored state is only trusted when it is for today and has its three lists;
-// anything else (old shape, hand-edited, half-written) starts the day over.
+// A stored state is only trusted when it is for today and has the current
+// shape; anything else (old shape, hand-edited, half-written) starts over.
 function usable(state, day) {
   if (!isObj(state) || state.day !== day) return null
-  if (!Array.isArray(state.keys) || !Array.isArray(state.done) || !Array.isArray(state.seen)) return null
+  if (!Array.isArray(state.done) || !isObj(state.views)) return null
   return state
 }
 
-export function resolveBatch(visible, state, day) {
+function usableView(v) {
+  if (!isObj(v) || !Array.isArray(v.keys) || !Array.isArray(v.seen)) return { n: 0, keys: [], seen: [] }
+  return { n: Number.isFinite(v.n) ? v.n : 0, keys: v.keys, seen: v.seen }
+}
+
+export function resolveBatch(visible, state, day, view = 'main') {
   const s = usable(state, day) || fresh(day)
-  const live = new Set(visible.map((i) => i.key))
-  let keys = s.keys.filter((k) => live.has(k))
-  let seen = s.seen
-  let n = Number.isFinite(s.n) ? s.n : 0
-  let arrivals = []
+  const v = usableView(s.views[view])
+  const byKey = new Map(visible.map((i) => [i.key, i]))
+  let keys = v.keys.filter((k) => byKey.has(k))
+  let seen = v.seen
+  let n = v.n
   if (keys.length) {
     const inBatch = new Set(keys)
     const seenSet = new Set(seen)
-    arrivals = visible.filter((i) => i.urgent && !inBatch.has(i.key) && !seenSet.has(i.key)).map((i) => i.key)
-    keys = [...keys, ...arrivals]
-    seen = [...seen, ...arrivals]
+    const arrivals = visible.filter((i) => i.urgent && !inBatch.has(i.key) && !seenSet.has(i.key))
+    // Top of their group. Walk backwards so arrivals keep their visible order.
+    for (const a of [...arrivals].reverse()) {
+      const at = keys.findIndex((k) => rankOf(byKey.get(k)) >= rankOf(a))
+      keys.splice(at === -1 ? keys.length : at, 0, a.key)
+    }
+    seen = [...seen, ...arrivals.map((i) => i.key)]
   } else if (visible.length) {
     keys = visible.slice(0, BATCH_SIZE).map((i) => i.key)
     seen = visible.map((i) => i.key)
     n += 1
   }
-  const inBatch = new Set(keys)
-  const fresher = new Set(arrivals)
-  const place = new Map(visible.map((i, idx) => [i.key, idx]))
-  const batch = visible
-    .filter((i) => inBatch.has(i.key))
-    .sort(
-      (a, b) =>
-        GROUP_RANK[a.group] - GROUP_RANK[b.group] ||
-        (fresher.has(b.key) ? 1 : 0) - (fresher.has(a.key) ? 1 : 0) ||
-        place.get(a.key) - place.get(b.key),
-    )
-  return { state: { day, n, keys, done: s.done, seen }, batch, n, left: visible.length, doneCount: s.done.length }
+  const batch = keys.map((k) => byKey.get(k))
+  // doneCount counts items cleared from Today in this browser today (all views).
+  return {
+    state: { day, done: s.done, views: { ...s.views, [view]: { n, keys, seen } } },
+    batch,
+    n,
+    left: visible.length,
+    doneCount: s.done.length,
+  }
 }
 
-// Marks a key done. It need not be in the batch (it may have been cleared from
-// a filtered view); done never holds a key twice.
+// Marks a key done everywhere. It need not be in any batch (it may have been
+// cleared from a filtered view); done never holds a key twice.
 export function markDone(state, key) {
-  const keys = Array.isArray(state?.keys) ? state.keys : []
   const done = Array.isArray(state?.done) ? state.done : []
-  return { ...state, keys: keys.filter((k) => k !== key), done: [...new Set([...done, key])] }
+  const views = {}
+  for (const [name, v] of Object.entries(isObj(state?.views) ? state.views : {})) {
+    views[name] = isObj(v) && Array.isArray(v.keys) ? { ...v, keys: v.keys.filter((k) => k !== key) } : v
+  }
+  return { ...state, done: [...new Set([...done, key])], views }
 }
 
 // Browser storage, per day; a failure just means the batch rebuilds.
