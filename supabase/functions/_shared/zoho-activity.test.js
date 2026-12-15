@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { mapActivity, occurredAt, snippet, contactExternalId, callDirection } from './zoho-activity.ts'
+import { mapActivity, occurredAt, snippet, contactExternalId, callDirection, mapZohoEmail, emailCheckList, emailOffDue, emailPassSkipped, myZohoEmailsFrom } from './zoho-activity.ts'
 
 describe('occurredAt', () => {
   it('prefers the call start time over created', () => {
@@ -132,5 +132,61 @@ describe('mapActivity', () => {
     expect(mapActivity({ id: 10, Parent_Id: { id: '77' }, $se_module: 'Contacts', Note_Content: 'x' }, 'note', contactIdByExternal).direction).toBe(null)
     expect(mapActivity({ id: 11, Who_Id: { id: '77' } }, 'call', contactIdByExternal).direction).toBe(null)
     expect(mapActivity({ id: 12, Who_Id: { id: '77' }, Call_Type: 'Inbound Call' }, 'call', contactIdByExternal).direction).toBe('inbound')
+  })
+})
+
+describe('Zoho emails', () => {
+  const mine = ['chandler@mediapaymentsgroup.com']
+  it('maps an email on a lead, with direction', () => {
+    expect(mapZohoEmail({ message_id: 'm1', sent: false, from: { email: 'owner@tacos.com' }, subject: 'Statements', time: '2026-12-09T15:00:00-06:00' }, 'c1', mine)).toEqual({
+      business_id: 'mpg', source_crm: 'zoho', external_id: 'email-m1', type: 'email', direction: 'inbound', contact_id: 'c1',
+      occurred_at: '2026-12-09T15:00:00-06:00', notes: 'Statements', raw: { message_id: 'm1', sent: false, from: { email: 'owner@tacos.com' }, subject: 'Statements', time: '2026-12-09T15:00:00-06:00' },
+    })
+    expect(mapZohoEmail({ message_id: 'm2', from: { email: 'Chandler@MediaPaymentsGroup.com' } }, 'c1', mine).direction).toBe('outbound')
+    expect(mapZohoEmail({}, 'c1', mine)).toBeNull()
+  })
+
+  it('direction fails safe: no sent flag and no list of his addresses -> null', () => {
+    expect(mapZohoEmail({ message_id: 'm3', from: { email: 'owner@tacos.com' } }, 'c1', []).direction).toBeNull()
+    expect(mapZohoEmail({ message_id: 'm4', from: { email: 'owner@tacos.com' } }, 'c1').direction).toBeNull()
+    expect(mapZohoEmail({ message_id: 'm5', sent: true }, 'c1', []).direction).toBe('outbound')
+    expect(mapZohoEmail({ message_id: 'm6', from: 'chandler@mediapaymentsgroup.com' }, 'c1', [' Chandler@MediaPaymentsGroup.com ']).direction).toBe('outbound')
+  })
+
+  it('reads his addresses from the secret', () => {
+    expect(myZohoEmailsFrom(() => 'A@x.com, b@y.com')).toEqual(['a@x.com', 'b@y.com'])
+    expect(myZohoEmailsFrom(() => undefined)).toEqual(['chandler@mediapaymentsgroup.com'])
+  })
+
+  it('picks which leads to check: Open and Submitted, plus recent early-stage leads, capped', () => {
+    const NOW = new Date('2026-12-10T15:00:00Z').getTime()
+    const recent = new Date(NOW - 5 * 86400000).toISOString()
+    const old = new Date(NOW - 90 * 86400000).toISOString()
+    const rows = [
+      { id: 'a', external_id: 'A', person_stage: 'Not Contacted', last_touch_at: old },
+      { id: 'b', external_id: 'B', person_stage: 'Initial Lead Follow Up', last_touch_at: recent },
+      { id: 'c', external_id: 'C', person_stage: 'Open', last_touch_at: old },
+      { id: 'd', external_id: 'D', person_stage: 'Submitted', last_touch_at: recent },
+      { id: 'e', external_id: 'E', person_stage: 'Approved', last_touch_at: recent },
+    ]
+    expect(emailCheckList(rows, NOW).map((r) => r.id)).toEqual(['d', 'c', 'b'])
+    expect(emailCheckList(rows, NOW, 2)).toHaveLength(2)
+  })
+
+  it('logs "email sync appears off" at most once a Central day', () => {
+    expect(emailOffDue(null, new Date('2026-12-10T15:00:00Z'))).toBe(true)
+    expect(emailOffDue('2026-12-10T14:00:00Z', new Date('2026-12-10T20:00:00Z'))).toBe(false)
+    expect(emailOffDue('2026-12-10T14:00:00Z', new Date('2026-12-11T07:00:00Z'))).toBe(true)
+  })
+
+  it('skips the per-lead pass for the rest of a Central day once sync was seen off', () => {
+    const off = { ran_at: '2026-12-10T14:00:00Z', message: 'Zoho email sync appears off' }
+    expect(emailPassSkipped(off, new Date('2026-12-10T20:00:00Z'))).toBe(true)
+    // 05:59 UTC on the 11th is still the 10th in Central
+    expect(emailPassSkipped(off, new Date('2026-12-11T05:59:00Z'))).toBe(true)
+    // next Central day: probe again
+    expect(emailPassSkipped(off, new Date('2026-12-11T07:00:00Z'))).toBe(false)
+    expect(emailPassSkipped({ ran_at: '2026-12-10T14:00:00Z', message: 'email:3' }, new Date('2026-12-10T20:00:00Z'))).toBe(false)
+    expect(emailPassSkipped(null, new Date('2026-12-10T20:00:00Z'))).toBe(false)
   })
 })

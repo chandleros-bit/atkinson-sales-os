@@ -76,3 +76,11 @@ no listable Zoho module and are out of scope.
 - First run is bounded to the last 90 days (via `If-Modified-Since` on
   `Modified_Time`); subsequent runs are incremental from the last successful run
   (`sync_log` source `zoho-activity`).
+
+## Emails (2026-12-11, spec 2026-12-10 Replies)
+
+Turn on email sync in Zoho CRM for the MPG inbox (Setup > Channels > Email > Email Configuration, connect chandler@mediapaymentsgroup.com; exact menu names vary by Zoho edition). Once it's on, `zoho-activity-sync` reads each checked lead's Emails list every 15 minutes: Open and Submitted leads always, Not Contacted and Initial Lead Follow Up leads touched in the last 30 days, at most 150 a run. With sync off, Sync Status shows "Zoho email sync appears off" once a day (not an error). Direction uses Zoho's `sent` flag, else `ZOHO_MY_EMAILS` (function secret, comma-separated, default chandler@mediapaymentsgroup.com). With no `sent` flag and no addresses the direction stays empty, and the reply rule ignores that email.
+
+**Guard while sync is off.** Checking 150 leads every 15 minutes would spend about 14,000 Zoho API calls a day on empty lists, out of the same daily credits the other Zoho syncs use. So once a run logs "Zoho email sync appears off" (`sync_log` source `zoho-email`), every later run that Central day skips the per-lead pass and shows `email:skipped (sync off)` in its `zoho-activity` line. The first run of each Central day checks again. After turning Zoho's email sync on, emails start landing from the first run of the next Central day; to start sooner, delete today's "appears off" row from `sync_log`. (Helper: `emailPassSkipped` in `_shared/zoho-activity.ts`.)
+
+VERIFY on the first run with sync on: the Emails list key (`email_related_list` in v2.1+) and the field names (`message_id`, `sent`, `from.email`, `time`, `subject`).

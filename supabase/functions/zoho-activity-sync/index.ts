@@ -1,4 +1,4 @@
-// Scheduled Zoho CRM (MPG) ACTIVITY sync (calls, meetings, notes). Separate
+// Scheduled Zoho CRM (MPG) ACTIVITY sync (calls, plus a per-lead emails pass). Separate
 // from zoho-sync / zoho-task-sync so it runs on its own cadence and logs its
 // own sync_log line ('zoho-activity'). Read-only against Zoho: only GETs, never
 // writes back. Until the ZOHO_CLIENT_ID / ZOHO_CLIENT_SECRET /
@@ -9,7 +9,17 @@
 import { serviceClient, logSync, fetchAll } from '../_shared/db.ts'
 import { denyUnlessCron } from '../_shared/cron-auth.ts'
 import { getAccessToken } from '../_shared/zoho.ts'
-import { fetchCalls, mapActivity } from '../_shared/zoho-activity.ts'
+import {
+  fetchCalls,
+  mapActivity,
+  fetchLeadEmails,
+  mapZohoEmail,
+  emailCheckList,
+  emailOffDue,
+  emailPassSkipped,
+  myZohoEmailsFrom,
+  EMAIL_OFF_MESSAGE,
+} from '../_shared/zoho-activity.ts'
 import { serveMonitored } from '../_shared/monitor.ts'
 
 const NINETY_DAYS_MS = 90 * 86_400_000
@@ -78,6 +88,58 @@ serveMonitored('zoho-activity-sync', async (req) => {
       }
     }
 
+    // Per-lead Emails pass (spec 2026-12-10 Replies). Zoho keeps email on each
+    // lead's Emails related list once Chandler turns on Zoho's email sync. The
+    // latest 'zoho-email' log row drives both the once-a-day "appears off" line
+    // and the guard: after today's probe found sync off, skip the pass (up to
+    // 150 API calls of empty lists) for the rest of the Central day.
+    // The 'zoho-email' line is written after the upsert (emailLog), so a failed
+    // upsert doesn't leave a line saying emails were stored.
+    let emailLog = null
+    try {
+      const { data: lastEmailLog } = await db
+        .from('sync_log')
+        .select('ran_at, message')
+        .eq('source', 'zoho-email')
+        .order('ran_at', { ascending: false })
+        .limit(1)
+        .maybeSingle()
+      if (emailPassSkipped(lastEmailLog, new Date())) {
+        counts.push('email:skipped (sync off)')
+      } else {
+        const leads = await fetchAll(() =>
+          db
+            .from('contacts')
+            .select('id, external_id, person_stage, last_touch_at')
+            .eq('business_id', 'mpg')
+            .eq('source_crm', 'zoho'),
+        )
+        const checks = emailCheckList(leads, Date.now())
+        const myEmails = myZohoEmailsFrom((k) => Deno.env.get(k))
+        // One email can sit on two leads' lists; a repeated external_id in one
+        // batch fails the whole upsert, so keep the first.
+        const seen = new Set()
+        let emailCount = 0
+        for (const l of checks) {
+          for (const rec of await fetchLeadEmails(apiHost, accessToken, l.external_id)) {
+            const row = mapZohoEmail(rec, l.id, myEmails)
+            if (!row || seen.has(row.external_id)) continue
+            seen.add(row.external_id)
+            rows.push(row)
+            emailCount += 1
+          }
+        }
+        counts.push(`email:${emailCount}`)
+        if (checks.length && emailCount === 0) {
+          if (emailOffDue(lastEmailLog?.ran_at || null)) emailLog = [0, EMAIL_OFF_MESSAGE]
+        } else if (emailCount) {
+          emailLog = [emailCount, `email:${emailCount}`]
+        }
+      }
+    } catch (e) {
+      skipped.push(`email (${String(e?.message || e).slice(0, 100)})`)
+    }
+
     if (rows.length) {
       const { error } = await db
         .from('activities')
@@ -85,6 +147,7 @@ serveMonitored('zoho-activity-sync', async (req) => {
       if (error) throw new Error(`activity upsert: ${error.message}`)
       upserted += rows.length
     }
+    if (emailLog) await logSync(db, 'zoho-email', 'ok', emailLog[0], emailLog[1])
 
     const summary = [counts.join(' '), skipped.length ? `skipped ${skipped.join('; ')}` : '']
       .filter(Boolean)
