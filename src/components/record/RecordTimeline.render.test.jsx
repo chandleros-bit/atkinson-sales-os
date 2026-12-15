@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // The record page's timeline and command box. The command box must never write
 // a stage itself: "move to <stage>" goes through crm-action set_stage.
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { createRoot } from 'react-dom/client'
 import { act } from 'react'
 import React from 'react'

@@ -26,9 +26,7 @@ const { factsFor } = await import('../../lib/recordFacts')
 const { stageTrack } = await import('../../lib/stageTrack')
 const { peopleFor } = await import('../../lib/recordState')
 
-const DAY = 86400000
 const NOW = Date.parse('2026-12-14T18:00:00Z')
-const ago = (n) => new Date(NOW - n * DAY).toISOString()
 
 let host
 async function render(el) {
