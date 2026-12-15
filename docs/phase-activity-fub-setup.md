@@ -45,15 +45,15 @@ On the first live run, confirm against your account and adjust if needed:
 - **Contact link:** activities resolve their contact via `personId`. If your
   payloads nest it differently, extend `mapActivity`'s `personId` lookup.
 
-### Texts and emails are omitted (confirmed on the live account)
+### Texts and emails are fetched per person
 
 FollowUpBoss will not list `/textMessages` or `/emails` account-wide — both
-return `400` demanding a per-person filter (`personId`/`threadId`/etc.). The
-sync fetches each type in its own try/catch, so these two are **skipped** (with
-the reason recorded in `sync_log.message` under `skipped ...`) while
-`/calls`, `/notes`, and `/appointments` — which do list globally — flow into
-the feed. Adding texts/emails later means either per-contact fetching or a
-FollowUpBoss webhook; it's deliberately out of the current scope.
+return `400` demanding a per-person filter (`personId`/`threadId`/etc.). So
+both are fetched per contact, by `personId`, in the email pass (recent
+contacts every run, plus the wide round every 15 minutes). `/calls`, `/notes`
+and `/appointments` still list globally. A failed text fetch is counted
+(`text: N contacts failed (...)` in `sync_log.message`) but never holds the
+email round. The log line shows `text:N` next to `email:N`.
 
 ## Notes
 
