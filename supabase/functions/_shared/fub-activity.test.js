@@ -204,6 +204,7 @@ describe('nextEmailPassState', () => {
 it('summarizes failed contacts in one line', () => {
   expect(failureSummary([])).toBeNull()
   expect(failureSummary([new Error('FUB GET /emails -> 500'), new Error('x')])).toBe('email: 2 contacts failed (FUB GET /emails -> 500)')
+  expect(failureSummary([new Error('FUB GET /textMessages -> 400')], 'text')).toBe('text: 1 contact failed (FUB GET /textMessages -> 400)')
 })
 
 it('recognizes an email webhook event', () => {

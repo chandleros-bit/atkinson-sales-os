@@ -9,7 +9,7 @@ import { fetchPersonById } from '../_shared/fub.ts'
 import { myFubUserId, unresolvedPersonIds, keepActivityRecord } from '../_shared/fub-owner.ts'
 import {
   fetchCalls,
-  fetchTexts,
+  fetchTextsForContact,
   fetchNotes,
   fetchAppointments,
   fetchEmailsForContact,
@@ -83,11 +83,11 @@ serveMonitored('fub-activity-sync', async (req) => {
 
     // Each activity type is fetched independently so one endpoint's failure
     // can't abort the rest. Some FUB list endpoints can't be listed globally
-    // (e.g. /textMessages requires a personId filter and 400s otherwise) — we
+    // (/emails and /textMessages require a personId filter and 400s otherwise);
+    // those are fetched per contact in the pass below. We
     // skip those and record which ones in the sync_log message.
     const fetchers = [
       ['call', fetchCalls],
-      ['text', fetchTexts],
       ['note', fetchNotes],
       ['appointment', fetchAppointments],
     ]
@@ -176,7 +176,11 @@ serveMonitored('fub-activity-sync', async (req) => {
       }
       const plan = emailPassPlan({ recent, active, withTasks, emailed, since, pass, now: passStart })
       let emailCount = 0
+      let textCount = 0
       const errors = []
+      // Text failures are counted on their own and never hold the email round:
+      // texts are a side passenger on this pass.
+      const textErrors = []
       // One contact's failure doesn't stop the pass; it's counted instead.
       const fetchOne = async (c) => {
         try {
@@ -190,6 +194,17 @@ serveMonitored('fub-activity-sync', async (req) => {
         } catch (e) {
           // A person gone from FUB has nothing to fetch; anything else counts.
           if (!isNotFoundError(e)) errors.push(e)
+        }
+        try {
+          const texts = await fetchTextsForContact(c.external_id, c.since)
+          for (const rec of texts) {
+            const row = mapActivity(rec, 'text', contactIdByExternal, { myEmails })
+            if (!row.contact_id) row.contact_id = c.id
+            rows.push(row)
+          }
+          textCount += texts.length
+        } catch (e) {
+          if (!isNotFoundError(e)) textErrors.push(e)
         }
       }
       // Recent contacts first and always: their window is lost if skipped.
@@ -209,8 +224,11 @@ serveMonitored('fub-activity-sync', async (req) => {
       passState = nextEmailPassState({ prev: pass, wide: plan.wide, now: passStart, finished, lastId, failed: errors.length > 0 })
       const wideNote = plan.wide ? ` (wide ${plan.recent.length + done}/${plan.recent.length + plan.wideQueue.length}${finished ? '' : ', continues'})` : ''
       counts.push(`email:${emailCount}${wideNote}`)
+      counts.push(`text:${textCount}`)
       const failures = failureSummary(errors)
       if (failures) skipped.push(failures)
+      const textFailures = failureSummary(textErrors, 'text')
+      if (textFailures) skipped.push(textFailures)
     } catch (e) {
       skipped.push(`email (${String(e?.message || e).slice(0, 100)})`)
     }

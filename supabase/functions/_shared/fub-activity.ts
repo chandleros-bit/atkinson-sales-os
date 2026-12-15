@@ -37,7 +37,6 @@ async function fubListActivity(path, listKeys, sinceIso, extraParams = {}) {
 }
 
 export const fetchCalls = (since) => fubListActivity('/calls', ['calls'], since)
-export const fetchTexts = (since) => fubListActivity('/textMessages', ['textMessages', 'textmessages'], since)
 export const fetchNotes = (since) => fubListActivity('/notes', ['notes'], since)
 export const fetchAppointments = (since) => fubListActivity('/appointments', ['appointments'], since)
 
@@ -49,6 +48,12 @@ export const fetchEmails = (since) => fubListActivity('/emails', ['emails', 'ema
 // See docs/phase-priority-leads-setup.md.
 export const fetchEmailsForContact = (personId, since) =>
   fubListActivity('/emails', ['emails', 'emailEvents'], since, { personId })
+
+// Texts don't list account-wide either: FUB 400s "personId, threadId, phone,
+// toNumber, fromNumber, ..." without one of those filters. So texts ride along
+// with the per-contact email pass, by personId.
+export const fetchTextsForContact = (personId, since) =>
+  fubListActivity('/textMessages', ['textMessages', 'textmessages'], since, { personId })
 
 // --- Pure mapping helpers (unit-tested) ------------------------------------
 
@@ -247,10 +252,10 @@ export function nextEmailPassState({ prev = null, wide, now = Date.now(), finish
 export const isNotFoundError = (e) => / -> 404\b/.test(String(e?.message || ''))
 
 // One skipped-line entry for every contact fetch that failed in a pass.
-export function failureSummary(errors) {
+export function failureSummary(errors, kind = 'email') {
   if (!errors.length) return null
   const first = String(errors[0]?.message || errors[0]).slice(0, 100)
-  return `email: ${errors.length} contact${errors.length === 1 ? '' : 's'} failed (${first})`
+  return `${kind}: ${errors.length} contact${errors.length === 1 ? '' : 's'} failed (${first})`
 }
 
 export const isEmailEvent = (event) => /^emails(Created|Updated)$/i.test(String(event || ''))
