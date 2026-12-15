@@ -19,6 +19,14 @@ const refreshed = []
 vi.mock('../lib/summaries', () => ({ refreshSummary: (id, role) => refreshed.push([id, role]) }))
 let auth = { role: 'owner' }
 vi.mock('../context/AuthContext', () => ({ useAuth: () => auth }))
+const flagged = []
+let flagReply = { error: null }
+vi.mock('../lib/badNumbers', () => ({
+  flagBadNumber: async (id, phone) => {
+    flagged.push([id, phone])
+    return flagReply
+  },
+}))
 const { default: OutcomeSheet, OutcomeForm } = await import('./OutcomeSheet')
 
 let host
@@ -35,6 +43,8 @@ beforeEach(() => {
   document.body.innerHTML = ''
   sent.length = 0
   refreshed.length = 0
+  flagged.length = 0
+  flagReply = { error: null }
   replies = []
   gate = null
   auth = { role: 'owner' }
@@ -48,6 +58,48 @@ describe('OutcomeSheet', () => {
     await click('Log call')
     expect(sent[0].payload).toMatchObject({ outcome: 'Left Message', next_step: 'follow_up', complete_task_id: 't1' })
     expect(refreshed).toEqual([['c1', 'owner']])
+  })
+  it('Bad number flags the number with the phone, then closes', async () => {
+    const onClose = vi.fn()
+    await render({ person: { ...person, phone: '(913) 713-5946' }, onClose })
+    await click('Bad number')
+    await click('Log call')
+    expect(sent[0].payload.outcome).toBe('Bad Number')
+    expect(flagged).toEqual([['c1', '(913) 713-5946']])
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+  it('other outcomes do not flag the number', async () => {
+    await render()
+    await click('No answer')
+    await click('Log call')
+    expect(sent).toHaveLength(1)
+    expect(flagged).toEqual([])
+  })
+  it('a Bad number the CRM refused, or only partly saved, does not flag', async () => {
+    reply = { status: 'refused', error: 'Write-back is off for Bayway' }
+    await render()
+    await click('Bad number')
+    await click('Log call')
+    expect(flagged).toEqual([])
+    document.body.innerHTML = ''
+    reply = { status: 'ok', results: [{ step: 'log_call', ok: true }, { step: 'complete_task', ok: false, error: 'FUB is down' }] }
+    await render()
+    await click('Bad number')
+    await click('Log call')
+    expect(document.body.textContent).toContain('FUB is down')
+    expect(flagged).toEqual([])
+  })
+  it('a failed flag write does not undo or block the logged call', async () => {
+    flagReply = { error: new Error('bad_numbers down') }
+    const onClose = vi.fn()
+    const onLogged = vi.fn()
+    await render({ onClose, onLogged })
+    await click('Bad number')
+    await click('Log call')
+    expect(flagged).toHaveLength(1)
+    expect(onLogged).toHaveBeenCalledTimes(1)
+    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(document.querySelector('[role="alert"]')).toBe(null)
   })
   it('Talked asks when to follow up', async () => {
     await render()
@@ -328,6 +380,13 @@ describe('OutcomeSheet', () => {
       expect(sent.map((r) => r.action)).toEqual(['add_note', 'complete_task'])
       expect(sent[0].payload.body).toBe('Voicemail')
       expect(refreshed).toEqual([['c1', 'assistant']])
+    })
+    it('her Bad number is a note, so it does not flag the number', async () => {
+      await render()
+      await click('Bad number')
+      await click('Done')
+      expect(sent.map((r) => r.action)).toEqual(['add_note', 'complete_task'])
+      expect(flagged).toEqual([])
     })
     it('Done is disabled when there is no task to complete', async () => {
       await render({ completeTaskId: undefined })

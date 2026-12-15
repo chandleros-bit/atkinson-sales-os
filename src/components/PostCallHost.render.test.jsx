@@ -21,6 +21,13 @@ vi.mock('../lib/writeback', () => ({
   },
 }))
 vi.mock('./Toaster', () => ({ showToast: (t) => toasts.push(t) }))
+const flagged = []
+vi.mock('../lib/badNumbers', () => ({
+  flagBadNumber: async (id, phone) => {
+    flagged.push([id, phone])
+    return { error: null }
+  },
+}))
 
 // The lead's stage and logged calls (v_dial_contacts) and the open-task lookup.
 const db = { stage: 'New Lead', book: 'bay', calls: 0, task: null }
@@ -72,6 +79,7 @@ function tapCall() {
 beforeEach(async () => {
   sent.length = 0
   toasts.length = 0
+  flagged.length = 0
   visibility = 'visible'
   db.stage = 'New Lead'
   db.book = 'bay'
@@ -147,6 +155,14 @@ describe('PostCallHost', () => {
     expect(toasts[0].tone).toBe('ok')
     expect(dialog()).toBe(null)
     expect(window.localStorage.getItem('os.pendingCall')).toBe(null)
+  })
+
+  it('Bad number flags the number that was called', async () => {
+    await openSheet()
+    await act(async () => buttonNamed('Bad number').click())
+    await act(async () => buttonNamed('Log call').click())
+    expect(sent[0].payload.outcome).toBe('Bad Number')
+    expect(flagged).toEqual([['c1', '9137135946']])
   })
 
   it('adds the opened text under the note, and survives a trip to Messages', async () => {

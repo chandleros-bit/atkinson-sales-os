@@ -125,7 +125,7 @@ function PostCallSheet({ call, onClose }) {
         <>
           {info.task && <div className="mb-3 text-caption text-dim">Completes: {info.task.title || 'the task due today'}</div>}
           <OutcomeForm
-            person={{ id: call.id, name: call.name, biz: call.book, stage: info.stage }}
+            person={{ id: call.id, name: call.name, biz: call.book, stage: info.stage, phone: call.phone }}
             completeTaskId={info.task?.id}
             onCadence={cadence}
             attempt={cadence ? info.calls + 1 : null}

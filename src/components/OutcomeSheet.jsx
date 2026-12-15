@@ -14,7 +14,7 @@
 // only when the form changed and nothing has succeeded yet. A partial result
 // (call logged, follow-up failed) stays on screen as a warning and is never
 // resent; the follow-up is fixed from the page.
-// person: { id, name, biz, stage }
+// person: { id, name, biz, stage, phone } (phone: what a Bad number flags)
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Sheet, quickActionTone, inputCls } from './QuickActions'
 import Button from './ui/Button'
@@ -24,6 +24,7 @@ import { summarizeResult, localDateKey, callStageAdvance } from '../lib/crmActio
 import { agentUpdateText } from '../lib/afterCall'
 import { smsHref } from '../lib/dialTexts'
 import { refreshSummary } from '../lib/summaries'
+import { flagBadNumber } from '../lib/badNumbers'
 import { firstWord } from '../lib/names'
 import { useAuth } from '../context/AuthContext'
 
@@ -104,7 +105,11 @@ export function OutcomeForm({ person, completeTaskId, onCadence = false, attempt
       if (mounted.current) setBusy(false)
     }
     // Saved. What the caller does with it must not read as "not saved".
-    // (A Bad number also flags the number here: the next task.)
+    // A clean Bad number flags the number so the dial lists skip it. Not for
+    // the assistant (her outcome is a note; bad_numbers is owner-only) and not
+    // on a partial result. A failed flag is ignored on purpose: the call is
+    // logged, and the worst case is the contact showing on the dial list again.
+    if (outcome === 'bad_number' && !assistant && sum?.tone === 'ok') void flagBadNumber(person.id, person.phone)
     refreshSummary(person.id, role)
     const stopped = stops(outcome)
     try {

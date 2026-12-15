@@ -19,13 +19,15 @@ import { formatPhone, telHref } from '../lib/phone'
 import { textFor, smsHref } from '../lib/dialTexts'
 import { useAuth } from '../context/AuthContext'
 import { firstWord } from '../lib/names'
+import { flagBadNumber } from '../lib/badNumbers'
 
 // Lead cadence kinds (dialList.js); theme calls (dialThemes.js) never park or lose anyone.
 const LEAD_KINDS = new Set(['attempt', 'move_nurture', 'nurture', 'cold', 'credit_repair'])
 const quiet = 'min-h-[40px] rounded-lg border border-line2 px-3 text-body font-semibold text-ink2'
 
 export default function Dialer({ items, start = 0, onClose, skipToday, agents = null, agentsChecked = false }) {
-  const me = firstWord(useAuth()?.userName)
+  const { userName, role } = useAuth() || {}
+  const me = firstWord(userName)
   const [queue, setQueue] = useState(() => items.slice(start).concat(items.slice(0, start)))
   const [pos, setPos] = useState(0)
   const [phase, setPhase] = useState('call') // call | after | bad | log
@@ -55,7 +57,7 @@ export default function Dialer({ items, start = 0, onClose, skipToday, agents = 
       setError({ text: summary.text, retry: () => send(request, after) })
       return
     }
-    after()
+    after(summary)
   }
 
   // The three quick outcomes, through the same rules as everywhere else
@@ -70,8 +72,12 @@ export default function Dialer({ items, start = 0, onClose, skipToday, agents = 
       setError({ text: e.message })
       return undefined
     }
-    return send(request, () => {
-      // (A Bad number also flags the number here: the next task.)
+    return send(request, (summary) => {
+      // A clean Bad number flags the number so the dial lists skip it (not on
+      // a partial result; not for the assistant: bad_numbers is owner-only).
+      // A failed flag is ignored on purpose: the call is logged, and the worst
+      // case is the lead showing on the dial list again.
+      if (key === 'bad_number' && summary.tone === 'ok' && role !== 'assistant') void flagBadNumber(it.id, r.phone)
       const stopped = onCadence && stopsAfter({ outcome: key, attempt })
       setStats((s) => ({ ...s, calls: s.calls + 1 }))
       if (stopped) setLine(fiveTryLine(r.name))
@@ -139,7 +145,7 @@ export default function Dialer({ items, start = 0, onClose, skipToday, agents = 
         <div className="mt-4">
           <OutcomeForm
             key={it.id}
-            person={{ id: it.id, name: r.name, biz: it.book, stage: r.stage }}
+            person={{ id: it.id, name: r.name, biz: it.book, stage: r.stage, phone: r.phone }}
             onCadence={it.kind === 'attempt'}
             attempt={it.kind === 'attempt' ? it.step : null}
             preset="talked"

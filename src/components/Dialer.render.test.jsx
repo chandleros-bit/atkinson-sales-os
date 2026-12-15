@@ -15,7 +15,15 @@ vi.mock('../lib/supabase', () => ({
 }))
 vi.mock('./PersonSheet', () => ({ openPerson: () => {} }))
 // The texts are signed with the signed-in user's first name.
-vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ userName: 'Chandler Atkinson' }) }))
+let auth = { role: 'owner', userName: 'Chandler Atkinson' }
+vi.mock('../context/AuthContext', () => ({ useAuth: () => auth }))
+const flagged = []
+vi.mock('../lib/badNumbers', () => ({
+  flagBadNumber: async (id, phone) => {
+    flagged.push([id, phone])
+    return { error: new Error('flag failed') }
+  },
+}))
 const { default: Dialer } = await import('./Dialer')
 
 const item = (o = {}) => ({ id: 'a', book: 'bay', kind: 'attempt', step: 1, calls: 0, dueAt: 0, label: 'Attempt 1', hint: 'speed to lead', textKey: 'a1', row: { id: 'a', name: 'Sam Golden', phone: '9137135946', stage: 'New Lead', business_id: 'bay', crm_profile_url: '#' }, ...o })
@@ -35,6 +43,8 @@ async function open(items, extra = {}) {
 beforeEach(() => {
   document.body.innerHTML = ''
   invoke.mockReset()
+  flagged.length = 0
+  auth = { role: 'owner', userName: 'Chandler Atkinson' }
   invoke.mockResolvedValue(ok(['log_call', 'set_stage']))
 })
 
@@ -82,6 +92,46 @@ describe('Dialer', () => {
     const p = invoke.mock.calls[0][1].body.payload
     expect(p).toMatchObject({ outcome: 'No Answer', next_step: 'follow_up' })
     expect(p.follow_up.due_date).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+  })
+
+  it('a quick Bad number flags the number; a failed flag still moves on', async () => {
+    await open([item({ step: 2, calls: 1, label: 'Attempt 2', textKey: null, row: { ...item().row, stage: 'Attempted' } })])
+    await click(button('Bad number'))
+    expect(flagged).toEqual([['a', '9137135946']])
+    expect(button('Mark Lost')).toBeTruthy()
+    expect(document.querySelector('[role="alert"]')).toBe(null)
+  })
+
+  it('other quick outcomes, a refused or partial Bad number, and the assistant do not flag', async () => {
+    await open([item()])
+    await click(button('No answer'))
+    expect(invoke).toHaveBeenCalledTimes(1)
+    expect(flagged).toEqual([])
+    document.body.innerHTML = ''
+    invoke.mockResolvedValue({ data: { status: 'error', results: [{ step: 'log_call', ok: false, error: 'FUB down' }] }, error: null })
+    await open([item()])
+    await click(button('Bad number'))
+    expect(flagged).toEqual([])
+    document.body.innerHTML = ''
+    invoke.mockResolvedValue({ data: { status: 'ok', results: [{ step: 'log_call', ok: true }, { step: 'set_stage', ok: false, error: 'FUB down' }] }, error: null })
+    await open([item()])
+    await click(button('Bad number'))
+    expect(flagged).toEqual([])
+    document.body.innerHTML = ''
+    invoke.mockResolvedValue(ok(['log_call']))
+    auth = { role: 'assistant', userName: 'Pat Doe' }
+    await open([item()])
+    await click(button('Bad number'))
+    expect(flagged).toEqual([])
+  })
+
+  it('Bad number picked in the Talked form flags the lead phone', async () => {
+    await open([item()])
+    await click(button('Talked'))
+    await click(button('Bad number'))
+    await click(button('Log call'))
+    expect(invoke.mock.calls[0][1].body.payload.outcome).toBe('Bad Number')
+    expect(flagged).toEqual([['a', '9137135946']])
   })
 
   it('Talked opens the outcome form with Talked chosen', async () => {
