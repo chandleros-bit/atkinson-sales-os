@@ -21,14 +21,13 @@ describe('businessDay', () => {
 })
 
 describe('attemptDue', () => {
-  it('spaces attempts from attempt 1: +3h, next business day opposite half, day 3, 5, 8', () => {
+  it('spaces attempts from attempt 1: +3h, next business day opposite half, day 3, 5', () => {
     const first = at(26, 10) // Mon 10 AM
     expect(attemptDue(2, first)).toBe(at(26, 13))
     expect(attemptDue(3, first)).toBe(at(27, 14)) // morning first, so afternoon
     expect(attemptDue(3, at(26, 15))).toBe(at(27, 9)) // afternoon first, so morning
     expect(attemptDue(4, first)).toBe(at(29, 9))
     expect(attemptDue(5, first)).toBe(new Date(2026, 10, 2, 9).getTime()) // Sat 10/31 -> Mon 11/2
-    expect(attemptDue(6, first)).toBe(new Date(2026, 10, 3, 9).getTime())
   })
   it('pushes a late-evening attempt 2 to the next business day morning', () => {
     expect(attemptDue(2, at(30, 18))).toBe(new Date(2026, 10, 2, 9).getTime()) // Fri 6 PM -> Mon 9 AM
@@ -61,9 +60,9 @@ describe('dialItem: lead attempts', () => {
     expect(dialItem(lead({ ...called(2, at(26, 10)), connected_at: iso(at(26, 13)) }), at(27))).toBe(null)
     expect(dialItem(lead({ stage: 'Contacted/Working' }), at(27))).toBe(null)
   })
-  it('after six Bayway attempts asks to move the lead to Nurture', () => {
-    const sixth = new Date(2026, 10, 3, 9).getTime()
-    expect(dialItem(lead(called(ATTEMPTS, at(26, 10), sixth)), sixth + 3 * 3_600_000)).toMatchObject({ kind: 'move_nurture', step: 6, dueAt: sixth, label: '6 attempts, move to Nurture' })
+  it('after five Bayway attempts asks to move the lead to Nurture', () => {
+    const fifth = new Date(2026, 10, 2, 9).getTime()
+    expect(dialItem(lead(called(ATTEMPTS, at(26, 10), fifth)), fifth + 3 * 3_600_000)).toMatchObject({ kind: 'move_nurture', step: 5, dueAt: fifth, label: '5 attempts, move to Nurture' })
   })
 })
 
@@ -74,11 +73,11 @@ describe('dialItem: MPG runs on calls alone', () => {
     expect(dialItem(mpg({ ...called(2, at(26, 10)), stage: 'Initial Lead Follow Up' }), at(27))).toMatchObject({ step: 3 })
     expect(dialItem(mpg({ stage: 'Open' }), at(27))).toBe(null)
   })
-  it('after six calls: two weekly nurture calls, then cold every 30 days', () => {
+  it('after five calls: two weekly nurture calls, then cold every 30 days', () => {
     const last = at(28, 10)
-    expect(dialItem(mpg({ ...called(6, at(20, 10), last), stage: 'Initial Lead Follow Up' }), at(28, 11))).toMatchObject({ kind: 'nurture', label: 'Nurture call 1 of 2', dueAt: last + 7 * DAY, textKey: 'nurture' })
-    expect(dialItem(mpg({ ...called(7, at(13, 10), last), stage: 'Initial Lead Follow Up' }), at(28, 11))).toMatchObject({ label: 'Nurture call 2 of 2' })
-    expect(dialItem(mpg({ ...called(8, at(6, 10), last), stage: 'Initial Lead Follow Up' }), at(28, 11))).toMatchObject({ kind: 'cold', label: 'Cold check-in', dueAt: businessDay(last + 30 * DAY) })
+    expect(dialItem(mpg({ ...called(5, at(20, 10), last), stage: 'Initial Lead Follow Up' }), at(28, 11))).toMatchObject({ kind: 'nurture', label: 'Nurture call 1 of 2', dueAt: last + 7 * DAY, textKey: 'nurture' })
+    expect(dialItem(mpg({ ...called(6, at(13, 10), last), stage: 'Initial Lead Follow Up' }), at(28, 11))).toMatchObject({ label: 'Nurture call 2 of 2' })
+    expect(dialItem(mpg({ ...called(7, at(6, 10), last), stage: 'Initial Lead Follow Up' }), at(28, 11))).toMatchObject({ kind: 'cold', label: 'Cold check-in', dueAt: businessDay(last + 30 * DAY) })
   })
 })
 
@@ -118,12 +117,12 @@ describe('buildDialList', () => {
       parked({ id: 'nurture', tags: ['nurture'] }),
       parked({ id: 'cold', tags: ['nurture'], stage_since: iso(at(1, 9)), outbound_calls_since_stage: 2, last_outbound_call_at: iso(at(1, 11)) }),
       parked({ id: 'repair', tags: ['credit repair'], stage_since: iso(at(1, 9)) }),
-      lead({ id: 'six', ...called(ATTEMPTS, at(13, 10), at(26, 10)) }),
+      lead({ id: 'five', ...called(ATTEMPTS, at(13, 10), at(26, 10)) }),
     ]
     const later = at(28, 12) + 7 * DAY // Wed 11/4, everything above is due
     const ids = (opts) => { const l = buildDialList(extra, { now: later, ...opts }); return [...l.dueNow, ...l.laterToday].map((i) => i.id).sort() }
-    expect(ids()).toEqual(['repair', 'six'])
-    expect(ids({ paused: new Set() })).toEqual(['cold', 'nurture', 'repair', 'six'])
+    expect(ids()).toEqual(['five', 'repair'])
+    expect(ids({ paused: new Set() })).toEqual(['cold', 'five', 'nurture', 'repair'])
   })
 })
 
@@ -156,5 +155,22 @@ describe('buildDialList temperature', () => {
     const { dueNow } = buildDialList(rows, { now })
     expect(dueNow.map((i) => i.id)).toEqual(['fresh', 'hot', 'none', 'cold'])
     expect(dueNow[0].hint).toBe('speed to lead')
+  })
+})
+
+describe('5-try cadence (spec 2026-12-10 Today)', () => {
+  const T0 = new Date('2026-12-01T10:00:00').getTime()
+  const row = (o) => ({ id: 'x', business_id: 'bay', stage: 'Attempted', crm_created_at: new Date(T0).toISOString(), first_outbound_call_at: new Date(T0).toISOString(), last_outbound_call_at: new Date(T0 + 4 * 86400000).toISOString(), ...o })
+  const NOW = T0 + 10 * 86400000
+
+  it('stops at 5 attempts', () => {
+    expect(ATTEMPTS).toBe(5)
+    expect(dialItem(row({ outbound_calls: 4 }), NOW)).toMatchObject({ kind: 'attempt', step: 5 })
+  })
+  it('Bayway after 5: move to Nurture', () => {
+    expect(dialItem(row({ outbound_calls: 5 }), NOW)).toMatchObject({ kind: 'move_nurture', step: 5, label: '5 attempts, move to Nurture' })
+  })
+  it('MPG after 5: nurture calls', () => {
+    expect(dialItem(row({ business_id: 'mpg', stage: 'Initial Lead Follow Up', outbound_calls: 5 }), NOW).kind).toBe('nurture')
   })
 })

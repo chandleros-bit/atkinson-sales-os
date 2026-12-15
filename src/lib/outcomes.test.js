@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { CALL_OUTCOMES, TALKED_FOLLOW_UPS, followUpFor, outcomeRequest, assistantOutcomeRequests } from './outcomes'
+import { CALL_OUTCOMES, TALKED_FOLLOW_UPS, followUpFor, outcomeRequest, assistantOutcomeRequests, fiveTryLine, stopsAfter } from './outcomes'
 import { OUTCOMES } from './crmActions'
 
 // Thu 2026-12-10, local.
@@ -124,4 +124,49 @@ describe('outcomeRequest', () => {
 it('has the four outcomes and four Talked choices', () => {
   expect(CALL_OUTCOMES.map((o) => o.label)).toEqual(['Talked', 'Voicemail', 'No answer', 'Bad number'])
   expect(TALKED_FOLLOW_UPS.map((o) => o.label)).toEqual(['Tomorrow', '3 days', '1 week', 'Pick a date'])
+})
+
+describe('cadence leads and the 5-try stop', () => {
+  const base = { contactId: 'c1', name: 'Lee Park', biz: 'bay', stage: 'Attempted', now: NOW }
+  it('on the cadence, Voicemail and No answer keep the cadence timing (no task)', () => {
+    const p = outcomeRequest({ ...base, outcome: 'voicemail', onCadence: true, attempt: 3 }).payload
+    expect(p.next_step).toBe('cadence')
+    expect(p.follow_up).toBeUndefined()
+    const n = outcomeRequest({ ...base, outcome: 'no_answer', onCadence: true, attempt: 2 }).payload
+    expect(n.next_step).toBe('cadence')
+    expect(n.follow_up).toBeUndefined()
+  })
+  it('off the cadence, Voicemail still schedules its follow-up', () => {
+    const p = outcomeRequest({ ...base, stage: 'Contacted/Working', outcome: 'voicemail' }).payload
+    expect(p.next_step).toBe('follow_up')
+    expect(p.follow_up.due_date).toBe('2026-12-14')
+  })
+  it('the fifth try with no Talked parks the lead in Nurture', () => {
+    const p = outcomeRequest({ ...base, outcome: 'no_answer', onCadence: true, attempt: 5 }).payload
+    expect(p).toMatchObject({ next_step: 'none', no_next_step_reason: 'Moving to Nurture', set_stage: 'nurture' })
+    expect(p.follow_up).toBeUndefined()
+  })
+  it('a New Lead parked on its fifth try goes to Nurture, not Attempted', () => {
+    const p = outcomeRequest({ ...base, stage: 'New Lead', outcome: 'voicemail', onCadence: true, attempt: 5 }).payload
+    expect(p.set_stage).toBe('nurture')
+  })
+  it('the same for MPG (Zoho status Nurture)', () => {
+    const p = outcomeRequest({ ...base, biz: 'mpg', stage: 'Initial Lead Follow Up', outcome: 'bad_number', onCadence: true, attempt: 5 }).payload
+    expect(p.set_stage).toBe('nurture')
+  })
+  it('Talked on the fifth try is a conversation, not a stop', () => {
+    const p = outcomeRequest({ ...base, outcome: 'talked', choice: 'tomorrow', onCadence: true, attempt: 5 }).payload
+    expect(p.next_step).toBe('follow_up')
+    expect(p.set_stage).toBeUndefined()
+  })
+  it('the assistant still only completes the task, whatever the attempt', () => {
+    const r = outcomeRequest({ ...base, outcome: 'no_answer', onCadence: true, attempt: 5, role: 'assistant', completeTaskId: 't1' })
+    expect(r.action).toBe('complete_task')
+  })
+  it('says what happened in one line', () => {
+    expect(fiveTryLine('Lee Park')).toBe('Lee moved to nurture after 5 tries.')
+    expect(stopsAfter({ outcome: 'no_answer', attempt: 5 })).toBe(true)
+    expect(stopsAfter({ outcome: 'talked', attempt: 5 })).toBe(false)
+    expect(stopsAfter({ outcome: 'no_answer', attempt: 4 })).toBe(false)
+  })
 })
