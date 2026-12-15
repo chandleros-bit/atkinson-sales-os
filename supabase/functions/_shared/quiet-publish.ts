@@ -17,27 +17,48 @@ const isQuietTag = (t) => String(t).trim().toLowerCase() === QUIET_TAG.toLowerCa
 // A tag list with CA Quiet on or off; every other tag kept as it was.
 export function retagQuiet(tags, on) {
   const list = Array.isArray(tags) ? tags : []
-  if (on) return list.some(isQuietTag) ? list : [...list, QUIET_TAG]
+  if (on) return list.some(isQuietTag) ? [...list] : [...list, QUIET_TAG]
   return list.filter((t) => !isQuietTag(t))
 }
 
-// quiet: quietDeals() for Bayway; contacts: { id, external_id, tags } for
-// every Bayway contact. -> [{ externalId, quiet, body }] PUTs, quiet ones first.
+// quiet: quietDeals() for Bayway; contacts: { id, external_id, tags, info? }
+// for every Bayway contact (info = the synced CA Quiet Info value).
+// -> [{ externalId, quiet, body }] PUTs, quiet ones first. A quiet contact
+// already tagged with the same info line, and an untagged contact, need no PUT.
 export function publishPlan({ quiet, contacts, field }) {
   const byId = new Map(contacts.map((c) => [c.id, c]))
-  const quietIds = new Set(quiet.map((q) => q.contactId))
-  const out = []
+  // One entry per contact, the one furthest over its limit.
+  const best = new Map()
   for (const q of quiet) {
+    const prev = best.get(q.contactId)
+    if (!prev || (q.over ?? 0) > (prev.over ?? 0)) best.set(q.contactId, q)
+  }
+  const out = []
+  for (const q of best.values()) {
     const c = byId.get(q.contactId)
     if (!c?.external_id) continue
     const tags = c.tags || []
-    out.push({ externalId: c.external_id, quiet: true, body: { tags: retagQuiet(tags, true), [field]: infoLine(q) } })
+    const line = infoLine(q)
+    if (tags.some(isQuietTag) && c.info === line) continue
+    out.push({ externalId: c.external_id, quiet: true, body: { tags: retagQuiet(tags, true), [field]: line } })
   }
   for (const c of contacts) {
-    if (quietIds.has(c.id) || !c.external_id || !(c.tags || []).some(isQuietTag)) continue
+    if (best.has(c.id) || !c.external_id || !(c.tags || []).some(isQuietTag)) continue
     out.push({ externalId: c.external_id, quiet: false, body: { tags: retagQuiet(c.tags, false), [field]: '' } })
   }
   return out
+}
+
+// Refuses a plan that would wipe the tag: too many removals relative to who
+// is tagged now (a bad fetch or rule change), unless the owner forces it.
+export const MAX_REMOVALS = 25
+export function guardPlan({ plan, contacts, force = false }) {
+  if (force) return
+  const removals = plan.filter((p) => !p.quiet).length
+  const tagged = contacts.filter((c) => (c.tags || []).some(isQuietTag)).length
+  if (removals > MAX_REMOVALS && removals > tagged / 2) {
+    throw new Error(`Refusing to untag ${removals} of ${tagged} CA Quiet contacts; check the data, or run with ?force=1 as the owner`)
+  }
 }
 
 const LOAN_STAGE = { processing: 'Processing', closing: 'Clear to Close' }
