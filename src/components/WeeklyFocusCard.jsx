@@ -47,7 +47,7 @@ export default function WeeklyFocusCard({ className = 'mt-4' }) {
             {m.focus ? `${m.done} of ${m.total} done${m.focus.business_id ? ` · ${BOOK[m.focus.business_id] || ''}` : ''}` : 'Set by the Growth bot Monday morning.'}
           </div>
         </div>
-        <Link to="/workbench" className="-my-2 -mr-2 inline-flex min-h-[36px] flex-none items-center rounded-lg px-2 text-body font-semibold text-[color:var(--chrome)] hover:bg-hoverbg">
+        <Link to="/" className="-my-2 -mr-2 inline-flex min-h-[36px] flex-none items-center rounded-lg px-2 text-body font-semibold text-[color:var(--chrome)] hover:bg-hoverbg">
           Workbench →
         </Link>
       </div>

@@ -14,8 +14,9 @@ import { pathOf } from './lib/returnTo'
 import PeopleHome from './components/PeopleHome'
 import { REDIRECTS } from './lib/navRedirects'
 
-// Every page but the sign-in screens and Overview (the landing page) is its own
+// Every page but the sign-in screens and Overview (the Reports Month tab) is its own
 // file, fetched the first time it's opened. Layout shows the loading line.
+const Today = lazyPage(() => import('./pages/Today'))
 const Workbench = lazyPage(() => import('./pages/Workbench'))
 const SyncStatus = lazyPage(() => import('./pages/SyncStatus'))
 const Pipeline = lazyPage(() => import('./pages/Pipeline'))
@@ -41,6 +42,7 @@ const DialerSettings = lazyPage(() => import('./pages/DialerSettings'))
 const PersonPage = lazyPage(() => import('./pages/PersonPage'))
 
 const REPORT_TABS = [
+  ['/reports/month', 'Month'],
   ['/reports', 'Scoreboard'],
   ['/analytics', 'Analytics'],
   ['/bayway/loans', 'Loans'],
@@ -101,13 +103,14 @@ export default function App() {
                 </Protected>
               }
             >
-              <Route path="/" element={<Overview />} />
+              <Route path="/" element={<Today />} />
               {/* The Workbench (calls + work); /priority kept so old links work. */}
               <Route path="/priority" element={<Workbench />} />
               <Route path="/workbench" element={<Workbench />} />
               <Route path="/calendar" element={<Calendar />} />
               {/* One nav link each; the pages are tabs. */}
               <Route element={<SectionTabs label="Reports" tabs={REPORT_TABS} />}>
+                <Route path="/reports/month" element={<Overview />} />
                 <Route path="/reports" element={<Reports />} />
                 <Route path="/analytics" element={<Analytics />} />
                 <Route path="/bayway/loans" element={<Loans />} />
