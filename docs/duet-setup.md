@@ -46,6 +46,8 @@ there is no FUB admin setup:
 
 `fub-activity-sync` stores every note that opens with `[CA bot draft]` or `[CA enrich]` as a `bot_note` activity. It sweeps the draft notes from the last 14 days into Drafts, so a draft that failed once is retried on the next run; enrich notes are left alone there and read by the enrichment view instead. A draft you delete (not skip) within 14 days of its note comes back; skipped and approved drafts stay in the table and don't. Duet must write plain text notes in the exact formats below, with the marker as the first line. HTML-wrapped notes are tolerated.
 
+`quiet-publish` only adds `CA Quiet` to contacts that don't carry it yet. If you remove the tag by hand from a contact that is still quiet, it comes back on a later run.
+
 The enrichment note:
 
 ```
@@ -64,7 +66,7 @@ checked: YYYY-MM-DD
 
 ## Routine 1: past-client enrichment, nightly 10:00 PM
 
-> Each night, take the next 25 contacts in Follow Up Boss whose source is Past Client and who carry none of the tags "CA Enrich Matched", "CA Enrich Needs Title Rep" or "CA Enrich Not Found", oldest first. For each, look up the person in TitlePro247 (use the browser; I'm already signed in). Add exactly one of those three tags to the contact: "CA Enrich Matched" if you found them, "CA Enrich Needs Title Rep" if the title rep has to look, or "CA Enrich Not Found". Then write a Follow Up Boss note on the contact with the subject "CA enrich" and this exact body format, with what you found from my Database Opportunity Agent instructions below the line:
+> Each night, take the next 25 contacts in Follow Up Boss whose source is Past Client and who carry none of the tags "CA Enrich Matched", "CA Enrich Needs Title Rep" or "CA Enrich Not Found", the ones added to Follow Up Boss longest ago first. For each, look up the person in TitlePro247 (use the browser; I'm already signed in). First write a Follow Up Boss note on the contact with the subject "CA enrich" and this exact body format, with what you found from my Database Opportunity Agent instructions below the line:
 >
 > ```
 > [CA enrich]
@@ -74,7 +76,7 @@ checked: YYYY-MM-DD
 > {what you found}
 > ```
 >
-> Use one status, lower case, and today's date. Don't change any field, stage or other tag, and don't contact anyone. When the batch is done, post one line here: how many you checked, matched, and need the title rep.
+> Use one status, lower case, and today's date. Only after the note is saved, add exactly one of those three tags to the contact: "CA Enrich Matched" if you found them, "CA Enrich Needs Title Rep" if the title rep has to look, or "CA Enrich Not Found". If the note fails, don't add the tag, so the contact is picked up again tomorrow. Don't change any field, stage or other tag, and don't contact anyone. When the batch is done, post one line here: how many you checked, matched, and need the title rep.
 
 Sign in to TitlePro247 in Duet's browser yourself; Duet doesn't hold the password.
 
