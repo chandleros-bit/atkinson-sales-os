@@ -16,19 +16,24 @@ import { loadPicks, centralToday } from './opportunities'
 import { loadSnoozes } from './snooze'
 import { fetchTouchesForDay, onTouchesChanged } from './mpgTouches'
 import { localDateKey } from './crmActions'
-import { assembleToday } from './todayData'
+import { assembleToday, countVisitPlaces } from './todayData'
 
 const countVisits = async () => {
   const { data, error } = await fetchTouchesForDay(localDateKey(new Date()))
   if (error) throw error
-  return data?.length || 0
+  return countVisitPlaces(data)
 }
+
+const reasonOf = (r) => (r.status === 'rejected' ? r.reason?.message || String(r.reason || 'Load failed') : null)
 
 export function useTodayData() {
   const { biz } = useBusiness() || { biz: 'all' }
-  // usePriorityQueue shares one store (one fetch of v_lead_signals, rules and
-  // today's touches): the bay and mpg calls add no reads, only their per-book
-  // touchedToday, which the biz view can't give when one book is selected.
+  // Three calls, one fetch: usePriorityQueue reads a shared module store (one
+  // load of v_lead_signals, the rules and today's touches, deduped while in
+  // flight), so the bay and mpg calls add no network reads. They do add some
+  // compute (each builds its own queue) and a minute timer that only checks
+  // the store's age. They're here for per-book touchedToday, which the biz
+  // view can't give when one book is selected.
   const pq = usePriorityQueue(biz)
   const bay = usePriorityQueue('bay')
   const mpg = usePriorityQueue('mpg')
@@ -36,10 +41,11 @@ export function useTodayData() {
   const dial = useDialList()
   const ratings = useLeadRatings()
   const forecast = useForecast()
-  const [extra, setExtra] = useState({ drafts: [], picks: [], snoozes: [], visits: 0, loaded: false })
+  const [extra, setExtra] = useState({ drafts: [], picks: [], snoozes: [], visits: 0, loaded: false, error: null })
 
   // Only the latest load sets state, and none after unmount. A source that
-  // fails keeps what it had, so a failed reload doesn't empty the queue.
+  // fails keeps what it had, so a failed reload doesn't empty the queue; error
+  // is the latest load's first failure among drafts, picks and snoozes.
   const seq = useRef(0)
   const alive = useRef(true)
   const loadExtra = useCallback(async () => {
@@ -54,22 +60,9 @@ export function useTodayData() {
       snoozes: ok(snoozes, st.snoozes),
       visits: ok(visits, st.visits),
       loaded: true,
+      error: reasonOf(drafts) || reasonOf(picks) || reasonOf(snoozes),
     }))
   }, [])
-
-  useEffect(() => {
-    alive.current = true
-    loadExtra()
-    window.addEventListener('crm-action:done', loadExtra)
-    window.addEventListener('today:changed', loadExtra)
-    const offTouches = onTouchesChanged(loadExtra)
-    return () => {
-      alive.current = false
-      window.removeEventListener('crm-action:done', loadExtra)
-      window.removeEventListener('today:changed', loadExtra)
-      offTouches()
-    }
-  }, [loadExtra])
 
   const now = dial.now || Date.now()
   const loans = forecast.loans
@@ -99,13 +92,38 @@ export function useTodayData() {
     loadExtra()
   }, [dialReload, workReload, pqRefresh, loadExtra])
 
+  // The other sources reload themselves on crm-action:done; a Today change (a
+  // snooze, a done) reloads everything.
+  useEffect(() => {
+    alive.current = true
+    loadExtra()
+    window.addEventListener('crm-action:done', loadExtra)
+    window.addEventListener('today:changed', reload)
+    const offTouches = onTouchesChanged(loadExtra)
+    return () => {
+      alive.current = false
+      window.removeEventListener('crm-action:done', loadExtra)
+      window.removeEventListener('today:changed', reload)
+      offTouches()
+    }
+  }, [loadExtra, reload])
+
+  const loading = dial.loading || work.loading || pq.loading || forecast.loading || !extra.loaded
+  const error = dial.error || work.error || pq.error || null
+
   return {
     ...built,
     biz,
     now,
     // True until every source has loaded once (Today resolves no batch before).
-    loading: dial.loading || work.loading || pq.loading || forecast.loading || !extra.loaded,
-    error: dial.error || work.error || pq.error || null,
+    loading,
+    // The core lists (dial, work lane, Up Next) failed to load.
+    error,
+    // Drafts, picks or snoozes failed on the latest load (their last good
+    // rows are kept). Shown, but doesn't block.
+    extraError: extra.error,
+    // Safe to resolve batches and save the day's order (useWorkbenchDay).
+    ready: !loading && !error,
     snoozes: extra.snoozes,
     rules: pq.rules,
     touchedToday: pq.touchedToday,

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { assembleToday } from './todayData'
+import { assembleToday, countVisitPlaces } from './todayData'
 import { resolveRules } from './priorityQueue'
 
 // Wed 2026-12-16 10:00 local.
@@ -104,5 +104,33 @@ describe('assembleToday', () => {
     expect(out.lead).toBeNull()
     expect(out.numbers.mpg.done).toBe(0)
     expect(typeof out.themeLabel).toBe('string')
+  })
+})
+
+describe('null-business drafts', () => {
+  const loose = { id: 'd0', business_id: null, bot: 'crm', draft_type: 'email', to_name: 'Nobody', created_at: iso('2026-12-16', '07:00:00') }
+  it.each(['all', 'bay', 'mpg'])('shows on the %s view', (biz) => {
+    const out = assembleToday(base({ biz, extra: { drafts: [loose], picks: [], visits: 0 } }))
+    expect(keys(out)).toContain('draft:d0')
+    expect(out.drafts.map((d) => d.id)).toEqual(['d0'])
+  })
+})
+
+describe('countVisitPlaces', () => {
+  it('counts prospect visits once per place and leaves contact visits out', () => {
+    const touches = [
+      { id: 't1', prospect_id: 'p1', contact_id: null, business_name: 'Cafe' },
+      { id: 't2', prospect_id: 'p1', contact_id: null, business_name: 'Cafe' },
+      { id: 't3', prospect_id: 'p2', contact_id: null, business_name: 'Deli' },
+      { id: 't4', prospect_id: null, contact_id: 'c1', business_name: 'Zoho Shop' },
+      // A prospect since deleted (prospect_id set null): its name stands in.
+      { id: 't5', prospect_id: null, contact_id: null, business_name: 'Gone Bar ' },
+      { id: 't6', prospect_id: null, contact_id: null, business_name: 'gone bar' },
+    ]
+    expect(countVisitPlaces(touches)).toBe(3)
+  })
+  it('is 0 for nothing', () => {
+    expect(countVisitPlaces(null)).toBe(0)
+    expect(countVisitPlaces([])).toBe(0)
   })
 })

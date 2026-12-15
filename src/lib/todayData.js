@@ -20,6 +20,25 @@ export function dailyTargets(rules) {
   return { bay: t.bay ?? rules?.daily_cap ?? 15, mpg: t.mpg ?? MPG_TARGET }
 }
 
+// Today's walk-in visits (mpg_touches rows) that add to MPG's "done": each
+// place once. A visit to a Zoho contact is left out: its Walk-in note is an
+// activity, so the contact is already in touchedToday, and counting the visit
+// too would count that place twice. (A contact visit made with MPG writeback
+// off logs no note and so isn't counted; touchedToday's contact ids aren't
+// exposed, so we can't tell those apart.) Prospect visits count once per
+// prospect_id; a visit whose prospect was since deleted (prospect_id set null)
+// counts once per business name.
+export function countVisitPlaces(touches) {
+  const places = new Set()
+  for (const t of touches || []) {
+    if (!t || t.contact_id) continue
+    const name = String(t.business_name || '').trim().toLowerCase()
+    if (t.prospect_id) places.add(`prospect:${t.prospect_id}`)
+    else if (name) places.add(`name:${name}`)
+  }
+  return places.size
+}
+
 // biz: 'all' | 'bay' | 'mpg'.
 // dial: useDialList() { rows, skips, badNumbers }. ratings: useLeadRatings().
 // work: useWorkLane() { pipeline, tasks, workItems }. pq: usePriorityQueue(biz)
