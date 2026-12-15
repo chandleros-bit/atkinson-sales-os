@@ -129,6 +129,8 @@ describe('Today', () => {
     expect(host.querySelector('[data-row="draft:d1"]')).not.toBeNull()
     await act(async () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'S', shiftKey: true })))
     expect(host.querySelector('[data-row="draft:d1"]')).not.toBeNull()
+    await act(async () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'D', shiftKey: true })))
+    expect(host.querySelector('[data-row="draft:d1"]')).not.toBeNull()
   })
 
   it("shows last night's enrichment in the Bot block", async () => {
