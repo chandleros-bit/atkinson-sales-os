@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { useBusiness } from '../context/BusinessContext'
@@ -16,8 +15,7 @@ import { canVisit, roleLabel } from '../lib/roles'
 import { peopleHref } from '../lib/navRedirects'
 import { themeForDay } from '../lib/dialThemes'
 import { SAVED_LISTS } from '../lib/todayQueue'
-import { useReplies } from '../lib/useReplies'
-import { loadSnoozes, isSnoozed } from '../lib/snooze'
+import { useReplyCount } from '../lib/useReplies'
 
 // Navigation slim-down (spec 2026-12-10): five main links, Saved lists, and
 // More at the foot. Pipeline and People follow the business switch; each
@@ -89,34 +87,6 @@ function Item({ to, icon, on, children, badge, onNavigate, sync }) {
   )
 }
 
-// Replies still waiting on him: the viewed book's, minus any he marked done or
-// snoozed (queue_snoozes, the same rows Today hides them by; Done is a snooze
-// far in the future). Owner only: useReplies is empty for anyone else, so the
-// snoozes are not read for them either.
-function useReplyCount(biz, enabled) {
-  const replies = useReplies()
-  const [snoozes, setSnoozes] = useState([])
-  useEffect(() => {
-    if (!enabled) return undefined
-    let live = true
-    const load = () =>
-      Promise.resolve(loadSnoozes())
-        .then((rows) => live && setSnoozes(rows))
-        .catch(() => {})
-    load()
-    window.addEventListener('today:changed', load)
-    window.addEventListener('focus', load)
-    return () => {
-      live = false
-      window.removeEventListener('today:changed', load)
-      window.removeEventListener('focus', load)
-    }
-  }, [enabled])
-  if (!enabled) return 0
-  const byKey = new Map(snoozes.map((s) => [s.item_key, s]))
-  return replies.filter((r) => (biz === 'all' || r.business_id === biz) && !isSnoozed(byKey.get(`reply:${r.id}`))).length
-}
-
 function GroupLabel({ children, dot }) {
   return (
     <div className="flex items-center gap-1.5 px-2.5 pb-1 text-micro font-semibold uppercase tracking-[.5px] text-dim">
@@ -134,7 +104,7 @@ export default function Sidebar({ onNavigate }) {
   // "Act now" count (buckets 1-3) for the current filter; same data as /priority.
   const { queue } = usePriorityQueue(biz)
   const urgent = urgentCount(queue)
-  const replyCount = useReplyCount(biz, role === 'owner')
+  const replyCount = useReplyCount(biz)
   // The assistant sees only what she can open (lib/roles).
   const allowed = (list) => list.filter((it) => canVisit(role, it.to) && (!it.only || it.only === role))
   const main = allowed(MAIN)

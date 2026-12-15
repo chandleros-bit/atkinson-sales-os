@@ -14,10 +14,11 @@ export const TABS = [
 const BUBBLE = new Set(['email', 'text'])
 // An email's text: FUB's bodyExcerpt, else Zoho's content, else the subject;
 // tags stripped, whitespace folded, capped. Other types show their notes.
+const ENTITY = { nbsp: ' ', amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" }
 export const emailText = (a) => {
   if (a.type !== 'email') return a.notes || ''
   const raw = a.excerpt || a.content || a.notes || ''
-  return String(raw).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 600)
+  return String(raw).replace(/<\/?[a-z][a-z0-9]*(?:\s[^>]*)?\/?>/gi, ' ').replace(/&(nbsp|amp|lt|gt|quot|#39);/g, (m, e) => ENTITY[e]).replace(/\s+/g, ' ').trim().slice(0, 600)
 }
 const LABEL = { call: 'Call', note: 'Note', appointment: 'Appointment', bot_note: 'Bot note', email: 'Email', text: 'Text' }
 

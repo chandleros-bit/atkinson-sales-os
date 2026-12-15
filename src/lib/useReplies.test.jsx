@@ -8,7 +8,7 @@ import { act, createElement } from 'react'
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
 const auth = { role: 'owner' }
-const db = { rows: [], blocked: [], hold: false, reads: 0, order: null, fail: false }
+const db = { rows: [], blocked: [], hold: false, reads: 0, order: null, fail: false, snoozes: [], snoozeReads: 0, snoozeHold: null }
 const held = []
 vi.mock('../context/AuthContext', () => ({ useAuth: () => auth }))
 vi.mock('./supabase', () => ({
@@ -31,7 +31,16 @@ vi.mock('./supabase', () => ({
   },
 }))
 
-const { useReplies } = await import('./useReplies')
+vi.mock('./snooze', async (orig) => ({
+  ...(await orig()),
+  loadSnoozes: async () => {
+    db.snoozeReads += 1
+    if (db.snoozeHold) await db.snoozeHold
+    return [...db.snoozes]
+  },
+}))
+
+const { useReplies, useReplyCount, resetRepliesStore } = await import('./useReplies')
 
 let seen
 function Probe() {
@@ -50,6 +59,10 @@ beforeEach(() => {
   db.hold = false
   db.reads = 0
   db.order = null
+  db.snoozes = []
+  db.snoozeReads = 0
+  db.snoozeHold = null
+  resetRepliesStore()
   db.fail = false
   held.length = 0
   host = document.createElement('div')
@@ -118,5 +131,69 @@ describe('useReplies', () => {
     await act(async () => held.shift()())
     await fire('crm-action:done')
     expect(db.reads).toBe(1)
+  })
+
+  it('two subscribers share one poller: one read, one reload per event', async () => {
+    function Two() {
+      seen = useReplies()
+      useReplyCount('all')
+      return null
+    }
+    await act(async () => root.render(createElement('div', null, createElement(Two), createElement(Two))))
+    expect(db.reads).toBe(1)
+    expect(db.snoozeReads).toBe(1)
+    await fire('today:changed')
+    expect(db.reads).toBe(2)
+    expect(db.snoozeReads).toBe(2)
+  })
+
+  describe('useReplyCount', () => {
+    let count
+    function Count({ biz = 'all' }) {
+      count = useReplyCount(biz)
+      return null
+    }
+    const mountCount = (biz) => act(async () => root.render(createElement(Count, { biz })))
+    const past = new Date(Date.now() - 3600_000).toISOString()
+    const soon = new Date(Date.now() + 3600_000).toISOString()
+
+    it('counts the replies still waiting, leaving out done and snoozed ones', async () => {
+      db.rows = [row('a', 'a@gmail.com'), row('b', 'b@gmail.com'), row('c', 'c@gmail.com'), row('d', 'd@gmail.com')]
+      db.snoozes = [
+        { item_key: 'reply:a', until: '9999-12-31T00:00:00Z' },
+        { item_key: 'reply:b', until: soon },
+        { item_key: 'reply:c', until: past },
+      ]
+      await mountCount()
+      expect(count).toBe(2)
+    })
+
+    it('counts only the viewed book', async () => {
+      db.rows = [row('a', 'a@gmail.com'), { ...row('b', 'b@gmail.com'), business_id: 'mpg' }]
+      await mountCount('mpg')
+      expect(count).toBe(1)
+    })
+
+    it('is 0, not a flash of the unfiltered count, until the snoozes have loaded', async () => {
+      db.rows = [row('a', 'a@gmail.com')]
+      db.snoozes = [{ item_key: 'reply:a', until: '9999-12-31T00:00:00Z' }]
+      let release
+      db.snoozeHold = new Promise((r) => (release = r))
+      await mountCount()
+      expect(count).toBe(0)
+      await act(async () => release())
+      expect(count).toBe(0) // loaded, and that one is done
+      db.snoozes = []
+      await fire('today:changed')
+      expect(count).toBe(1)
+    })
+
+    it('is 0 and reads nothing for the assistant', async () => {
+      auth.role = 'assistant'
+      await mountCount()
+      expect(count).toBe(0)
+      expect(db.reads).toBe(0)
+      expect(db.snoozeReads).toBe(0)
+    })
   })
 })

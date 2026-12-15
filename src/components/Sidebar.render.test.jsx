@@ -17,10 +17,8 @@ let auth = { role: 'owner' }
 vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ signOut: () => {}, isDemoMode: false, ...auth }) }))
 vi.mock('../context/BusinessContext', () => ({ useBusiness: () => ({ biz: filter, book }) }))
 let pq = []
-let replyRows = []
-let snoozeRows = []
-vi.mock('../lib/useReplies', () => ({ useReplies: () => replyRows }))
-vi.mock('../lib/snooze', async (orig) => ({ ...(await orig()), loadSnoozes: async () => snoozeRows }))
+let replyCount = 0
+vi.mock('../lib/useReplies', () => ({ useReplyCount: () => replyCount }))
 vi.mock('../lib/usePriorityQueue', () => ({ usePriorityQueue: () => ({ queue: pq }) }))
 vi.mock('../lib/useSyncHealth', () => ({ useSyncHealth: () => ({ fub: { finished_at: new Date().toISOString(), status: 'ok' } }) }))
 vi.mock('../lib/syncHealth', () => ({ syncHealth: () => ({ state: 'ok', text: 'Synced 2m ago', detail: [] }) }))
@@ -45,8 +43,7 @@ beforeEach(() => {
   book = 'bay'
   auth = { role: 'owner' }
   pq = []
-  replyRows = []
-  snoozeRows = []
+  replyCount = 0
   localStorage.clear()
 })
 
@@ -197,34 +194,25 @@ describe('BookPage', () => {
 })
 
 describe('Today badge', () => {
+  // Which replies count (book, done, snoozed, owner only) is useReplyCount's
+  // job and is tested with it in useReplies.test.jsx.
   const badge = () => host.querySelector('a[href="/"] [data-badge]')?.textContent ?? null
   it('counts replies with the urgent leads', async () => {
-    replyRows = [{ id: 'e1', business_id: 'bay' }, { id: 'e2', business_id: 'bay' }]
+    replyCount = 2
     await render(<Sidebar />, '/pipeline')
     expect(badge()).toBe('2')
     pq = [{ bucket: 'new_lead' }]
     await render(<Sidebar />, '/pipeline')
     expect(badge()).toBe('3')
   })
-  it('leaves out replies that are done or snoozed, and shows no badge at zero', async () => {
-    replyRows = [{ id: 'e1', business_id: 'bay' }, { id: 'e2', business_id: 'bay' }]
-    snoozeRows = [{ item_key: 'reply:e1', until: '9999-12-31T00:00:00Z' }, { item_key: 'reply:e2', until: new Date(Date.now() + 3600_000).toISOString() }]
+  it('shows no badge at zero', async () => {
     await render(<Sidebar />, '/pipeline')
     expect(badge()).toBeNull()
-    snoozeRows = [{ item_key: 'reply:e1', until: new Date(Date.now() - 3600_000).toISOString() }]
-    await render(<Sidebar />, '/pipeline')
-    expect(badge()).toBe('2')
-  })
-  it('counts only the viewed book', async () => {
-    filter = 'mpg'
-    replyRows = [{ id: 'e1', business_id: 'bay' }, { id: 'e2', business_id: 'mpg' }]
-    await render(<Sidebar />, '/pipeline')
-    expect(badge()).toBe('1')
   })
   it('does not change the assistant\'s Workbench badge', async () => {
     auth = { role: 'assistant' }
     pq = [{ bucket: 'new_lead' }]
-    replyRows = [{ id: 'e1', business_id: 'bay' }]
+    replyCount = 3
     await render(<Sidebar />)
     expect(host.querySelector('a[href="/workbench"]').textContent).toBe('Workbench1')
   })

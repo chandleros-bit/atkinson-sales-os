@@ -165,7 +165,9 @@ it('a FUB email reads its bodyExcerpt; with no body the text is the subject; tex
 it('email text is plain, capped, and never a full body field; a subject equal to the text is not repeated', () => {
   const at = '2026-12-10T15:00:00Z'
   const one = (a) => timelineItems({ activities: [{ id: 'x', type: 'email', occurred_at: at, direction: 'inbound', ...a }] })[0]
-  expect(one({ notes: 'S', excerpt: '<p>Hi&nbsp;there</p>\n\n<b>Bold</b>   text' }).text).toBe('Hi&nbsp;there Bold text')
+  expect(one({ notes: 'S', excerpt: '<p>Hi&nbsp;there</p>\n\n<b>Bold</b>   text' }).text).toBe('Hi there Bold text')
+  expect(one({ notes: 'S', excerpt: 'Bob <bob@x.com> wrote: 1 &lt; 2 &amp; 3 &gt; 0 &quot;ok&quot; it&#39;s&nbsp;here' }).text).toBe('Bob <bob@x.com> wrote: 1 < 2 & 3 > 0 "ok" it\'s here')
+  expect(one({ notes: 'S', excerpt: '&amp;lt;' }).text).toBe('&lt;')
   expect(one({ notes: 'S', excerpt: 'x'.repeat(2000) }).text).toHaveLength(600)
   expect(one({ notes: 'S', content: 'From Zoho' }).text).toBe('From Zoho')
   expect(one({ notes: 'S', excerpt: 'FUB', content: 'Zoho' }).text).toBe('FUB')
