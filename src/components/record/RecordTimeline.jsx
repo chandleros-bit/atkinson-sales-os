@@ -10,7 +10,7 @@ import { TABS, timelineItems, visibleItems } from '../../lib/timeline'
 import { parseRecordCommand } from '../../lib/voiceTask'
 import { buildActionRequest, summarizeResult } from '../../lib/crmActions'
 import { invokeCrmAction } from '../../lib/writeback'
-import { followUpEventRow, insertContactEvent, notifyContactEventsChanged } from '../../lib/contactEvents'
+import { followUpEventRow, insertContactEvent, moveFollowUpEvent, notifyContactEventsChanged } from '../../lib/contactEvents'
 import { speechSupported, useSpeech } from '../../lib/useSpeech'
 
 const when = (iso) => new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
@@ -174,9 +174,15 @@ export const CommandBox = forwardRef(function CommandBox({ rec, biz, nextTask, t
       const crmOk = sum.tone === 'ok'
       if (crmOk && row) {
         // The CRM write is done, so a calendar failure is reported, not retried.
-        const { error } = await insertContactEvent(row)
+        // A reschedule moves the task's own calendar entry; with none to move
+        // (or none she may change), it adds one and says so.
+        const resched = cmd.kind === 'reschedule'
+        const { error, moved } = resched ? await moveFollowUpEvent(row) : await insertContactEvent(row)
         if (error) sum = { ...sum, tone: 'partial', text: `${sum.text}. It is not on the calendar: ${error.message || 'could not save it'}.` }
-        else notifyContactEventsChanged()
+        else {
+          if (resched && !moved) sum = { ...sum, text: `${sum.text}. No calendar entry to move, so it was added to the calendar.` }
+          notifyContactEventsChanged()
+        }
       }
       if (moved()) return
       setMsg(sum)

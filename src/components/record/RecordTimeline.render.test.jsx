@@ -26,8 +26,13 @@ vi.mock('../../lib/contactEvents', async (orig) => ({
     events.push(row)
     return insertResult
   },
+  moveFollowUpEvent: async (row) => {
+    events.push({ moved: row })
+    return moveResult
+  },
   notifyContactEventsChanged: () => events.push('notified'),
 }))
+let moveResult = { data: {}, error: null, moved: true }
 // Any direct write to contacts would reach this and fail the test.
 vi.mock('../../lib/supabase', () => ({
   isDemoMode: false,
@@ -64,6 +69,7 @@ beforeEach(() => {
   events.length = 0
   gate = null
   insertResult = { data: {}, error: null }
+  moveResult = { data: {}, error: null, moved: true }
   reply = { status: 'ok', results: [{ step: 'add_note', ok: true }] }
   speech = { listening: false, interim: '', error: null, start: vi.fn(), stop: vi.fn() }
   supported = true
@@ -316,6 +322,39 @@ describe('CommandBox, more commands and state', () => {
     await enter()
     await act(async () => btn('Confirm').click())
     expect(sent[0]).toMatchObject({ action: 'push_task', task_id: 't9' })
+  })
+
+  it('a timed reschedule moves the task\'s calendar entry, never inserts a second', async () => {
+    reply = { status: 'ok', results: [{ step: 'push_task', ok: true }] }
+    await render(box({ nextTask: { id: 't9', title: 'Lock call' } }))
+    await type(input(), 'push the lock call to tomorrow at 10am')
+    await enter()
+    await act(async () => btn('Confirm').click())
+    expect(sent[0]).toMatchObject({ action: 'push_task', task_id: 't9' })
+    expect(events[0]).toMatchObject({ moved: { kind: 'follow_up', contact_id: 'c1', note: 'Lock call' } })
+    expect(events.filter((e) => e.kind === 'follow_up')).toHaveLength(0)
+    expect(events).toContain('notified')
+  })
+
+  it('a timed reschedule with no entry to move says it was added', async () => {
+    reply = { status: 'ok', results: [{ step: 'push_task', ok: true }] }
+    moveResult = { data: {}, error: null, moved: false }
+    await render(box({ nextTask: { id: 't9', title: 'Lock call' } }))
+    await type(input(), 'push the lock call to tomorrow at 10am')
+    await enter()
+    await act(async () => btn('Confirm').click())
+    expect(events[0]).toHaveProperty('moved')
+    expect(document.body.textContent).toMatch(/added to the calendar/i)
+  })
+
+  it('a timed task still inserts a new calendar entry', async () => {
+    reply = { status: 'ok', results: [{ step: 'create_task', ok: true }] }
+    await render(box({ nextTask: { id: 't9', title: 'Lock call' } }))
+    await type(input(), 'task: call him tomorrow at 10am')
+    await enter()
+    await act(async () => btn('Confirm').click())
+    expect(events[0]).toMatchObject({ kind: 'follow_up' })
+    expect(events.some((e) => e.moved)).toBe(false)
   })
 
   it('with no next task, a reschedule becomes a new task', async () => {

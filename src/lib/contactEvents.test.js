@@ -1,4 +1,28 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+
+const db = vi.hoisted(() => ({ queries: [], found: null, updated: null, inserted: null }))
+vi.mock('./supabase', () => {
+  const builder = () => {
+    const q = { ops: [] }
+    db.queries.push(q)
+    const kind = () => (q.ops.some((o) => o[0] === 'update') ? 'updated' : q.ops.some((o) => o[0] === 'insert') ? 'inserted' : 'found')
+    const b = new Proxy({}, {
+      get(_, name) {
+        if (name === 'then') return (ok, bad) => Promise.resolve(db[kind()]).then(ok, bad)
+        return (...args) => {
+          q.ops.push([name, ...args])
+          return b
+        }
+      },
+    })
+    return b
+  }
+  return { isDemoMode: false, supabase: { from: () => builder() } }
+})
+beforeEach(() => {
+  db.queries.length = 0
+})
+
 import {
   buildEventRow,
   toCalendarEvent,
@@ -11,6 +35,7 @@ import {
   DEFAULT_REMIND_MIN,
   followUpEventRow,
   kindLabel,
+  moveFollowUpEvent,
 } from './contactEvents'
 import { sourceToBiz } from './calendar'
 
@@ -186,5 +211,54 @@ describe('followUpEventRow', () => {
     expect(new Date(ev.ends_at) - new Date(ev.starts_at)).toBe(15 * 60000)
     expect(kindLabel('follow_up')).toBe('Follow-up')
     expect(kindLabel('call')).toBe('Call')
+  })
+})
+
+// ---- moveFollowUpEvent (owner answer 7, 2026-12-14) ----------------------------
+// A fake supabase: records each query's ops; reads answer with `found`, updates
+// with `updated`, inserts with `inserted`.
+describe('moveFollowUpEvent', () => {
+  const row = { business_id: 'bay', contact_id: 'c1', kind: 'follow_up', starts_at: '2026-12-15T16:00:00.000Z', duration_min: 15, remind_min: 10, note: 'Lock call' }
+
+  it('moves the task\'s existing calendar entry instead of adding a second', async () => {
+    db.found = { data: [{ id: 'e1' }], error: null }
+    db.updated = { data: [{ id: 'e1', starts_at: row.starts_at }], error: null }
+    const res = await moveFollowUpEvent(row)
+    expect(res).toMatchObject({ moved: true, error: null })
+    const [find, upd] = db.queries
+    expect(find.ops).toEqual(expect.arrayContaining([
+      ['eq', 'contact_id', 'c1'], ['eq', 'kind', 'follow_up'], ['eq', 'status', 'scheduled'], ['eq', 'note', 'Lock call'],
+    ]))
+    expect(upd.ops).toContainEqual(['update', { starts_at: row.starts_at, duration_min: 15, remind_min: 10, reminded_at: null }])
+    expect(upd.ops).toContainEqual(['eq', 'id', 'e1'])
+    expect(db.queries.some((q) => q.ops.some((o) => o[0] === 'insert'))).toBe(false)
+  })
+
+  it('with no entry for that task, inserts one as before', async () => {
+    db.found = { data: [], error: null }
+    db.inserted = { data: { id: 'new' }, error: null }
+    const res = await moveFollowUpEvent(row)
+    expect(res).toMatchObject({ moved: false, error: null, data: { id: 'new' } })
+    expect(db.queries.flatMap((q) => q.ops).filter((o) => o[0] === 'update')).toHaveLength(0)
+    expect(db.queries.at(-1).ops).toContainEqual(['insert', row])
+  })
+
+  it('falls back to an insert when the update is refused or changes no row (RLS: own rows only)', async () => {
+    db.found = { data: [{ id: 'e1' }], error: null }
+    db.updated = { data: [], error: null }
+    db.inserted = { data: { id: 'new' }, error: null }
+    expect(await moveFollowUpEvent(row)).toMatchObject({ moved: false, data: { id: 'new' } })
+    db.queries.length = 0
+    db.updated = { data: null, error: { message: 'row-level security' } }
+    expect(await moveFollowUpEvent(row)).toMatchObject({ moved: false, data: { id: 'new' } })
+  })
+
+  it('a failed lookup or a blank title also inserts', async () => {
+    db.found = { data: null, error: { message: 'boom' } }
+    db.inserted = { data: { id: 'new' }, error: null }
+    expect(await moveFollowUpEvent(row)).toMatchObject({ moved: false })
+    db.queries.length = 0
+    expect(await moveFollowUpEvent({ ...row, note: null })).toMatchObject({ moved: false })
+    expect(db.queries).toHaveLength(1)
   })
 })

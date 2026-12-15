@@ -164,6 +164,40 @@ export async function insertContactEvent(row) {
   return supabase.from('contact_events').insert(row).select(COLUMNS).single()
 }
 
+// A timed reschedule (record page command box) moves the task's calendar entry
+// instead of adding a second one (owner, 2026-12-14). contact_events has no task
+// link, but followUpEventRow puts the task title in note, so the entry is the
+// newest scheduled follow_up for this contact with that note. RLS (0045, 0056,
+// 0082) lets a user select and update only her own rows, so someone else's
+// entry is never found or moved: then, or when the update changes no row, it
+// inserts as before. gcal-push keys the Google event on the row id, so the
+// moved row updates its Google event in place.
+// row: a followUpEventRow. -> { data, error, moved }
+export async function moveFollowUpEvent(row) {
+  if (row.note) {
+    const { data: found, error: findErr } = await supabase
+      .from('contact_events')
+      .select('id')
+      .eq('contact_id', row.contact_id)
+      .eq('kind', 'follow_up')
+      .eq('status', 'scheduled')
+      .eq('note', row.note)
+      .order('starts_at', { ascending: false })
+      .limit(1)
+    const id = !findErr && found?.[0]?.id
+    if (id) {
+      const { data, error } = await supabase
+        .from('contact_events')
+        .update({ starts_at: row.starts_at, duration_min: row.duration_min, remind_min: row.remind_min, reminded_at: null })
+        .eq('id', id)
+        .select(COLUMNS)
+      if (!error && data?.length) return { data: data[0], error: null, moved: true }
+    }
+  }
+  const res = await insertContactEvent(row)
+  return { ...res, moved: false }
+}
+
 export async function setContactEventStatus(id, status) {
   return supabase.from('contact_events').update({ status }).eq('id', id)
 }
