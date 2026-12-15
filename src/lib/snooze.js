@@ -35,6 +35,10 @@ export function snoozeUntil(choice, now = new Date(), picked) {
   // A date the user picked stays as picked, weekend or not.
   if (choice === 'pick') {
     if (!picked) throw new Error('Pick a date')
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(picked)
+    const d = m && new Date(+m[1], +m[2] - 1, +m[3])
+    const real = d && localDateKey(d) === picked
+    if (!real || picked < localDateKey(n)) throw new Error('Pick a date from today on')
     return at9OfKey(picked)
   }
   throw new Error(`Unknown snooze: ${choice}`)
@@ -65,9 +69,14 @@ export async function loadSnoozes() {
 // saved but a side write (dial_skips / work_items) failed; { error } when the
 // snooze row itself failed. Demo mode writes nothing.
 export async function snoozeItem(item, choice, { picked, current = null, now = new Date() } = {}) {
-  const until = snoozeUntil(choice, now, picked)
+  let until
+  try {
+    until = snoozeUntil(choice, now, picked)
+  } catch (e) {
+    return { error: e }
+  }
   const count = (current?.count || 0) + 1
-  if (isDemoMode || !supabase) return { until, count }
+  if (isDemoMode) return { until, count }
   const { error } = await supabase
     .from('queue_snoozes')
     .upsert({ item_key: item.key, until: until.toISOString(), count, updated_at: new Date(now).toISOString() }, { onConflict: 'user_id,item_key' })
@@ -77,14 +86,14 @@ export async function snoozeItem(item, choice, { picked, current = null, now = n
   try {
     if (side.dialSkip) {
       const r = await supabase.from('dial_skips').upsert({ contact_id: item.contactId, until_date: side.dialSkip }, { onConflict: 'user_id,contact_id' })
-      sideError = r?.error || null
+      sideError ||= r?.error || null
     }
     if (side.workItem) {
       const r = await saveWorkItem(item.src, side.workItem)
-      sideError = r?.error || null
+      sideError ||= r?.error || null
     }
   } catch (e) {
-    sideError = e
+    sideError ||= e
   }
   return sideError ? { until, count, error: sideError } : { until, count }
 }

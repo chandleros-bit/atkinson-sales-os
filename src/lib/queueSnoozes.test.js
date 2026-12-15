@@ -63,6 +63,19 @@ describe('snoozeUntil', () => {
     expect(local(snoozeUntil('pick', THU, '2026-12-19'))).toBe('2026-12-19 09:00')
     expect(() => snoozeUntil('pick', THU)).toThrow('Pick a date')
   })
+  it('Next week from a Saturday or Sunday is the next Monday 9 AM', () => {
+    expect(local(snoozeUntil('next_week', new Date('2026-12-12T10:00:00')))).toBe('2026-12-14 09:00')
+    expect(local(snoozeUntil('next_week', new Date('2026-12-13T10:00:00')))).toBe('2026-12-14 09:00')
+  })
+  it('Pick a date refuses a malformed, non-real or past day', () => {
+    expect(() => snoozeUntil('pick', THU, '12/22/2026')).toThrow('Pick a date from today on')
+    expect(() => snoozeUntil('pick', THU, '2026-02-30')).toThrow('Pick a date from today on')
+    expect(() => snoozeUntil('pick', THU, '2026-12-09')).toThrow('Pick a date from today on')
+    expect(local(snoozeUntil('pick', THU, '2026-12-10'))).toBe('2026-12-10 09:00')
+  })
+  it('an unknown choice throws', () => {
+    expect(() => snoozeUntil('bogus', THU)).toThrow('Unknown snooze')
+  })
   it('lists the four choices in order', () => {
     expect(SNOOZE_CHOICES.map((c) => c.label)).toEqual(['Later today', 'Tomorrow morning', 'Next week', 'Pick a date'])
   })
@@ -88,6 +101,9 @@ describe('sideWrites', () => {
   it('a file to another day parks the work item until then', () => {
     expect(sideWrites({ kind: 'file', src: { key: 'estimate:c1' } }, until, THU)).toEqual({ workItem: { status: 'waiting', check_back_on: '2026-12-11' } })
   })
+  it('a file snoozed Later today writes nothing else', () => {
+    expect(sideWrites({ kind: 'file', src: { key: 'estimate:c1' } }, snoozeUntil('later', THU), THU)).toEqual({})
+  })
   it('Later today writes nothing else', () => {
     expect(sideWrites({ kind: 'call', contactId: 'c1' }, snoozeUntil('later', THU), THU)).toEqual({})
   })
@@ -111,6 +127,13 @@ describe('snoozeItem', () => {
     expect(res.count).toBe(2)
     expect(local(res.until)).toBe('2026-12-11 09:00')
     expect(res.error).toBeUndefined()
+    expect(writes).toEqual([])
+    expect(saved).toEqual([])
+  })
+  it('a bad pick returns { error } and writes nothing', async () => {
+    const res = await snoozeItem({ key: 'contact:c1', kind: 'call', contactId: 'c1' }, 'pick', { picked: '2026-12-01', now: THU })
+    expect(res.error).toBeInstanceOf(Error)
+    expect(res.until).toBeUndefined()
     expect(writes).toEqual([])
     expect(saved).toEqual([])
   })
