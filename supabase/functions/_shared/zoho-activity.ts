@@ -219,8 +219,11 @@ export function leadFailureSummary(errors) {
 // The 'zoho-email' sync_log line for this pass, as [count, message], or null.
 // "Appears off" needs at least one lead read successfully with no email on any
 // (if every lead errored, that's a failure, not sync off), once a Central day.
-export function emailLogLine({ succeeded, emailCount, lastLoggedAt, now = new Date() }) {
+// A pass that stopped (401/429) or had any lead fail never says "off": it
+// didn't read every lead, and "off" skips the pass for the rest of the day.
+export function emailLogLine({ succeeded, emailCount, lastLoggedAt, now = new Date(), stopped = false, failed = 0 }) {
   if (emailCount > 0) return [emailCount, `email:${emailCount}`]
+  if (stopped || failed > 0) return null
   if (succeeded > 0 && emailOffDue(lastLoggedAt, now)) return [0, EMAIL_OFF_MESSAGE]
   return null
 }

@@ -220,3 +220,11 @@ describe('Zoho email pass, one lead at a time', () => {
     expect(activityRunFailed({ coreOk: 1 })).toBe(false)
   })
 })
+
+it('a stopped or partly failed pass never reads as "appears off"', () => {
+  const now = new Date('2026-12-10T20:00:00Z')
+  expect(emailLogLine({ succeeded: 3, emailCount: 0, lastLoggedAt: null, now, stopped: true })).toBeNull()
+  expect(emailLogLine({ succeeded: 3, emailCount: 0, lastLoggedAt: null, now, failed: 1 })).toBeNull()
+  // emails found still log, even if the pass stopped later
+  expect(emailLogLine({ succeeded: 3, emailCount: 2, lastLoggedAt: null, now, stopped: true })).toEqual([2, 'email:2'])
+})

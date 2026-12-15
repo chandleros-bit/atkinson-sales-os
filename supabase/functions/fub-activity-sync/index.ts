@@ -20,7 +20,7 @@ import {
   nextEmailPassState,
   failureSummary,
   isNotFoundError,
-  EMAIL_PASS_BUDGET_MS,
+  wideBudgetSpent,
   myEmailsFrom,
 } from '../_shared/fub-activity.ts'
 import { serveMonitored } from '../_shared/monitor.ts'
@@ -195,11 +195,12 @@ serveMonitored('fub-activity-sync', async (req) => {
       // Recent contacts first and always: their window is lost if skipped.
       for (const c of plan.recent) await fetchOne(c)
       // Then the wide queue, serially (fubGet has no 429 retry), until the
-      // budget runs out. Started fetches finish; no new ones start after it.
+      // budget runs out (at least one per run; see wideBudgetSpent). Started
+      // fetches finish; no new ones start after it.
       let lastId = null
       let done = 0
       for (const c of plan.wideQueue) {
-        if (Date.now() - passStart >= EMAIL_PASS_BUDGET_MS) break
+        if (wideBudgetSpent(done, Date.now() - passStart)) break
         await fetchOne(c)
         lastId = c.id
         done += 1

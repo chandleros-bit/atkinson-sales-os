@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { mapActivity, occurredAt, snippet, callDirection, dedupeByExternalId, emailDirection, myEmailsFrom, emailPassPlan, nextEmailPassState, failureSummary, isNotFoundError, isEmailEvent } from './fub-activity.ts'
+import { mapActivity, occurredAt, snippet, callDirection, dedupeByExternalId, emailDirection, myEmailsFrom, emailPassPlan, nextEmailPassState, failureSummary, isNotFoundError, wideBudgetSpent, EMAIL_PASS_BUDGET_MS, isEmailEvent } from './fub-activity.ts'
 
 describe('occurredAt', () => {
   it('prefers appointment date over created', () => {
@@ -217,4 +217,11 @@ it('a person gone from FUB (404) is nothing to fetch, other errors are failures'
   expect(isNotFoundError(new Error('FUB GET /emails -> 429: slow down'))).toBe(false)
   expect(isNotFoundError(new Error('network down'))).toBe(false)
   expect(isNotFoundError(null)).toBe(false)
+})
+
+it('a wide round always gets at least one fetch per run, then stops at the budget', () => {
+  expect(wideBudgetSpent(0, EMAIL_PASS_BUDGET_MS + 30_000)).toBe(false)
+  expect(wideBudgetSpent(1, EMAIL_PASS_BUDGET_MS + 30_000)).toBe(true)
+  expect(wideBudgetSpent(5, EMAIL_PASS_BUDGET_MS - 1)).toBe(false)
+  expect(wideBudgetSpent(5, EMAIL_PASS_BUDGET_MS)).toBe(true)
 })

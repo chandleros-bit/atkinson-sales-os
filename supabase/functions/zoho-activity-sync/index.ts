@@ -128,6 +128,7 @@ serveMonitored('zoho-activity-sync', async (req) => {
         let emailCount = 0
         let succeeded = 0
         const errors = []
+        let stopped = false
         // One lead's failure doesn't end the pass (see leadEmailError): a
         // converted/deleted lead has no emails, 401/429 stop it, anything else
         // is counted and the next lead is tried.
@@ -140,6 +141,7 @@ serveMonitored('zoho-activity-sync', async (req) => {
             if (kind === 'gone') continue
             if (kind === 'stop') {
               skipped.push(`email (stopped: ${String(e?.message || e).slice(0, 100)})`)
+              stopped = true
               break
             }
             errors.push(e)
@@ -157,7 +159,13 @@ serveMonitored('zoho-activity-sync', async (req) => {
         counts.push(`email:${emailCount}`)
         const failures = leadFailureSummary(errors)
         if (failures) skipped.push(failures)
-        emailLog = emailLogLine({ succeeded, emailCount, lastLoggedAt: lastEmailLog?.ran_at || null })
+        emailLog = emailLogLine({
+          succeeded,
+          emailCount,
+          lastLoggedAt: lastEmailLog?.ran_at || null,
+          stopped,
+          failed: errors.length,
+        })
       }
     } catch (e) {
       skipped.push(`email (${String(e?.message || e).slice(0, 100)})`)

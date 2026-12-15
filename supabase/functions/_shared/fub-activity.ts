@@ -192,6 +192,11 @@ export const WIDE_EVERY_MS = 15 * 60_000
 export const EMAIL_PASS_BUDGET_MS = 60_000
 const DAY_MS = 86_400_000
 
+// Stop starting wide fetches once the budget is spent, but only after at least
+// one this run: the un-budgeted recent contacts can use the whole budget, and
+// a run that fetched no wide contact would leave the round stuck.
+export const wideBudgetSpent = (done, elapsedMs) => done > 0 && elapsedMs >= EMAIL_PASS_BUDGET_MS
+
 export const isWidePass = (pass, now = Date.now()) =>
   !!pass?.round_at || !pass?.wide_at || now - new Date(pass.wide_at).getTime() >= WIDE_EVERY_MS
 
