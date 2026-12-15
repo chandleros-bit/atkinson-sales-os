@@ -4,7 +4,6 @@ import { BusinessProvider } from './context/BusinessContext'
 import Layout from './components/Layout'
 import Login from './pages/Login'
 import AcceptInvite from './pages/AcceptInvite'
-import Overview from './pages/Overview'
 import NotFound from './pages/NotFound'
 import BookPage from './components/BookPage'
 import SectionTabs from './components/SectionTabs'
@@ -14,8 +13,9 @@ import { pathOf } from './lib/returnTo'
 import PeopleHome from './components/PeopleHome'
 import { REDIRECTS } from './lib/navRedirects'
 
-// Every page but the sign-in screens and Overview (the Reports Month tab) is its own
+// Every page but the sign-in screens is its own
 // file, fetched the first time it's opened. Layout shows the loading line.
+const Overview = lazyPage(() => import('./pages/Overview')) // the Reports Month tab
 const Today = lazyPage(() => import('./pages/Today'))
 const Workbench = lazyPage(() => import('./pages/Workbench'))
 const SyncStatus = lazyPage(() => import('./pages/SyncStatus'))

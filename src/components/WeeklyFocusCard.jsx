@@ -48,7 +48,7 @@ export default function WeeklyFocusCard({ className = 'mt-4' }) {
           </div>
         </div>
         <Link to="/" className="-my-2 -mr-2 inline-flex min-h-[36px] flex-none items-center rounded-lg px-2 text-body font-semibold text-[color:var(--chrome)] hover:bg-hoverbg">
-          Workbench →
+          Today →
         </Link>
       </div>
       {m.focus ? (

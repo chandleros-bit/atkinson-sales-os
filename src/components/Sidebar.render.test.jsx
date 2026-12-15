@@ -16,7 +16,8 @@ vi.mock('../lib/supabase', () => ({ isDemoMode: false, supabase: null }))
 let auth = { role: 'owner' }
 vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ signOut: () => {}, isDemoMode: false, ...auth }) }))
 vi.mock('../context/BusinessContext', () => ({ useBusiness: () => ({ biz: filter, book }) }))
-vi.mock('../lib/usePriorityQueue', () => ({ usePriorityQueue: () => ({ queue: [] }) }))
+let pq = []
+vi.mock('../lib/usePriorityQueue', () => ({ usePriorityQueue: () => ({ queue: pq }) }))
 vi.mock('../lib/useSyncHealth', () => ({ useSyncHealth: () => ({ fub: { finished_at: new Date().toISOString(), status: 'ok' } }) }))
 vi.mock('../lib/syncHealth', () => ({ syncHealth: () => ({ state: 'ok', text: 'Synced 2m ago', detail: [] }) }))
 vi.mock('./SearchPalette', () => ({ openSearch: () => {} }))
@@ -39,6 +40,7 @@ beforeEach(() => {
   filter = 'all'
   book = 'bay'
   auth = { role: 'owner' }
+  pq = []
   localStorage.clear()
 })
 
@@ -109,6 +111,9 @@ describe('Sidebar', () => {
     ['/reports/month', 'Reports'],
     ['/bayway/opportunities', 'Past clients'],
     ['/bayway/drafts', 'Drafts'],
+    ['/workbench', 'Today'],
+    ['/priority', 'Today'],
+    ['/bayway/priority-leads', 'Today'],
     ['/', 'Today'],
   ])('lights the merged link on %s', async (path, label) => {
     await render(<Sidebar />, path)
@@ -133,6 +138,16 @@ describe('saved lists are Today filters', () => {
     await render(<Sidebar />, '/')
     expect(current()).toEqual(['Today'])
   })
+  it('lights Today for a list name it does not know', async () => {
+    await render(<Sidebar />, '/?list=nope')
+    expect(current()).toEqual(['Today'])
+  })
+  it('shows the assistant her act-now badge on Workbench', async () => {
+    auth = { role: 'assistant' }
+    pq = [{ bucket: 'new_lead' }, { bucket: 'overdue' }, { bucket: 'later' }]
+    await render(<Sidebar />)
+    expect(host.querySelector('a[href="/workbench"]').textContent).toBe('Workbench2')
+  })
   it('does not light a list off Today', async () => {
     await render(<Sidebar />, '/reports?list=files')
     expect(host.querySelector('a[href="/?list=files"]').getAttribute('aria-current')).toBeNull()
@@ -142,7 +157,7 @@ describe('saved lists are Today filters', () => {
     vi.setSystemTime(new Date('2026-12-09T10:00:00')) // Wednesday: Past clients
     await render(<Sidebar />)
     vi.useRealTimers()
-    expect(host.querySelector('a[href="/?list=theme"]').textContent).toBe('Past clients')
+    expect(host.querySelector('a[href="/?list=theme"]').textContent).toBe('Theme: Past clients')
   })
   it('keeps the plain label on a weekend', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })

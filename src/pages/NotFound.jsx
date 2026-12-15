@@ -1,5 +1,5 @@
 // An address that matches no page: say so, instead of quietly landing on
-// Overview, so a broken bookmark or a mistyped link is visible.
+// Today, so a broken bookmark or a mistyped link is visible.
 import { Link, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { homeFor } from '../lib/roles'

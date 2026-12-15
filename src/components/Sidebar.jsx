@@ -14,6 +14,7 @@ import { urgentCount } from '../lib/priorityQueue'
 import { canVisit, roleLabel } from '../lib/roles'
 import { peopleHref } from '../lib/navRedirects'
 import { themeForDay } from '../lib/dialThemes'
+import { SAVED_LISTS } from '../lib/todayQueue'
 
 // Navigation slim-down (spec 2026-12-10): five main links, Saved lists, and
 // More at the foot. Pipeline and People follow the business switch; each
@@ -28,16 +29,24 @@ const MAIN = [
   { to: '/calendar', icon: 'calendar', label: 'Calendar', on: /^\/calendar/ },
   { to: '/reports', icon: 'reports', label: 'Reports', on: /^\/(reports|analytics|bayway\/(loans|tune-up))/ },
 ]
+// Labels and order come from SAVED_LISTS (the Today page's own list); icons
+// and the old pages that also light a list live here.
+const LIST_LOOK = {
+  calls: { icon: 'phone' },
+  files: { icon: 'doc' },
+  partners: { icon: 'users' },
+  theme: { icon: 'star' },
+  quiet: { icon: 'clock' },
+  past_clients: { icon: 'star', also: /^\/bayway\/opportunities/ },
+  drafts: { icon: 'doc', also: /^\/bayway\/drafts/ },
+}
+const LIST_KEYS = new Set(SAVED_LISTS.map((l) => l.key))
+// The Workbench was the old home of calls and files; the owner lands on Today.
+const WORKBENCH_ON = /^\/(workbench|priority|bayway\/priority-leads)/
 const SAVED = [
-  { to: '/?list=calls', list: 'calls', icon: 'phone', label: 'Calls' },
-  { to: '/?list=files', list: 'files', icon: 'doc', label: 'Files' },
-  { to: '/?list=partners', list: 'partners', icon: 'users', label: 'Partners' },
-  { to: '/?list=theme', list: 'theme', icon: 'star', label: "Today's theme" },
-  { to: '/?list=quiet', list: 'quiet', icon: 'clock', label: 'Going quiet' },
-  { to: '/?list=past_clients', list: 'past_clients', icon: 'star', label: 'Past clients', also: /^\/bayway\/opportunities/ },
-  { to: '/?list=drafts', list: 'drafts', icon: 'doc', label: 'Drafts', also: /^\/bayway\/drafts/ },
+  ...SAVED_LISTS.map((l) => ({ to: `/?list=${l.key}`, list: l.key, label: l.label, ...LIST_LOOK[l.key] })),
   // The assistant has no Today; her home stays the Workbench.
-  { to: '/workbench', icon: 'bench', label: 'Workbench', on: /^\/(workbench|priority|bayway\/priority-leads)/, only: 'assistant' },
+  { to: '/workbench', icon: 'bench', label: 'Workbench', on: WORKBENCH_ON, only: 'assistant', urgent: true },
 ]
 const MORE = [
   { to: '/tasks', icon: 'tasks', label: 'Tasks', on: /^\/tasks/ },
@@ -100,8 +109,10 @@ export default function Sidebar({ onNavigate }) {
   const saved = allowed(SAVED)
   const more = allowed(MORE)
   const moreOpen = more.some((it) => it.on.test(pathname))
+  const themeToday = themeForDay(new Date().getDay())?.label
+  const themeLabel = (fallback) => (themeToday ? `Theme: ${themeToday}` : fallback)
   const isOn = (it) =>
-    it.list ? (pathname === '/' && listParam === it.list) || !!it.also?.test(pathname) : it.to === '/' ? pathname === '/' && !listParam : it.on.test(pathname)
+    it.list ? (pathname === '/' && listParam === it.list) || !!it.also?.test(pathname) : it.to === '/' ? (pathname === '/' && !LIST_KEYS.has(listParam)) || WORKBENCH_ON.test(pathname) : it.on.test(pathname)
   const renderItem = (it) => (
     <Item
       key={it.to}
@@ -112,7 +123,7 @@ export default function Sidebar({ onNavigate }) {
       badge={it.urgent ? urgent || null : null}
       sync={it.sync}
     >
-      {it.list === 'theme' ? themeForDay(new Date().getDay())?.label || it.label : it.label}
+      {it.list === 'theme' ? themeLabel(it.label) : it.label}
     </Item>
   )
   const shownName = userName || session?.user?.email || 'Signed in'

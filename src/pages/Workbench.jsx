@@ -190,12 +190,12 @@ function SidePanel({ gap, monthLabel, risk, counts }) {
   return (
     <aside aria-label="Today" className="flex min-w-0 flex-col gap-3">
       {gap != null && (
-        <Link to="/#forecast" data-gap className="cc-card flex items-center gap-3 px-4 py-3.5 hover:bg-hoverbg">
+        <Link to="/reports/month#forecast" data-gap className="cc-card flex items-center gap-3 px-4 py-3.5 hover:bg-hoverbg">
           <div className="min-w-0 flex-1">
             <div className="text-body text-muted">{monthLabel} · Bayway</div>
             <div className="text-lead font-bold">{gap > 0 ? `Gap to goal ${money(gap)}` : 'Goal covered'}</div>
           </div>
-          <span className="flex-none text-body font-semibold text-[color:var(--chrome)]">Forecast on Overview →</span>
+          <span className="flex-none text-body font-semibold text-[color:var(--chrome)]">Forecast in Reports →</span>
         </Link>
       )}
       {risk.count > 0 && (
