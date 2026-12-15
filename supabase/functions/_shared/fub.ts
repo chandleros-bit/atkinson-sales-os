@@ -78,7 +78,8 @@ export async function fetchPipelinesAndStages() {
   return json.pipelines || json._embedded?.pipelines || []
 }
 
-// FUB leaves custom fields off /people unless asked (CA Enrich Status and friends).
+// FUB leaves custom fields off /people unless asked, so contacts.raw carries
+// them. Duet doesn't use custom fields (it writes CA tags and notes instead).
 export const PEOPLE_FIELDS = 'allFields'
 
 export async function fetchPeople(sinceIso) {

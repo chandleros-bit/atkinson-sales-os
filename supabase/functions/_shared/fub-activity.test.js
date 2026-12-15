@@ -274,3 +274,12 @@ describe('bot-draft notes', () => {
     expect(mapActivity({ id: 780, personId: 42, body: 'fyi\n[CA bot draft]' }, 'note', new Map()).type).toBe('note')
   })
 })
+
+describe('enrich notes', () => {
+  it('stores a [CA enrich] note as bot_note too', () => {
+    const body = '[CA enrich]\nstatus: matched\nchecked: 2026-12-15\n---\nfound'
+    expect(mapActivity({ id: 801, personId: 42, body }, 'note', new Map([['42', 'c1']]))).toMatchObject({ type: 'bot_note', external_id: 'note-801', contact_id: 'c1' })
+    expect(mapActivity({ id: 802, personId: 42, body: '<p>[CA enrich]</p><p>status: matched</p>' }, 'note', new Map()).type).toBe('bot_note')
+    expect(mapActivity({ id: 803, personId: 42, body: 'fyi\n[CA enrich]' }, 'note', new Map()).type).toBe('note')
+  })
+})

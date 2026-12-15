@@ -1,13 +1,13 @@
 // Publishes Bayway quiet deals to FollowUpBoss for Claude Duet (spec
-// 2026-12-10 Duet, section 1): tag CA Quiet and field CA Quiet Info on quiet
-// contacts, removed when they're no longer quiet. Touches nothing else.
+// 2026-12-10 Duet, section 1): tag CA Quiet on quiet contacts, removed when
+// they're no longer quiet. Tags only, no custom field. Touches nothing else.
 // pg_cron weekdays 12:30 UTC (migration 0092): 6:30 AM CST / 7:30 AM CDT.
 import { serviceClient, logSync, fetchAll } from '../_shared/db.ts'
 import { denyUnlessCron } from '../_shared/cron-auth.ts'
 import { fubGet, fubSend } from '../_shared/fub.ts'
 import { serveMonitored } from '../_shared/monitor.ts'
 import { quietDeals } from '../_shared/quiet-core.ts'
-import { INFO_LABEL, fieldNameFor, publishPlan, withLoanStages, retagQuiet, guardPlan } from '../_shared/quiet-publish.ts'
+import { publishPlan, withLoanStages, retagQuiet, guardPlan } from '../_shared/quiet-publish.ts'
 
 // The same defaults as DEFAULT_RULES in src/lib/priorityQueue.js, for a
 // settings row missing a key (migration 0084 seeds quiet_days_by_stage).
@@ -37,20 +37,15 @@ serveMonitored('quiet-publish', async (req: Request) => {
     if (!signals.length) throw new Error('v_lead_signals returned no Bayway rows; refusing to run')
     const quiet = quietDeals(withLoanStages(signals, loans), rules, Date.now())
 
-    const fields = await fubGet('/customFields', { limit: 100 })
-    const field = fieldNameFor(fields.customfields || fields.customFields || [], INFO_LABEL)
-
-    // info = the synced field value (custom fields arrive in raw via
-    // fields=allFields); a missing value just means we write it.
+    // The synced tags decide who to write (custom fields are never read).
     const contacts = (await fetchAll(() =>
-      db.from('contacts').select(`id, external_id, tags:raw->tags, info:raw->>${field}`).eq('business_id', 'bay').eq('source_crm', 'fub'),
+      db.from('contacts').select('id, external_id, tags:raw->tags').eq('business_id', 'bay').eq('source_crm', 'fub'),
     )).map((c: { tags: unknown }) => ({ ...c, tags: Array.isArray(c.tags) ? c.tags : [] }))
     if (!contacts.length) throw new Error('contacts returned no Bayway rows; refusing to run')
 
-    // The synced tags decide who to write; FUB's live tags decide what to
-    // send, since PUT /people replaces the whole list and the copy can lag.
-    // One person failing does not stop the rest.
-    const plan = publishPlan({ quiet, contacts, field })
+    // FUB's live tags decide what to send, since PUT /people replaces the
+    // whole list and the copy can lag. One person failing does not stop the rest.
+    const plan = publishPlan({ quiet, contacts })
     guardPlan({ plan, contacts, force })
     let written = 0
     let left = 0
@@ -63,7 +58,7 @@ serveMonitored('quiet-publish', async (req: Request) => {
       }
       try {
         const person = await fubGet(`/people/${op.externalId}`)
-        await fubSend('PUT', `/people/${op.externalId}`, { tags: retagQuiet(person.tags, op.quiet), [field]: op.body[field] })
+        await fubSend('PUT', `/people/${op.externalId}`, { tags: retagQuiet(person.tags, op.quiet) })
         written++
       } catch (e) {
         failures.push(`${op.externalId}: ${String((e as Error).message || e).slice(0, 120)}`)
@@ -72,7 +67,7 @@ serveMonitored('quiet-publish', async (req: Request) => {
 
     const allFailed = plan.length > 0 && written === 0
     const message =
-      `${quiet.length} quiet, ${written}/${plan.length} written` +
+      `${quiet.length} quiet, ${written}/${plan.length} tag changes written` +
       (failures.length ? `, ${failures.length} failed (${failures.slice(0, 3).join('; ')})` : '') +
       (left ? `, partial: ${left} left` : '')
     await logSync(db, 'quiet-publish', allFailed ? 'error' : 'ok', written, message)
