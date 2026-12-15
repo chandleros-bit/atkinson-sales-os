@@ -7,16 +7,29 @@ const NOW = new Date('2026-12-10T09:00:00')
 
 describe('followUpFor', () => {
   it('Voicemail +2 days, No answer next business day, Bad number none', () => {
-    expect(followUpFor('voicemail', { now: NOW })).toBe('2026-12-12')
+    expect(followUpFor('voicemail', { now: new Date('2026-12-08T09:00:00') })).toBe('2026-12-10') // Tue -> Thu
+    expect(followUpFor('voicemail', { now: NOW })).toBe('2026-12-14') // Thu +2 = Sat -> Mon
     expect(followUpFor('no_answer', { now: NOW })).toBe('2026-12-11')
     expect(followUpFor('no_answer', { now: new Date('2026-12-11T09:00:00') })).toBe('2026-12-14')
     expect(followUpFor('bad_number', { now: NOW })).toBeNull()
   })
   it('Talked uses his pick', () => {
     expect(followUpFor('talked', { choice: 'tomorrow', now: NOW })).toBe('2026-12-11')
-    expect(followUpFor('talked', { choice: 'in3', now: NOW })).toBe('2026-12-13')
+    expect(followUpFor('talked', { choice: 'in3', now: NOW })).toBe('2026-12-14') // Sun -> Mon
+    expect(followUpFor('talked', { choice: 'in3', now: new Date('2026-12-07T09:00:00') })).toBe('2026-12-10')
     expect(followUpFor('talked', { choice: 'week', now: NOW })).toBe('2026-12-17')
     expect(followUpFor('talked', { choice: 'pick', picked: '2026-12-22', now: NOW })).toBe('2026-12-22')
+  })
+  it('moves every weekend landing to Monday, but keeps a picked date as picked', () => {
+    const sat = new Date('2026-12-12T09:00:00')
+    const sun = new Date('2026-12-13T09:00:00')
+    expect(followUpFor('voicemail', { now: new Date('2026-12-11T09:00:00') })).toBe('2026-12-14') // Fri +2 = Sun -> Mon
+    expect(followUpFor('talked', { choice: 'week', now: sat })).toBe('2026-12-21') // Sat +7 -> Mon
+    expect(followUpFor('talked', { choice: 'week', now: sun })).toBe('2026-12-21') // Sun +7 -> Mon
+    expect(followUpFor('talked', { choice: 'in3', now: new Date('2026-12-09T09:00:00') })).toBe('2026-12-14') // Wed +3 = Sat -> Mon
+    expect(followUpFor('no_answer', { now: sat })).toBe('2026-12-14')
+    expect(followUpFor('talked', { choice: 'tomorrow', now: new Date('2026-12-11T09:00:00') })).toBe('2026-12-14')
+    expect(followUpFor('talked', { choice: 'pick', picked: '2026-12-19', now: NOW })).toBe('2026-12-19') // a Saturday he chose
   })
   it('Talked defaults to tomorrow, and a pick with no date throws', () => {
     expect(followUpFor('talked', { now: NOW })).toBe('2026-12-11')
@@ -59,7 +72,7 @@ describe('outcomeRequest', () => {
     expect(r.contact_id).toBe('c1')
     expect(r.payload).toMatchObject({
       outcome: 'Interested', note: 'Wants to lock Monday', next_step: 'follow_up',
-      follow_up: { due_date: '2026-12-13', title: 'Follow up: Marcus' }, complete_task_id: 't1',
+      follow_up: { due_date: '2026-12-14', title: 'Follow up: Marcus' }, complete_task_id: 't1',
     })
   })
   it('Bad number has no next step', () => {
@@ -88,7 +101,7 @@ describe('outcomeRequest', () => {
     expect(outcomeRequest({ ...base, stage: 'New Lead', outcome: 'bad_number' }).payload.set_stage).toBe('attempted')
   })
   it('Voicemail and No answer carry a dated follow-up', () => {
-    expect(outcomeRequest({ ...base, outcome: 'voicemail' }).payload.follow_up.due_date).toBe('2026-12-12')
+    expect(outcomeRequest({ ...base, outcome: 'voicemail' }).payload.follow_up.due_date).toBe('2026-12-14') // Sat -> Mon
     expect(outcomeRequest({ ...base, outcome: 'no_answer' }).payload.follow_up.due_date).toBe('2026-12-11')
   })
   it('omits the note and completed task when not given', () => {

@@ -31,6 +31,14 @@ function addDays(d, n) {
   return out
 }
 
+// YYYY-MM-DD of d, or of the Monday after if d is a Saturday or Sunday.
+export function offWeekend(d) {
+  const day = d.getDay() // 0 Sun .. 6 Sat
+  if (day === 6) return localDateKey(addDays(d, 2))
+  if (day === 0) return localDateKey(addDays(d, 1))
+  return localDateKey(d)
+}
+
 // preset: 'today' | 'tomorrow' | 'in3' | 'nextMonday' | 'pick'. "Tomorrow" on
 // a Friday, Saturday or Sunday lands on Monday. "Next Monday" on a Monday is a
 // week out. "Today" is today, weekend or not.
@@ -38,13 +46,8 @@ export function followUpDate(preset, now = new Date(), picked) {
   switch (preset) {
     case 'today':
       return localDateKey(now)
-    case 'tomorrow': {
-      const t = addDays(now, 1)
-      const day = t.getDay() // 0 Sun .. 6 Sat
-      if (day === 6) return localDateKey(addDays(t, 2))
-      if (day === 0) return localDateKey(addDays(t, 1))
-      return localDateKey(t)
-    }
+    case 'tomorrow':
+      return offWeekend(addDays(now, 1))
     case 'in3':
       return localDateKey(addDays(now, 3))
     case 'nextMonday': {

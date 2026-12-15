@@ -3,7 +3,7 @@
 // New Lead's move to Attempted. Talked is logged as FUB's "Interested" (FUB
 // allows six outcomes; Interested counts as a conversation). All four map to
 // Zoho's Call_Result too, so MPG logs the same values. Pure.
-import { buildActionRequest, callStageAdvance, defaultFollowUpTitle, followUpDate, localDateKey } from './crmActions'
+import { buildActionRequest, callStageAdvance, defaultFollowUpTitle, localDateKey, offWeekend } from './crmActions'
 
 export const CALL_OUTCOMES = [
   { key: 'talked', label: 'Talked', crm: 'Interested', hint: 'Pick the next follow-up' },
@@ -25,19 +25,22 @@ const addDays = (d, n) => {
   return out
 }
 
-// YYYY-MM-DD, or null for no follow-up.
+// YYYY-MM-DD, or null for no follow-up. A date that lands on a Saturday or
+// Sunday moves to Monday (owner, 2026-12-14); a date he picked stays as picked.
 export function followUpFor(outcome, { choice = 'tomorrow', picked, now = new Date() } = {}) {
   if (outcome === 'bad_number') return null
-  if (outcome === 'voicemail') return localDateKey(addDays(now, 2))
-  if (outcome === 'no_answer') return followUpDate('tomorrow', now)
-  if (choice === 'week') return localDateKey(addDays(now, 7))
+  if (outcome === 'voicemail') return offWeekend(addDays(now, 2))
+  if (outcome === 'no_answer' || choice === 'tomorrow') return offWeekend(addDays(now, 1))
+  if (choice === 'in3') return offWeekend(addDays(now, 3))
+  if (choice === 'week') return offWeekend(addDays(now, 7))
   if (choice === 'pick') {
     const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(picked || '')
     const d = m && new Date(+m[1], +m[2] - 1, +m[3])
     const real = d && localDateKey(d) === picked
     if (!real || picked < localDateKey(now)) throw new Error('Pick a date from today on')
+    return picked
   }
-  return followUpDate(choice, now, picked)
+  throw new Error(`Unknown follow-up preset: ${choice}`)
 }
 
 // role 'assistant': she can't log calls (crm-action refuses it), so Done only

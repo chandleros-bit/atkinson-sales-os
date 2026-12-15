@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   OUTCOMES,
   followUpDate,
+  offWeekend,
   defaultNextStep,
   needsNextStepPrompt,
   callStageAdvance,
@@ -20,6 +21,15 @@ import {
 
 // 2026-10-16 is a Friday.
 const at = (iso) => new Date(iso)
+
+describe('offWeekend', () => {
+  it('moves Saturday and Sunday to Monday, leaves weekdays alone', () => {
+    expect(offWeekend(at('2026-10-17T10:00:00'))).toBe('2026-10-19') // Sat -> Mon
+    expect(offWeekend(at('2026-10-18T10:00:00'))).toBe('2026-10-19') // Sun -> Mon
+    expect(offWeekend(at('2026-10-16T10:00:00'))).toBe('2026-10-16') // Fri stays
+    expect(offWeekend(at('2026-10-19T23:30:00'))).toBe('2026-10-19') // Mon late stays
+  })
+})
 
 describe('followUpDate', () => {
   it('returns today for "today", weekend included', () => {
