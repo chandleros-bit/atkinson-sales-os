@@ -95,8 +95,39 @@ export function callDirection(rec) {
   return null
 }
 
+// Chandler's own addresses (FUB_MY_EMAILS, comma-separated): mail from one of
+// them is outbound. Spec 2026-12-10 Replies.
+export const myEmailsFrom = (get) =>
+  String(get('FUB_MY_EMAILS') || 'chandler@baywayhtx.com')
+    .toLowerCase()
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean)
+
+const address = (v) => {
+  if (!v) return ''
+  if (typeof v === 'object') return String(v.email || v.address || '').trim().toLowerCase()
+  const m = String(v).match(/<([^>]+)>/)
+  return (m ? m[1] : String(v)).trim().toLowerCase()
+}
+export const emailFrom = (rec) => address(rec.from ?? rec.fromEmail ?? rec.sender ?? rec.fromAddress)
+
+// Direction of a FUB email or text. A payload flag wins; else the sender is
+// compared with his addresses. VERIFY on the first live email payload which
+// of these fields FUB sends, and trim this to it. Unknown shape -> null (the
+// reply rule then ignores the row, failing safe).
+export function emailDirection(rec, myEmails = []) {
+  if (rec.isIncoming === true || rec.incoming === true || rec.direction === 'inbound') return 'inbound'
+  if (rec.isIncoming === false || rec.incoming === false || rec.direction === 'outbound') return 'outbound'
+  const from = emailFrom(rec)
+  if (!from) return null
+  return myEmails.includes(from) ? 'outbound' : 'inbound'
+}
+
 // contactIdByExternal: Map<fub person id (string), our contacts.id (uuid)>
-export function mapActivity(rec, type, contactIdByExternal) {
+// myEmails: Chandler's own addresses (see myEmailsFrom); decides email direction
+// when the payload carries no flag. Optional, so existing callers keep working.
+export function mapActivity(rec, type, contactIdByExternal, { myEmails = [] } = {}) {
   const personId = rec.personId ?? rec.person?.id ?? null
   return {
     business_id: 'bay',
@@ -105,7 +136,12 @@ export function mapActivity(rec, type, contactIdByExternal) {
     // the unique(source_crm, external_id) constraint on `activities`.
     external_id: `${type}-${rec.id}`,
     type,
-    direction: type === 'call' ? callDirection(rec) : null,
+    direction:
+      type === 'call'
+        ? callDirection(rec)
+        : type === 'email' || type === 'text'
+          ? emailDirection(rec, myEmails)
+          : null,
     contact_id: (personId != null && contactIdByExternal.get(String(personId))) || null,
     occurred_at: occurredAt(rec, type),
     notes: snippet(rec, type),

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { mapActivity, occurredAt, snippet, callDirection, dedupeByExternalId } from './fub-activity.ts'
+import { mapActivity, occurredAt, snippet, callDirection, dedupeByExternalId, emailDirection, myEmailsFrom } from './fub-activity.ts'
 
 describe('occurredAt', () => {
   it('prefers appointment date over created', () => {
@@ -93,5 +93,28 @@ describe('dedupeByExternalId', () => {
   it('passes a clean batch through unchanged', () => {
     const rows = [{ external_id: 'call-1' }, { external_id: 'note-1' }]
     expect(dedupeByExternalId(rows)).toEqual(rows)
+  })
+})
+
+describe('email direction', () => {
+  const mine = ['chandler@baywayhtx.com']
+  it('reads the payload flag when FUB sends one', () => {
+    expect(emailDirection({ isIncoming: true }, mine)).toBe('inbound')
+    expect(emailDirection({ isIncoming: false }, mine)).toBe('outbound')
+  })
+  it('otherwise compares the sender with his addresses', () => {
+    expect(emailDirection({ from: 'Marcus <marcus@gmail.com>' }, mine)).toBe('inbound')
+    expect(emailDirection({ fromEmail: 'Chandler@BaywayHTX.com' }, mine)).toBe('outbound')
+    expect(emailDirection({ from: { email: 'chandler@baywayhtx.com' } }, mine)).toBe('outbound')
+    expect(emailDirection({}, mine)).toBeNull()
+  })
+  it('mapActivity sets direction on emails and texts', () => {
+    const map = new Map([['42', 'c1']])
+    expect(mapActivity({ id: 1, personId: 42, from: 'marcus@gmail.com', subject: 'W-2s' }, 'email', map, { myEmails: mine }).direction).toBe('inbound')
+    expect(mapActivity({ id: 2, personId: 42, isIncoming: true, message: 'ok' }, 'text', map).direction).toBe('inbound')
+  })
+  it('reads his addresses from the secret', () => {
+    expect(myEmailsFrom(() => 'A@x.com, b@y.com')).toEqual(['a@x.com', 'b@y.com'])
+    expect(myEmailsFrom(() => undefined)).toEqual(['chandler@baywayhtx.com'])
   })
 })
