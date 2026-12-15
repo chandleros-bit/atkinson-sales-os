@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { CALL_OUTCOMES, TALKED_FOLLOW_UPS, followUpFor, outcomeRequest, assistantOutcomeRequests, fiveTryLine, stopsAfter } from './outcomes'
+import { CALL_OUTCOMES, TALKED_FOLLOW_UPS, followUpFor, outcomeRequest, assistantOutcomeRequests, fiveTryLine, stopsAfter, FIVE_TRIES } from './outcomes'
+import { ATTEMPTS } from './dialList'
 import { OUTCOMES } from './crmActions'
 
 // Thu 2026-12-10, local.
@@ -162,6 +163,21 @@ describe('cadence leads and the 5-try stop', () => {
   it('the assistant still only completes the task, whatever the attempt', () => {
     const r = outcomeRequest({ ...base, outcome: 'no_answer', onCadence: true, attempt: 5, role: 'assistant', completeTaskId: 't1' })
     expect(r.action).toBe('complete_task')
+  })
+  it('attempt 5 off the cadence does not park', () => {
+    const p = outcomeRequest({ ...base, stage: 'Contacted/Working', outcome: 'no_answer', onCadence: false, attempt: 5 }).payload
+    expect(p.next_step).toBe('follow_up')
+    expect(p.set_stage).toBeUndefined()
+    expect(p.no_next_step_reason).toBeUndefined()
+  })
+  it('the stop uses the cadence length', () => {
+    expect(FIVE_TRIES).toBe(ATTEMPTS)
+  })
+  it('falls back to Lead for an empty or blank name', () => {
+    expect(fiveTryLine('')).toBe('Lead moved to nurture after 5 tries.')
+    expect(fiveTryLine('   ')).toBe('Lead moved to nurture after 5 tries.')
+    expect(fiveTryLine(null)).toBe('Lead moved to nurture after 5 tries.')
+    expect(fiveTryLine('  Lee  Park ')).toBe('Lee moved to nurture after 5 tries.')
   })
   it('says what happened in one line', () => {
     expect(fiveTryLine('Lee Park')).toBe('Lee moved to nurture after 5 tries.')

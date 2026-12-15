@@ -3,7 +3,8 @@
 // New Lead's move to Attempted. Talked is logged as FUB's "Interested" (FUB
 // allows six outcomes; Interested counts as a conversation). All four map to
 // Zoho's Call_Result too, so MPG logs the same values. Pure.
-import { PARK_REASON, buildActionRequest, callStageAdvance, defaultFollowUpTitle, localDateKey, offWeekend } from './crmActions'
+import { PARK_REASON, buildActionRequest, callStageAdvance, defaultFollowUpTitle, firstName, localDateKey, offWeekend } from './crmActions'
+import { ATTEMPTS } from './dialList'
 
 export const CALL_OUTCOMES = [
   { key: 'talked', label: 'Talked', crm: 'Interested', hint: 'Pick the next follow-up' },
@@ -46,10 +47,13 @@ export function followUpFor(outcome, { choice = 'tomorrow', picked, now = new Da
 // The 5-try stop (spec 2026-12-10 Today, section 5): after 5 logged attempts
 // with no Talked, the lead leaves the queue for Nurture (Bayway tag, MPG
 // Zoho status), through the existing "Moving to Nurture" no-next-step path.
-// Bad number on the fifth try parks too: the stop wins.
-export const FIVE_TRIES = 5
+// Bad number on the fifth try parks too: the stop wins. The count is the
+// cadence's own length (dialList ATTEMPTS).
+export const FIVE_TRIES = ATTEMPTS
+// Whether logging this outcome on this attempt ends the cadence. Callers pass
+// attempt only for a lead on the cadence; outcomeRequest also checks onCadence.
 export const stopsAfter = ({ outcome, attempt }) => attempt != null && attempt >= FIVE_TRIES && outcome !== 'talked'
-export const fiveTryLine = (name) => `${String(name || 'Lead').trim().split(/\s+/)[0]} moved to nurture after 5 tries.`
+export const fiveTryLine = (name) => `${firstName(name) || 'Lead'} moved to nurture after ${FIVE_TRIES} tries.`
 
 // role 'assistant': she can't log calls (crm-action refuses it), so Done only
 // completes the task.
@@ -64,7 +68,7 @@ export function outcomeRequest({ outcome, contactId, name, biz, stage, note, cho
   const o = CALL_OUTCOMES.find((x) => x.key === outcome)
   if (!o) throw new Error('Pick how the call went')
   if (!contactId) throw new Error('Missing contact')
-  const stop = stopsAfter({ outcome, attempt })
+  const stop = onCadence && stopsAfter({ outcome, attempt })
   const cadence = !stop && onCadence && (outcome === 'voicemail' || outcome === 'no_answer')
   const due = stop || cadence ? null : followUpFor(outcome, { choice, picked, now })
   return buildActionRequest({

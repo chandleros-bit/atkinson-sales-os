@@ -109,8 +109,11 @@ export function needsNextStepPrompt(targetKey, openTaskCount) {
 }
 export const defaultDurationMin = (outcome) => (CONNECTED.has(outcome) ? 5 : 1)
 
+// First word of a name, or '' when there is none.
+export const firstName = (name) => String(name || '').trim().split(/\s+/)[0]
+
 export function defaultFollowUpTitle(name) {
-  const first = String(name || '').trim().split(/\s+/)[0]
+  const first = firstName(name)
   return first ? `Follow up: ${first}` : 'Follow up'
 }
 
