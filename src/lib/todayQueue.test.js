@@ -1,0 +1,148 @@
+import { describe, it, expect } from 'vitest'
+import { GROUPS, SAVED_LISTS, queueItems, visibleQueue, groupOf } from './todayQueue'
+import { itemKey } from './workNext'
+
+// Thu 2026-12-10 10:00 local.
+const NOW = new Date('2026-12-10T10:00:00').getTime()
+const day = (d, t = '09:00:00') => new Date(`${d}T${t}`).getTime()
+const iso = (d, t) => new Date(day(d, t)).toISOString()
+
+// Shapes as workLists() returns them: Up Next rows are v_lead_signals rows
+// plus { bucket, reasons }; dial / theme items are { id, book, row, calls,
+// kind, step, dueAt, label, hint, theme? }; files carry their own key.
+const lists = [
+  {
+    key: 'calls',
+    items: [
+      { id: 'r1', bucket: 'reached_out', reasons: ['reached_out'], business_id: 'bay', name: 'Rita Reply', phone: '1', last_inbound_at: iso('2026-12-10', '08:00:00') },
+      { id: 'o1', bucket: 'overdue', reasons: ['overdue'], business_id: 'bay', name: 'Omar Overdue', phone: '1', open_task_count: 1, oldest_open_due_at: iso('2026-12-07', '12:00:00') },
+      { id: 'o2', bucket: 'overdue', reasons: ['overdue'], business_id: 'mpg', name: 'Olga Older', phone: '1', open_task_count: 1, oldest_open_due_at: iso('2026-12-03', '12:00:00') },
+      { id: 't1', book: 'bay', calls: 2, kind: 'loan_status', theme: 'loan_status', step: null, dueAt: day('2026-12-10', '09:00:00'), label: 'Loan status', hint: null, row: { id: 't1', name: 'Theo Theme', phone: '1' } },
+      { id: 'a1', book: 'bay', calls: 1, kind: 'attempt', step: 2, dueAt: day('2026-12-10', '08:00:00'), label: 'Attempt 2', hint: null, row: { id: 'a1', name: 'Ann Attempt', phone: '1', crm_created_at: iso('2026-12-09', '08:00:00') } },
+      { id: 'a0', book: 'bay', calls: 2, kind: 'attempt', step: 3, dueAt: day('2026-12-08'), label: 'Attempt 3', hint: 'try afternoon', row: { id: 'a0', name: 'Al Late', phone: '1' } },
+    ],
+  },
+  { key: 'files', items: [{ key: 'estimate:f1', kind: 'estimate', book: 'bay', contactId: 'f1', name: 'Fay File', title: 'Work estimate', why: 'Working 3 days', late: false, since: iso('2026-12-07', '09:00:00') }] },
+  { key: 'partners', items: [] },
+]
+const drafts = [{ id: 'd1', business_id: 'bay', bot: 'crm', draft_type: 'email', contact_id: 'h1', to_name: 'Hank Handoff', created_at: iso('2026-12-10', '07:00:00') }]
+const picks = [{ id: 'p1', contact_id: 'pc1', created_at: iso('2026-12-10', '06:00:00'), ai_note: { headline: 'Rate drop could save $210/mo' }, contacts: { id: 'pc1', name: 'Paula Past', phone: '1' } }]
+// quietDeals() rows, with name and phone merged in by the caller.
+const quiet = [{ contactId: 'q1', biz: 'bay', stage: 'Disclosed', daysSinceTouch: 6, limit: 3, over: 3, name: 'Quinn Quiet', phone: '1' }]
+const replies = [{ id: 'm1', contact_id: 'e1', business_id: 'bay', name: 'Eve Email', email: 'e@x.co', at: iso('2026-12-10', '09:00:00') }]
+
+const all = (extra = {}) => queueItems({ lists, drafts, picks, quiet, replies: [], now: NOW, ...extra })
+
+describe('groups and order', () => {
+  it('has the four groups in order', () => {
+    expect(GROUPS.map((g) => g.label)).toEqual(['Handed to you', 'Replied to you', 'Overdue', 'Due today'])
+  })
+  it('orders hand-offs, replies, overdue (most overdue first), then due today (theme first, then earliest due)', () => {
+    const v = visibleQueue(all(), { now: NOW })
+    expect(v.map((i) => `${i.group}:${i.name}`)).toEqual([
+      'handed:Hank Handoff',
+      'replied:Rita Reply',
+      'overdue:Olga Older',
+      'overdue:Omar Overdue',
+      'overdue:Al Late',
+      'today:Theo Theme',
+      'today:Ann Attempt',
+      'today:Fay File',
+      'today:Paula Past',
+    ])
+  })
+  it('marks urgent arrivals and call attempts', () => {
+    const v = visibleQueue(all(), { now: NOW })
+    expect(v.find((i) => i.name === 'Hank Handoff').urgent).toBe(true)
+    expect(v.find((i) => i.name === 'Ann Attempt')).toMatchObject({ kind: 'call', cadence: true, attempt: 2 })
+  })
+  it('says why in plain words', () => {
+    const v = visibleQueue(all(), { now: NOW })
+    expect(v.find((i) => i.name === 'Hank Handoff').why).toBe('CRM drafted email')
+    expect(v.find((i) => i.name === 'Rita Reply').why).toBe('Called you 2h ago, no callback')
+    expect(v.find((i) => i.name === 'Al Late').why).toBe('Attempt 3 · try afternoon')
+    expect(v.find((i) => i.name === 'Fay File').why).toBe('Work estimate · Working 3 days')
+    expect(v.find((i) => i.name === 'Paula Past').why).toBe('Rate drop could save $210/mo')
+  })
+  it('groupOf returns the label', () => {
+    expect(groupOf('overdue').label).toBe('Overdue')
+  })
+  it('keys calls and files the way Workbench does (itemKey)', () => {
+    const items = all()
+    for (const src of [...lists[0].items, ...lists[1].items]) {
+      expect(items.some((i) => i.key === itemKey(src))).toBe(true)
+    }
+  })
+  it('puts email replies in Replied to you', () => {
+    const v = visibleQueue(all({ replies }), { now: NOW })
+    expect(v.find((i) => i.name === 'Eve Email')).toMatchObject({ kind: 'reply', group: 'replied', email: 'e@x.co', key: 'reply:m1' })
+  })
+})
+
+describe('one row per contact: the higher group wins', () => {
+  it('a reached-out Up Next row beats the same contact due today on the cadence', () => {
+    // workLists() drops Up Next rows already on the dial list, so the caller
+    // passes the Up Next rows as queue too.
+    const queue = [{ id: 'a1', bucket: 'reached_out', reasons: ['reached_out'], business_id: 'bay', name: 'Ann Attempt', phone: '1', last_inbound_at: iso('2026-12-10', '09:30:00') }]
+    const v = visibleQueue(all({ queue }), { now: NOW })
+    const ann = v.filter((i) => i.contactId === 'a1')
+    expect(ann).toHaveLength(1)
+    expect(ann[0]).toMatchObject({ group: 'replied', urgent: true, key: 'contact:a1' })
+  })
+  it('an overdue Up Next row beats the same contact on the theme list', () => {
+    const queue = [{ id: 't1', bucket: 'overdue', reasons: ['overdue'], business_id: 'bay', name: 'Theo Theme', phone: '1', open_task_count: 1, oldest_open_due_at: iso('2026-12-09', '12:00:00') }]
+    const v = visibleQueue(all({ queue }), { now: NOW })
+    expect(v.filter((i) => i.contactId === 't1').map((i) => i.group)).toEqual(['overdue'])
+  })
+  it('only reached-out and overdue Up Next rows are promoted', () => {
+    const queue = [{ id: 'z1', bucket: 'quiet', reasons: ['quiet'], business_id: 'bay', name: 'Zed Quiet', phone: '1' }]
+    expect(all({ queue }).some((i) => i.contactId === 'z1')).toBe(false)
+  })
+})
+
+describe('bad numbers', () => {
+  it('drops calls to flagged contacts; hand-offs, replies and files stay', () => {
+    const badNumbers = new Set(['o1', 'a1', 't1', 'pc1', 'q1', 'h1', 'f1', 'e1'])
+    const items = all({ replies, badNumbers })
+    expect(items.filter((i) => i.kind === 'call').map((i) => i.contactId).sort()).toEqual(['a0', 'o2', 'r1'])
+    expect(items.map((i) => i.key)).toEqual(expect.arrayContaining(['draft:d1', 'reply:m1', 'estimate:f1']))
+    expect(visibleQueue(items, { list: 'quiet', now: NOW })).toEqual([])
+  })
+  it('drops flagged partners too', () => {
+    const partnerLists = [lists[0], lists[1], { key: 'partners', items: [{ id: 'pr1', book: 'bay', calls: 0, kind: 'new_realtor', theme: 'new_realtor', step: null, dueAt: day('2026-12-10'), label: 'New realtor', row: { id: 'pr1', name: 'Pat Partner', phone: '1' } }] }]
+    expect(queueItems({ lists: partnerLists, now: NOW }).some((i) => i.contactId === 'pr1')).toBe(true)
+    expect(queueItems({ lists: partnerLists, badNumbers: new Set(['pr1']), now: NOW }).some((i) => i.contactId === 'pr1')).toBe(false)
+  })
+})
+
+describe('snoozes and done', () => {
+  it('hides snoozed and done items and carries the snooze count', () => {
+    const snoozes = [
+      { item_key: 'contact:o1', until: new Date(NOW + 3600_000).toISOString(), count: 1 },
+      { item_key: 'contact:o2', until: new Date(NOW - 3600_000).toISOString(), count: 3 },
+    ]
+    const v = visibleQueue(all(), { snoozes, done: new Set(['estimate:f1']), now: NOW })
+    expect(v.some((i) => i.key === 'contact:o1')).toBe(false)
+    expect(v.some((i) => i.key === 'estimate:f1')).toBe(false)
+    expect(v.find((i) => i.key === 'contact:o2').snoozeCount).toBe(3)
+  })
+})
+
+describe('saved lists', () => {
+  const only = (list) => visibleQueue(all(), { list, now: NOW }).map((i) => i.name)
+  it('lists the seven filters', () => {
+    expect(SAVED_LISTS.map((l) => l.key)).toEqual(['calls', 'files', 'partners', 'theme', 'quiet', 'past_clients', 'drafts'])
+  })
+  it('filters keep the group order', () => {
+    expect(only('files')).toEqual(['Fay File'])
+    expect(only('theme')).toEqual(['Theo Theme'])
+    expect(only('drafts')).toEqual(['Hank Handoff'])
+    expect(only('past_clients')).toEqual(['Paula Past'])
+    expect(only('partners')).toEqual([])
+    expect(only('calls')).toEqual(['Rita Reply', 'Olga Older', 'Omar Overdue', 'Al Late', 'Theo Theme', 'Ann Attempt'])
+  })
+  it('Going quiet shows quiet deals, which the main queue leaves out', () => {
+    expect(only('quiet')).toEqual(['Quinn Quiet'])
+    expect(only(null)).not.toContain('Quinn Quiet')
+  })
+})

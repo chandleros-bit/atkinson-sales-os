@@ -1,0 +1,166 @@
+// Today's queue (spec 2026-12-10 Today, sections 2 and 7). Pure: the same
+// lists Workbench builds (workLists.js), plus waiting bot drafts, replies,
+// today's past-client picks and quiet deals, as one list of rows in fixed
+// groups: Handed to you, Replied to you, Overdue, Due today.
+// Item: { key, kind: 'call'|'file'|'reply'|'handoff', list, group, book,
+//         contactId, name, why, at, dueAt, phone, email, urgent, theme,
+//         cadence, attempt, src, onlyIn }
+// Keys for calls and files are Workbench's itemKey() (contact:<id>, or the
+// file's own key), so dial_skips, work_items and day order line up.
+import { reasonText } from './priorityQueue'
+import { botLabel, TYPE_LABEL } from './drafts'
+import { isSnoozed } from './snooze'
+import { itemKey } from './workNext'
+
+export const GROUPS = [
+  { key: 'handed', label: 'Handed to you' },
+  { key: 'replied', label: 'Replied to you' },
+  { key: 'overdue', label: 'Overdue' },
+  { key: 'today', label: 'Due today' },
+]
+const RANK = { handed: 0, replied: 1, overdue: 2, today: 3 }
+export const groupOf = (key) => GROUPS.find((g) => g.key === key)
+
+export const SAVED_LISTS = [
+  { key: 'calls', label: 'Calls' },
+  { key: 'files', label: 'Files' },
+  { key: 'partners', label: 'Partners' },
+  { key: 'theme', label: "Today's theme" },
+  { key: 'quiet', label: 'Going quiet' },
+  { key: 'past_clients', label: 'Past clients' },
+  { key: 'drafts', label: 'Drafts' },
+]
+
+const ms = (v) => {
+  if (v == null || v === '') return null
+  if (typeof v === 'number') return v
+  const s = String(v)
+  return new Date(s.length === 10 ? `${s}T12:00:00` : s).getTime()
+}
+const startOfDay = (now) => {
+  const d = new Date(now)
+  d.setHours(0, 0, 0, 0)
+  return d.getTime()
+}
+
+// c: an Up Next row (has bucket) or a dial / theme item (has row).
+function callItem(c, list, today0, now) {
+  const row = c.row || c
+  if (c.bucket) {
+    const reached = c.bucket === 'reached_out'
+    const due = ms(row.oldest_open_due_at)
+    return {
+      key: itemKey(c), kind: 'call', list, group: reached ? 'replied' : 'overdue', book: row.business_id,
+      contactId: c.id, name: row.name || '(no name)', why: reasonText(c, now), at: ms(row.last_inbound_at) ?? due, dueAt: due,
+      phone: row.phone || null, urgent: reached, src: c,
+    }
+  }
+  return {
+    key: itemKey(c), kind: 'call', list, group: c.dueAt != null && c.dueAt < today0 ? 'overdue' : 'today',
+    theme: !!c.theme, book: c.book, contactId: c.id, name: row.name || '(no name)',
+    why: [c.label, c.hint].filter(Boolean).join(' · '), at: ms(row.crm_created_at), dueAt: c.dueAt ?? null,
+    phone: row.phone || null, cadence: c.kind === 'attempt', attempt: c.kind === 'attempt' ? c.step : null, src: c,
+  }
+}
+
+function fileItem(f) {
+  return {
+    key: itemKey(f), kind: 'file', list: 'files', group: f.late ? 'overdue' : 'today', book: f.book, contactId: f.contactId || null,
+    name: f.name || f.title, why: [f.title, f.why].filter(Boolean).join(' · '), at: ms(f.since), dueAt: ms(f.dueOn), src: f,
+  }
+}
+
+const PROMOTED = new Set(['reached_out', 'overdue'])
+
+// lists: workLists(); queue: the Up Next rows passed to workLists() (its
+// reached-out and overdue rows are pushed ahead of the lists, so a contact who
+// replied or has an overdue task shows there, not as today's cadence step;
+// workLists() itself drops those rows when the contact is on the dial list);
+// drafts: waiting bot_drafts; replies: the Replies plan's rows ({ id,
+// contact_id, business_id, name, email, at, why }); picks: today's pending
+// opportunity_picks; quiet: quietDeals() rows with name and phone merged in;
+// badNumbers: contact ids whose number is flagged bad, whose calls are left out.
+// One row per key: the first pushed (highest group) wins.
+export function queueItems({ lists = [], queue = [], drafts = [], replies = [], picks = [], quiet = [], badNumbers = new Set(), now = Date.now() }) {
+  const today0 = startOfDay(now)
+  const out = []
+  const seen = new Set()
+  const push = (it) => {
+    if (!it || seen.has(it.key)) return
+    if (it.kind === 'call' && it.contactId && badNumbers.has(it.contactId)) return
+    seen.add(it.key)
+    out.push(it)
+  }
+  const list = (key) => lists.find((l) => l.key === key)?.items || []
+
+  for (const d of drafts) {
+    push({
+      key: `draft:${d.id}`, kind: 'handoff', list: 'drafts', group: 'handed', book: d.business_id, contactId: d.contact_id || null,
+      name: d.to_name || '(no name)', why: `${botLabel(d.bot)} drafted ${(TYPE_LABEL[d.draft_type] || 'a draft').toLowerCase()}`,
+      at: ms(d.created_at), dueAt: null, urgent: true, src: d,
+    })
+  }
+  for (const r of replies) {
+    push({
+      key: `reply:${r.id}`, kind: 'reply', list: 'calls', group: 'replied', book: r.business_id, contactId: r.contact_id,
+      name: r.name || '(no name)', why: r.why || 'Replied by email', at: ms(r.at), dueAt: null, email: r.email || null, urgent: true, src: r,
+    })
+  }
+  const promoted = (queue || []).filter((r) => PROMOTED.has(r.bucket))
+  for (const r of promoted.filter((r) => r.bucket === 'reached_out')) push(callItem(r, 'calls', today0, now))
+  for (const r of promoted.filter((r) => r.bucket === 'overdue')) push(callItem(r, 'calls', today0, now))
+  for (const c of list('calls')) push(callItem(c, 'calls', today0, now))
+  for (const p of list('partners')) push(callItem(p, 'partners', today0, now))
+  for (const f of list('files')) push(fileItem(f))
+  for (const p of picks) {
+    push({
+      key: `pick:${p.id}`, kind: 'call', list: 'past_clients', group: 'today', book: 'bay', contactId: p.contact_id,
+      name: p.contacts?.name || '(no name)', why: p.ai_note?.headline || 'Past client check-in', at: ms(p.created_at), dueAt: null,
+      phone: p.contacts?.phone || null, src: p,
+    })
+  }
+  for (const q of quiet) {
+    push({
+      key: `quiet:${q.contactId}`, kind: 'call', list: 'quiet', group: 'overdue', book: q.biz, contactId: q.contactId,
+      name: q.name || '(no name)', why: `${q.stage} · quiet ${q.daysSinceTouch} days / limit ${q.limit}`, at: null, dueAt: null,
+      phone: q.phone || null, onlyIn: 'quiet', over: q.over, src: q,
+    })
+  }
+  return out
+}
+
+const nullsLast = (a, b) => (a == null ? (b == null ? 0 : 1) : b == null ? -1 : a - b)
+
+function compare(a, b) {
+  const g = RANK[a.group] - RANK[b.group]
+  if (g) return g
+  if (a.group === 'overdue') {
+    if (a.onlyIn === 'quiet' && b.onlyIn === 'quiet') return (b.over || 0) - (a.over || 0)
+    return nullsLast(a.dueAt, b.dueAt) || nullsLast(a.at, b.at)
+  }
+  if (a.group === 'today') return (b.theme ? 1 : 0) - (a.theme ? 1 : 0) || nullsLast(a.dueAt, b.dueAt) || nullsLast(a.at, b.at)
+  return nullsLast(a.at, b.at)
+}
+
+export function inList(item, list) {
+  if (!list) return !item.onlyIn
+  if (list === 'quiet') return item.onlyIn === 'quiet'
+  if (item.onlyIn) return false
+  if (list === 'calls') return (item.kind === 'call' || item.kind === 'reply') && item.list === 'calls'
+  if (list === 'files') return item.kind === 'file'
+  if (list === 'partners') return item.list === 'partners'
+  if (list === 'theme') return !!item.theme
+  if (list === 'past_clients') return item.list === 'past_clients'
+  if (list === 'drafts') return item.kind === 'handoff'
+  return true
+}
+
+// The rows to show: in the saved list (or the main queue), not done, not
+// snoozed, in group order. snoozeCount: times snoozed (for "snoozed 3x").
+export function visibleQueue(items, { list = null, snoozes = [], done = new Set(), now = Date.now() } = {}) {
+  const sn = new Map(snoozes.map((s) => [s.item_key, s]))
+  return items
+    .filter((i) => inList(i, list) && !done.has(i.key) && !isSnoozed(sn.get(i.key), now))
+    .sort(compare)
+    .map((i) => ({ ...i, snoozeCount: sn.get(i.key)?.count || 0 }))
+}
