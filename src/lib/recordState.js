@@ -87,12 +87,11 @@ export function recordHealth({ board, signal, rules, touchKnown, now = Date.now(
 
 // People on the deal: [{ key, role, name, contactId? }].
 export function peopleFor({ biz, loan, agents, raw }) {
-  if (biz === 'mpg') {
-    return [
-      raw?.Company && { key: 'co', role: 'Business', name: raw.Company },
-      raw?.Owner?.name && { key: 'owner', role: 'Zoho owner', name: raw.Owner.name },
-    ].filter(Boolean)
-  }
+  // A Zoho Lead is the merchant contact itself (First_Name/Last_Name, role in
+  // Designation), already in the header, and Zoho has no separate business-owner
+  // field. raw.Owner is the Zoho record owner (us), so it is not listed (owner,
+  // 2026-12-14).
+  if (biz === 'mpg') return raw?.Company ? [{ key: 'co', role: 'Business', name: raw.Company }] : []
   return [
     ...(agents || []).map((a) => ({ key: `a-${a.id}`, role: AGENT_LABEL[a.kind] || 'Agent', name: a.matched_name || a.name, contactId: a.matched_contact_id || null })),
     loan?.title_company && { key: 'title', role: 'Title company', name: loan.title_company },

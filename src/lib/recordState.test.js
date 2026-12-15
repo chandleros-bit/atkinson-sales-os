@@ -157,7 +157,13 @@ describe('peopleFor', () => {
     const out = peopleFor({ biz: 'bay', loan: { title_company: 'Acme Title', co_borrower_name: 'Pat' }, agents: [{ id: 1, kind: 'buyer_agent', name: 'Al', matched_name: 'Alan', matched_contact_id: 'a1' }] })
     expect(out.map((p) => [p.role, p.name, p.contactId || null])).toEqual([["Buyer's agent", 'Alan', 'a1'], ['Title company', 'Acme Title', null], ['Co-borrower', 'Pat', null]])
   })
-  it('MPG: business and Zoho owner', () => {
-    expect(peopleFor({ biz: 'mpg', raw: { Company: 'Joe Cafe', Owner: { name: 'Chandler' } } }).map((p) => p.role)).toEqual(['Business', 'Zoho owner'])
+  // A Zoho Lead IS the merchant contact (First_Name/Last_Name, role in
+  // Designation), shown in the header. raw.Owner is the Zoho record owner
+  // (Chandler), not the merchant's owner, so it is not listed.
+  it('MPG: the business only, never the Zoho record owner', () => {
+    const out = peopleFor({ biz: 'mpg', raw: { Company: 'Joe Cafe', First_Name: 'Joe', Last_Name: 'Diaz', Designation: 'Owner', Owner: { name: 'Chandler Atkinson' } } })
+    expect(out).toEqual([{ key: 'co', role: 'Business', name: 'Joe Cafe' }])
+    expect(JSON.stringify(out)).not.toContain('Chandler')
+    expect(peopleFor({ biz: 'mpg', raw: { Owner: { name: 'Chandler' } } })).toEqual([])
   })
 })
