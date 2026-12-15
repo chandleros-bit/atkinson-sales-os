@@ -2,6 +2,8 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
+> **Note:** Bad number should flag the contact's number so the queue and dialer skip it (owner decision 2026-12-14, carried from the record page plan).
+
 **Goal:** Replace Overview as the landing page with **Today**, one queue Chandler works down to zero.
 - **Order:** fixed groups (Handed to you, Replied to you, Overdue, Due today), oldest first, in batches of 10. Urgent arrivals join the current batch.
 - **Rows:** Done asks the outcome on calls, with the 5-try stop. Snooze offers four choices.
