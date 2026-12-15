@@ -37,7 +37,7 @@ let speech = { listening: false, interim: '', error: null, start: vi.fn(), stop:
 let supported = true
 vi.mock('../../lib/useSpeech', () => ({ useSpeech: () => speech, speechSupported: () => supported }))
 vi.mock('../ContactTasks', () => ({ default: (p) => React.createElement('div', { 'data-tasks-stub': p.tasks.tasks.length, 'data-loading': String(p.tasks.loading) }) }))
-vi.mock('../DocsChecklist', () => ({ default: () => React.createElement('div', { 'data-docs-stub': true }) }))
+vi.mock('../DocsChecklist', () => ({ default: (p) => React.createElement('button', { 'data-docs-stub': true, type: 'button', onClick: p.onChange }, 'Mark received') }))
 
 const { Timeline, CommandBox } = await import('./RecordTimeline')
 
@@ -424,3 +424,23 @@ describe('Timeline tabs', () => {
 function click(text) {
   btn(text).click()
 }
+
+describe('Timeline Files tab', () => {
+  const filesTab = (el) => [...el.querySelectorAll('[role="tab"]')].find((t) => t.textContent === 'Files')
+  it('a doc change in Files runs onDocsChange (the page reloads the record and its docs block)', async () => {
+    const onDocsChange = vi.fn()
+    const reload = vi.fn()
+    const el = await render(h(Timeline, { rec: rec({ reload }), biz: 'bay', onDocsChange }))
+    await act(async () => filesTab(el).click())
+    await act(async () => el.querySelector('[data-docs-stub]').click())
+    expect(onDocsChange).toHaveBeenCalledTimes(1)
+    expect(reload).not.toHaveBeenCalled()
+  })
+  it('without onDocsChange a doc change reloads the record', async () => {
+    const reload = vi.fn()
+    const el = await render(h(Timeline, { rec: rec({ reload }), biz: 'bay' }))
+    await act(async () => filesTab(el).click())
+    await act(async () => el.querySelector('[data-docs-stub]').click())
+    expect(reload).toHaveBeenCalledTimes(1)
+  })
+})

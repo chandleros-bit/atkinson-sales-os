@@ -4,7 +4,8 @@
 // bot chip; panel, full and phone layouts; the assistant login; loading,
 // missing and error states; demo mode. Plan 2's PersonSheet behaviours are
 // pinned here at page level: quiet from the real touches, no quiet pill when
-// the touch read failed, the stuck pill amber.
+// the touch read failed, the stuck pill amber. PersonSheet features kept:
+// MPG Log visit, the CRM link, upcoming booked events.
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { createRoot } from 'react-dom/client'
 import { act } from 'react'
@@ -21,20 +22,38 @@ vi.mock('../../lib/useRecord', () => ({
   },
 }))
 vi.mock('../../lib/useLeadRatings', () => ({ useLeadRatings: () => new Map() }))
-vi.mock('../../lib/usePriorityQueue', () => ({ usePriorityQueue: () => ({ rules: globalThis.__RULES }) }))
-let DOCS = { docs: [], loading: false, error: null }
+// The page reads only the rules: building the queue here would be wasted work.
+vi.mock('../../lib/usePriorityQueue', () => ({
+  usePriorityRules: () => globalThis.__RULES,
+  usePriorityQueue: () => {
+    throw new Error('RecordPage should use usePriorityRules')
+  },
+}))
+let DOCS = { docs: [], loading: false, error: null, reload: vi.fn() }
 vi.mock('../../lib/useBorrowerDocs', () => ({ useBorrowerDocs: () => DOCS }))
 vi.mock('../../lib/loanAgents', () => ({ AGENT_LABEL: { buyer_agent: "Buyer's agent" }, useLoanAgents: () => ({ byContact: new Map(), checked: true }) }))
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ role: globalThis.__ROLE || 'owner' }) }))
 vi.mock('../TemperaturePicker', () => ({ default: () => <span data-temp /> }))
 vi.mock('../ContactTasks', () => ({ default: () => null }))
-vi.mock('../DocsChecklist', () => ({ default: () => null }))
-vi.mock('../ScheduleEvent', () => ({ ScheduleButton: () => <button type="button" data-action="book">Book</button> }))
+vi.mock('../DocsChecklist', () => ({ default: (p) => <button type="button" data-docs-stub onClick={p.onChange}>Mark received</button> }))
+vi.mock('../ScheduleEvent', () => ({
+  ScheduleButton: () => <button type="button" data-action="book">Book</button>,
+  UpcomingEvents: ({ contactId }) => <div data-upcoming-stub={contactId} />,
+}))
+const visitProps = []
+vi.mock('../LogVisitDialog', () => ({
+  default: (p) => {
+    visitProps.push(p)
+    return <div data-visit-dialog />
+  },
+}))
 const sent = []
 let reply = { status: 'ok', results: [{ step: 'log_call', ok: true }] }
+let gate = null
 vi.mock('../../lib/writeback', () => ({
   invokeCrmAction: vi.fn(async (r) => {
     sent.push(r)
+    if (gate) await gate
     return reply
   }),
 }))
@@ -66,13 +85,22 @@ const mpg = (o = {}) =>
   base({ person: { ...base().person, business_id: 'mpg', stage: 'Open', company: 'Craft Pita' }, board: { id: 'c1', stage: 'Open', stage_since: ago(2) }, ...o })
 
 let host
+let root
 const onClose = vi.fn()
 const onExpand = vi.fn()
-async function render(layout = 'panel') {
+const page = (layout, id, handlers) => (
+  <MemoryRouter>
+    <RecordPage id={id} layout={layout} {...handlers} />
+  </MemoryRouter>
+)
+async function render(layout = 'panel', id = 'c1', handlers = { onClose, onExpand }) {
   host = document.createElement('div')
   document.body.appendChild(host)
-  await act(async () => createRoot(host).render(<MemoryRouter><RecordPage id="c1" layout={layout} onClose={onClose} onExpand={onExpand} /></MemoryRouter>))
+  root = createRoot(host)
+  await act(async () => root.render(page(layout, id, handlers)))
 }
+// Same mounted page, another person (the panel switching names).
+const rerender = (layout, id, handlers = { onClose, onExpand }) => act(async () => root.render(page(layout, id, handlers)))
 const again = async (layout) => {
   document.body.innerHTML = ''
   await render(layout)
@@ -85,8 +113,12 @@ beforeEach(() => {
   document.body.innerHTML = ''
   globalThis.__ROLE = 'owner'
   REC = base()
-  DOCS = { docs: [], loading: false, error: null }
+  DOCS = { docs: [], loading: false, error: null, reload: vi.fn() }
   supported = true
+  gate = null
+  visitProps.length = 0
+  onClose.mockClear()
+  onExpand.mockClear()
   reply = { status: 'ok', results: [{ step: 'log_call', ok: true }] }
   sent.length = 0
   refreshed.length = 0
@@ -253,15 +285,19 @@ describe('RecordPage: health from the real touches (ported from PersonSheet)', (
 describe('RecordPage: actions', () => {
   const withTask = (o = {}) => base({ tasks: [{ id: 't1', title: 'Call about the lock', due_at: ago(1) }], ...o })
 
-  it('Move stage sends a set_stage request', async () => {
-    await render()
-    await click(host.querySelector('[data-action="move"]'))
-    const item = host.querySelector('[role="menuitem"]')
-    const label = item.textContent
-    await click(item)
+  it('Move stage sends a set_stage request, and Lost is in neither book\'s menu', async () => {
+    for (const r of [base(), mpg()]) {
+      REC = r
+      await again()
+      await click(host.querySelector('[data-action="move"]'))
+      const items = [...host.querySelectorAll('[role="menuitem"]')]
+      expect(items.length).toBeGreaterThan(1)
+      expect(items.filter((i) => /lost/i.test(i.textContent))).toEqual([])
+    }
+    await click(host.querySelector('[role="menuitem"]'))
     expect(sent.at(-1)).toMatchObject({ action: 'set_stage', contact_id: 'c1' })
     expect(sent.at(-1).payload.target).toBeTruthy()
-    expect(label).not.toBe('Lost')
+    expect(sent.at(-1).payload.target).not.toBe('lost')
   })
   it('Tomorrow pushes the task', async () => {
     REC = withTask()
@@ -281,7 +317,7 @@ describe('RecordPage: actions', () => {
   it('Done opens the outcome sheet and logs the call against the task', async () => {
     REC = withTask()
     await render()
-    await click(btn('Done', host))
+    await click(btn('Done', host.querySelector('[data-next-step]')))
     expect(document.body.textContent).toContain('How did the call go?')
     await click(btn('Voicemail'))
     await click(btn('Log call'))
@@ -335,9 +371,11 @@ describe('RecordPage: the assistant', () => {
     REC = withTaskAssistant()
     reply = { status: 'ok', results: [{ step: 'add_note', ok: true }] }
     await render()
-    await click(btn('Done', host))
-    await click(btn('No answer'))
-    await click(btn('Done', document.querySelector('[role="dialog"]') || document))
+    expect(btn('Tomorrow', host.querySelector('[data-next-step]'))).toBeUndefined()
+    await click(btn('Done', host.querySelector('[data-next-step]')))
+    const sheet = () => document.querySelector('[aria-modal="true"]')
+    await click(btn('No answer', sheet()))
+    await click(btn('Done', sheet()))
     expect(sent.map((r) => r.action)).toEqual(['add_note', 'complete_task'])
     expect(sent[1].task_id).toBe('t1')
     expect(sent.some((r) => r.action === 'log_call')).toBe(false)
@@ -410,10 +448,171 @@ describe('RecordPage: loading, missing, error, demo', () => {
         person: p, board: null, signal: null, loan: null, quick: {}, raw: {}, summary: null, drafts: [], stageEvents: [], tasks: [], activity: [],
         reload: vi.fn(), saveQuick: vi.fn(async () => 'Not saved: demo mode keeps nothing'), saveZoho: vi.fn(async () => 'Not saved: demo mode keeps nothing'),
       }
-      await again('full')
+      document.body.innerHTML = ''
+      await render('full', id)
       expect(host.querySelector('[data-record-header]').textContent).toContain(p.name)
       expect(host.querySelector('[data-stage-track]')).not.toBeNull()
       expect(host.querySelector('[data-facts]')).not.toBeNull()
+    }
+  })
+})
+
+describe('RecordPage: review fixes', () => {
+  it('the phone thumb bar is a labelled nav on the nav layer', async () => {
+    await render('phone')
+    const bar = host.querySelector('[data-thumb-bar]')
+    expect(bar.tagName).toBe('NAV')
+    expect(bar.getAttribute('aria-label')).toBe('Record actions')
+    expect(bar.className).toContain('z-nav')
+    expect(bar.className).not.toContain('z-30')
+  })
+  it('the owner gets Tomorrow on a task card; the assistant does not', async () => {
+    REC = base({ tasks: [{ id: 't1', title: 'Call about the lock', due_at: ago(1) }] })
+    await render()
+    expect(btn('Tomorrow', host.querySelector('[data-next-step]'))).toBeTruthy()
+    globalThis.__ROLE = 'assistant'
+    await again()
+    expect(btn('Tomorrow', host.querySelector('[data-next-step]'))).toBeUndefined()
+  })
+  it('marking a doc in Files reloads the record and the Bayway docs block', async () => {
+    await render()
+    const files = [...host.querySelectorAll('[role="tab"]')].find((t) => t.textContent === 'Files')
+    await click(files)
+    await click(host.querySelector('[data-docs-stub]'))
+    expect(REC.reload).toHaveBeenCalledTimes(1)
+    expect(DOCS.reload).toHaveBeenCalledTimes(1)
+  })
+  it('full and phone layouts have a Back pill when there is somewhere to go back to', async () => {
+    for (const layout of ['full', 'phone']) {
+      onClose.mockClear()
+      await again(layout)
+      const back = host.querySelector('button[aria-label="Back"]')
+      expect(back.textContent).toContain('Back')
+      await click(back)
+      expect(onClose).toHaveBeenCalledTimes(1)
+      document.body.innerHTML = ''
+      await render(layout, 'c1', {})
+      expect(host.querySelector('button[aria-label="Back"]')).toBeNull()
+    }
+  })
+  it('Expand and Close are small 36px circles', async () => {
+    await render('panel')
+    for (const label of ['Open full page', 'Close']) {
+      const b = host.querySelector(`[aria-label="${label}"]`)
+      expect(b.className).toContain('h-9 w-9')
+      expect(b.className).toContain('min-h-[32px]')
+      expect(b.className).not.toContain('min-h-[40px]')
+    }
+  })
+  it('Expand is hidden while loading; Close stays', async () => {
+    REC = { ...base(), status: 'loading', person: null }
+    await render('panel')
+    expect(host.querySelector('[aria-label="Open full page"]')).toBeNull()
+    expect(host.querySelector('[aria-label="Close"]')).not.toBeNull()
+  })
+  it('a record loaded for another id shows as loading', async () => {
+    REC = base({ forId: 'c0' })
+    await render('panel')
+    expect(host.querySelector('[data-loading]')).not.toBeNull()
+    expect(host.querySelector('[data-record-header]')).toBeNull()
+  })
+  it('the error state offers Try again', async () => {
+    REC = { ...base(), status: 'error', person: null, error: 'Network is down' }
+    await render('full')
+    await click(btn('Try again', host))
+    expect(REC.reload).toHaveBeenCalled()
+  })
+  it('the side panel names the person in an h2; the full page in an h1', async () => {
+    await render('panel')
+    expect(host.querySelector('h1')).toBeNull()
+    expect(host.querySelector('[data-record-header] h2').textContent).toBe('Marcus Ramirez')
+    await again('full')
+    expect(host.querySelector('[data-record-header] h1').textContent).toBe('Marcus Ramirez')
+  })
+  it('the empty status line takes no space; a message shows in it', async () => {
+    reply = { status: 'refused', error: 'Write-back is off for Bayway' }
+    await render()
+    expect(host.querySelector('[data-record-status]').className).toContain('sr-only')
+    await click(host.querySelector('[data-action="move"]'))
+    await click(host.querySelector('[role="menuitem"]'))
+    expect(host.querySelector('[data-record-status]').className).not.toContain('sr-only')
+  })
+  it('switching person closes the outcome sheet and clears the status line', async () => {
+    REC = base({ tasks: [{ id: 't1', title: 'Call about the lock', due_at: ago(1) }] })
+    reply = { status: 'refused', error: 'Write-back is off for Bayway' }
+    await render()
+    await click(host.querySelector('[data-action="move"]'))
+    await click(host.querySelector('[role="menuitem"]'))
+    await click(btn('Done', host.querySelector('[data-next-step]')))
+    expect(document.querySelector('[aria-modal="true"]')).not.toBeNull()
+    REC = base({ forId: 'c2', person: { ...base().person, id: 'c2', name: 'Dana Fox' } })
+    await rerender('panel', 'c2')
+    expect(document.querySelector('[aria-modal="true"]')).toBeNull()
+    expect(host.querySelector('[data-record-status]').textContent).toBe('')
+    expect(host.querySelector('[data-record-header]').textContent).toContain('Dana Fox')
+  })
+  it('a late Move result for the last person does not land on the next one', async () => {
+    let open
+    gate = new Promise((r) => {
+      open = r
+    })
+    reply = { status: 'refused', error: 'Write-back is off for Bayway' }
+    await render()
+    await click(host.querySelector('[data-action="move"]'))
+    await click(host.querySelector('[role="menuitem"]'))
+    REC = base({ forId: 'c2', person: { ...base().person, id: 'c2', name: 'Dana Fox' } })
+    await rerender('panel', 'c2')
+    await act(async () => open())
+    expect(host.querySelector('[data-record-status]').textContent).toBe('')
+  })
+})
+
+describe('RecordPage: PersonSheet features kept', () => {
+  it('MPG owner: Log visit on the contact line opens the visit dialog preset to this company and person', async () => {
+    REC = mpg()
+    await render()
+    const visit = btn('Log visit', host.querySelector('[data-contact-line]'))
+    await click(visit)
+    expect(document.querySelector('[data-visit-dialog]')).not.toBeNull()
+    expect(visitProps.at(-1).preset).toEqual({ type: 'contact', id: 'c1', name: 'Craft Pita', phone: '7135550142', email: 'm@x.com', contactName: 'Marcus Ramirez' })
+    expect(actions()).toEqual(['call', 'text', 'email', 'book', 'move'])
+  })
+  it('Log visit with no company presets the person as the name', async () => {
+    REC = mpg({ person: { ...mpg().person, company: null } })
+    await render()
+    await click(btn('Log visit', host))
+    expect(visitProps.at(-1).preset).toMatchObject({ name: 'Marcus Ramirez', contactName: null })
+  })
+  it('no Log visit for Bayway or for the assistant', async () => {
+    await render()
+    expect(btn('Log visit', host)).toBeUndefined()
+    globalThis.__ROLE = 'assistant'
+    REC = mpg()
+    await again()
+    expect(btn('Log visit', host)).toBeUndefined()
+  })
+  it('links to the CRM record from crm_profile_url', async () => {
+    REC = base({ person: { ...base().person, crm_profile_url: 'https://fub.example/p/1' } })
+    await render()
+    let a = [...host.querySelectorAll('[data-contact-line] a')].find((x) => x.textContent === 'Open in FUB ↗')
+    expect(a.getAttribute('href')).toBe('https://fub.example/p/1')
+    expect(a.getAttribute('target')).toBe('_blank')
+    expect(a.getAttribute('rel')).toContain('noreferrer')
+    REC = mpg({ person: { ...mpg().person, crm_profile_url: 'https://zoho.example/l/1' } })
+    await again()
+    a = [...host.querySelectorAll('[data-contact-line] a')].find((x) => x.textContent === 'Open in Zoho ↗')
+    expect(a.getAttribute('href')).toBe('https://zoho.example/l/1')
+    REC = base()
+    await again()
+    expect(host.textContent).not.toContain('Open in FUB')
+  })
+  it('shows upcoming booked events right after the next step, in every layout', async () => {
+    for (const layout of ['panel', 'full', 'phone']) {
+      await again(layout)
+      const up = host.querySelector('[data-upcoming-stub="c1"]')
+      expect(up).not.toBeNull()
+      expect(host.querySelector('[data-next-step]').compareDocumentPosition(up) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(up.compareDocumentPosition(host.querySelector('[data-timeline]')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     }
   })
 })

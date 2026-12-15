@@ -9,7 +9,15 @@ import React from 'react'
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
-vi.mock('../TemperaturePicker', () => ({ default: () => React.createElement('div', { 'data-temp-picker': true }) }))
+const pickerMounts = { n: 0 }
+vi.mock('../TemperaturePicker', () => ({
+  default: function TemperaturePicker() {
+    React.useEffect(() => {
+      pickerMounts.n += 1
+    }, [])
+    return React.createElement('div', { 'data-temp-picker': true })
+  },
+}))
 vi.mock('../PersonLink', () => ({ default: ({ id, children }) => React.createElement('button', { 'data-person-link': id }, children) }))
 vi.mock('../ScheduleEvent', () => ({ ScheduleButton: () => React.createElement('button', { 'data-action': 'book' }, 'Book') }))
 
@@ -77,6 +85,30 @@ describe('RecordHeader', () => {
     expect(el.querySelector('[role="menu"]')).toBe(null)
   })
 
+  it('remounts the temperature picker when the temperature, amount or close month changes', async () => {
+    const root = createRoot(document.body.appendChild(document.createElement('div')))
+    const again = (rating) => act(async () => root.render(header({ rating })))
+    pickerMounts.n = 0
+    await again({ temperature: 'hot', est_amount: 100, close_month: '2027-01' })
+    expect(pickerMounts.n).toBe(1)
+    await again({ temperature: 'hot', est_amount: 200, close_month: '2027-01' })
+    expect(pickerMounts.n).toBe(2)
+    await again({ temperature: 'hot', est_amount: 200, close_month: '2027-02' })
+    expect(pickerMounts.n).toBe(3)
+    await again({ temperature: 'hot', est_amount: 200, close_month: '2027-02' })
+    expect(pickerMounts.n).toBe(3)
+  })
+
+  it('the name is an h1 by default and an h2 when asked (the side panel); links sit on the contact line', async () => {
+    let el = await render(header())
+    expect(el.querySelector('h1').textContent).toBe('Cj Blackman')
+    document.body.innerHTML = ''
+    el = await render(header({ heading: 'h2', links: h('a', { 'data-extra-link': true, href: '#' }, 'Open in Zoho ↗') }))
+    expect(el.querySelector('h1')).toBe(null)
+    expect(el.querySelector('h2').textContent).toBe('Cj Blackman')
+    expect(el.querySelector('[data-contact-line] [data-extra-link]').textContent).toBe('Open in Zoho ↗')
+  })
+
   it('the assistant gets Call, Text, Email only, and a read-only temperature', async () => {
     const el = await render(header({ role: 'assistant', rating: { temperature: 'hot' } }))
     expect(el.querySelector('[data-action="book"]')).toBe(null)
@@ -133,6 +165,12 @@ describe('NextStepCard', () => {
     await act(async () => btn('Done').click())
     expect(onTomorrow).toHaveBeenCalled()
     expect(onDone).toHaveBeenCalled()
+  })
+
+  it('a task card has no Tomorrow without a handler (the assistant)', async () => {
+    const step = { kind: 'task', taskId: 't1', title: 'Send terms', overdue: 0, label: 'Due today' }
+    const el = await render(h(B.NextStepCard, { step, person, biz: 'bay', onDone: () => {} }))
+    expect([...el.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Done'])
   })
 
   it('the cadence card has no Tomorrow', async () => {

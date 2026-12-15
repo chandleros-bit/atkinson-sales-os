@@ -5,12 +5,15 @@
 // Data comes from useRecord; a part that failed to load marks its own block
 // (failed[]) and the rest of the page still shows. The assistant login gets
 // Call, Text and Email, read-only facts, notes and tasks in the command box,
-// and no Where it stands (owner-only summaries).
+// and no Where it stands (owner-only summaries). Kept from the old contact
+// card: the CRM link and MPG's Log visit on the phone and email line (the
+// action row is the same for both books), and upcoming booked events under
+// the next step.
 import { useEffect, useRef, useState } from 'react'
 import { useAuth } from '../../context/AuthContext'
 import { useRecord } from '../../lib/useRecord'
 import { useLeadRatings } from '../../lib/useLeadRatings'
-import { usePriorityQueue } from '../../lib/usePriorityQueue'
+import { usePriorityRules } from '../../lib/usePriorityQueue'
 import { useBorrowerDocs } from '../../lib/useBorrowerDocs'
 import { useLoanAgents } from '../../lib/loanAgents'
 import { docRows } from '../../lib/docChecklist'
@@ -24,9 +27,11 @@ import { telHref } from '../../lib/phone'
 import { callAttrs } from '../../lib/pendingCall'
 import { smsHref } from '../../lib/dialTexts'
 import { speechSupported } from '../../lib/useSpeech'
-import { buttonClass } from '../ui/Button'
+import Button, { buttonClass } from '../ui/Button'
 import { Loading, SkeletonLines } from '../ui/Skeleton'
 import OutcomeSheet from '../OutcomeSheet'
+import LogVisitDialog from '../LogVisitDialog'
+import { UpcomingEvents } from '../ScheduleEvent'
 import { RecordHeader, NextStepCard, StageTrack, FactsBlock, PeopleBlock, DocsBlock, WhereItStands } from './RecordBlocks'
 import { Timeline, CommandBox } from './RecordTimeline'
 
@@ -34,7 +39,20 @@ const BOOK = { bay: 'Bayway', mpg: 'MPG' }
 const CRM = { bay: 'FUB', mpg: 'Zoho' }
 const ago = (n) => (n === 0 ? 'today' : n === 1 ? 'yesterday' : `${n} days ago`)
 const MSG_TONE = { error: 'text-neg-ink', partial: 'text-warn-ink', ok: 'text-dim' }
-const roundBtn = `${buttonClass({ variant: 'secondary' })} h-9 w-9 rounded-full px-0`
+const roundBtn = `${buttonClass({ variant: 'secondary', size: 'sm' })} h-9 w-9 px-0`
+const backBtn = buttonClass({ variant: 'secondary', size: 'sm' })
+
+// Full page and phone: back to where the person was opened from.
+function BackPill({ onClose }) {
+  if (!onClose) return null
+  return (
+    <div>
+      <button type="button" aria-label="Back" onClick={onClose} className={backBtn}>
+        ← Back
+      </button>
+    </div>
+  )
+}
 
 // The side panel's top bar (Expand, Close) around any state, so a panel that
 // is loading or can't find the person can still be closed.
@@ -62,30 +80,44 @@ export default function RecordPage({ id, layout = 'panel', onClose, onExpand }) 
   const limited = role === 'assistant'
   const rec = useRecord(id, { readOnly: limited })
   const ratings = useLeadRatings()
-  // The board's quiet and stuck limits (settings.priority_rules), shared fetch.
-  const { rules } = usePriorityQueue()
-  const biz = rec.person?.business_id
+  // The board's quiet and stuck limits (settings.priority_rules), shared store.
+  const rules = usePriorityRules()
+  const ready = rec.status === 'ready' && rec.forId === id && !!rec.person
+  const biz = ready ? rec.person.business_id : null
   const docs = useBorrowerDocs(biz === 'bay' ? id : null)
   const agents = useLoanAgents(biz === 'bay' ? [id] : [])
   const [outcome, setOutcome] = useState(null)
+  const [visitOpen, setVisitOpen] = useState(false)
   const [msg, setMsg] = useState(null)
   const box = useRef(null)
+  // The person on screen now, so a late result for the last one is dropped.
+  const current = useRef(id)
+  current.current = id
 
-  // A sheet or a result belongs to the person it was opened for.
+  // A sheet, dialog or result belongs to the person it was opened for.
   useEffect(() => {
     setOutcome(null)
+    setVisitOpen(false)
     setMsg(null)
   }, [id])
 
-  if (rec.status !== 'ready' || !rec.person) {
-    const state =
-      rec.status === 'loading' ? (
-        <Loading label="Loading">
-          <SkeletonLines lines={6} />
-        </Loading>
-      ) : (
+  if (!ready) {
+    // A record still showing the last id counts as loading.
+    const loading = rec.status === 'loading' || rec.forId !== id || (rec.status === 'ready' && !rec.person)
+    const state = loading ? (
+      <Loading label="Loading">
+        <SkeletonLines lines={6} />
+      </Loading>
+    ) : (
+      <div className="flex flex-col items-start gap-3">
         <div className="text-body text-muted">{rec.status === 'missing' ? 'This person is not in Sales OS.' : rec.error || 'Couldn’t load this person.'}</div>
-      )
+        {rec.status === 'error' && (
+          <Button variant="secondary" size="sm" onClick={() => rec.reload?.()}>
+            Try again
+          </Button>
+        )}
+      </div>
+    )
     if (layout === 'panel') {
       return (
         <PanelFrame onClose={onClose} onExpand={onExpand} canExpand={false}>
@@ -94,7 +126,8 @@ export default function RecordPage({ id, layout = 'panel', onClose, onExpand }) 
       )
     }
     return (
-      <div data-record-layout={layout} className="p-5">
+      <div data-record-layout={layout} className="flex flex-col gap-4 p-5">
+        <BackPill onClose={onClose} />
         {state}
       </div>
     )
@@ -134,12 +167,14 @@ export default function RecordPage({ id, layout = 'panel', onClose, onExpand }) 
   const docsFailed = biz === 'mpg' ? failedPart('raw') : !!docs.error
 
   const send = async (form) => {
+    const startedFor = id
+    const mine = () => current.current === startedFor
     setMsg(null)
     try {
       const sum = summarizeResult(await invokeCrmAction(buildActionRequest(form)), biz)
-      if (sum.tone !== 'ok') setMsg(sum)
+      if (sum.tone !== 'ok' && mine()) setMsg(sum)
     } catch (e) {
-      setMsg({ tone: 'error', text: `Not saved: ${e?.message || 'something went wrong'}` })
+      if (mine()) setMsg({ tone: 'error', text: `Not saved: ${e?.message || 'something went wrong'}` })
     }
   }
   const move = (t) => send({ action: 'set_stage', contactId: id, target: t.key })
@@ -149,6 +184,20 @@ export default function RecordPage({ id, layout = 'panel', onClose, onExpand }) 
   const done = () => setOutcome({ completeTaskId: taskId || undefined })
   const saveFact = (key, value) => (biz === 'mpg' ? rec.saveZoho(key, value) : rec.saveQuick(key, value))
 
+  const links = (
+    <>
+      {biz === 'mpg' && !limited && (
+        <button type="button" onClick={() => setVisitOpen(true)} className="font-semibold text-link">
+          Log visit
+        </button>
+      )}
+      {person.crm_profile_url && (
+        <a href={person.crm_profile_url} target="_blank" rel="noreferrer" className="font-semibold text-link">
+          Open in {CRM[biz]} ↗
+        </a>
+      )}
+    </>
+  )
   const header = (
     <RecordHeader
       person={person}
@@ -163,10 +212,13 @@ export default function RecordPage({ id, layout = 'panel', onClose, onExpand }) 
       onMove={move}
       moveTargets={targets}
       phone={layout === 'phone'}
+      heading={layout === 'panel' ? 'h2' : 'h1'}
+      links={links}
     />
   )
+  // Always in the page (a live region), but out of the layout while empty.
   const status = (
-    <div role="status" data-record-status className={`text-caption ${msg ? MSG_TONE[msg.tone] || 'text-dim' : ''}`}>
+    <div role="status" data-record-status className={msg ? `text-caption ${MSG_TONE[msg.tone] || 'text-dim'}` : 'sr-only'}>
       {msg?.text || ''}
     </div>
   )
@@ -175,7 +227,7 @@ export default function RecordPage({ id, layout = 'panel', onClose, onExpand }) 
       step={step}
       person={person}
       biz={biz}
-      onTomorrow={tomorrow}
+      onTomorrow={limited ? undefined : tomorrow}
       onDone={done}
       onAdd={() => box.current?.focus('add task: ')}
       failed={failedPart('tasks')}
@@ -188,15 +240,33 @@ export default function RecordPage({ id, layout = 'panel', onClose, onExpand }) 
   const factsBlock = <FactsBlock facts={facts} onSave={saveFact} readOnly={limited} failed={factsFailed} />
   const peopleBlock = <PeopleBlock people={peopleFor({ biz, loan: rec.loan, agents: agents.byContact.get(id), raw: rec.raw })} failed={peopleFailed} />
   const docsBlock = <DocsBlock biz={biz} person={person} needed={needed} statementStatus={statementStatus} failed={docsFailed} />
-  const timeline = <Timeline rec={rec} biz={biz} />
+  const upcoming = <UpcomingEvents contactId={id} />
+  // A doc marked in Files changes the docs block too.
+  const docsChanged = () => {
+    rec.reload()
+    docs.reload?.()
+  }
+  const timeline = <Timeline rec={rec} biz={biz} onDocsChange={docsChanged} />
   const command = <CommandBox ref={box} rec={rec} biz={biz} nextTask={nextTask} targets={targets} limited={limited} />
-  const sheet = outcome && (
-    <OutcomeSheet person={{ id, name: person.name, biz, stage }} completeTaskId={outcome.completeTaskId} onClose={() => setOutcome(null)} />
+  const sheet = (
+    <>
+      {outcome && <OutcomeSheet person={{ id, name: person.name, biz, stage }} completeTaskId={outcome.completeTaskId} onClose={() => setOutcome(null)} />}
+      {visitOpen && (
+        <LogVisitDialog
+          onClose={() => setVisitOpen(false)}
+          preset={{
+            type: 'contact', id: person.id, name: person.company || person.name,
+            phone: person.phone, email: person.email, contactName: person.company ? person.name : null,
+          }}
+        />
+      )}
+    </>
   )
 
   if (layout === 'full') {
     return (
       <div data-record-layout="full" className="mx-auto flex max-w-[1200px] flex-col gap-5">
+        <BackPill onClose={onClose} />
         {header}
         {status}
         <div className="grid gap-5 lg:grid-cols-[360px_minmax(0,1fr)]">
@@ -208,6 +278,7 @@ export default function RecordPage({ id, layout = 'panel', onClose, onExpand }) 
           </div>
           <div className="flex flex-col gap-4">
             {next}
+            {upcoming}
             {!limited && <WhereItStands summary={rec.summary} failed={failedPart('summary')} />}
             {timeline}
             {command}
@@ -223,6 +294,7 @@ export default function RecordPage({ id, layout = 'panel', onClose, onExpand }) 
       {header}
       {status}
       {next}
+      {upcoming}
       {stageBlock}
       {factsBlock}
       {peopleBlock}
@@ -235,9 +307,10 @@ export default function RecordPage({ id, layout = 'panel', onClose, onExpand }) 
     const thumb = 'min-h-[52px] flex-1 rounded-full'
     return (
       <div data-record-layout="phone" className="flex flex-col gap-4 pb-28">
+        <BackPill onClose={onClose} />
         {body}
         {command}
-        <nav data-thumb-bar className="fixed inset-x-0 bottom-0 z-30 flex gap-2 bg-panel px-3 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 shadow-float">
+        <nav data-thumb-bar aria-label="Record actions" className="fixed inset-x-0 bottom-0 z-nav flex gap-2 bg-panel px-3 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 shadow-float">
           <a href={telHref(person.phone) || undefined} aria-disabled={!person.phone} {...callAttrs({ id, book: biz, name: person.name })} className={`${buttonClass()} ${thumb}`}>
             Call
           </a>

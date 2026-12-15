@@ -15,7 +15,9 @@ import { speechSupported, useSpeech } from '../../lib/useSpeech'
 
 const when = (iso) => new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 
-export function Timeline({ rec, biz }) {
+// onDocsChange: a doc marked in Files; the page reloads the record and its
+// docs block. Without it the record reloads.
+export function Timeline({ rec, biz, onDocsChange }) {
   const [tab, setTab] = useState('conversation')
   const [showSync, setShowSync] = useState(false)
   const items = timelineItems({ activities: rec.activity, stageEvents: rec.stageEvents })
@@ -60,7 +62,7 @@ export function Timeline({ rec, biz }) {
           ) : (
             <ContactTasks businessId={biz} contactId={rec.person.id} contactName={rec.person.name} tasks={{ tasks: rec.tasks, loading: false, reload: rec.reload }} />
           ))}
-        {tab === 'files' && (biz === 'bay' ? <DocsChecklist contactId={rec.person.id} onChange={rec.reload} /> : <div className="text-body text-muted">Statements and files live in Zoho.</div>)}
+        {tab === 'files' && (biz === 'bay' ? <DocsChecklist contactId={rec.person.id} onChange={onDocsChange || rec.reload} /> : <div className="text-body text-muted">Statements and files live in Zoho.</div>)}
         {(tab === 'conversation' || tab === 'notes') && (
           <>
             {tab === 'conversation' && view.syncCount > 0 && (

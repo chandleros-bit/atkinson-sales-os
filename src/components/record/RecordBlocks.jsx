@@ -42,9 +42,12 @@ export function Card({ title, children, className = '', ...rest }) {
 
 // Name, subtitle, chips, actions, phone and email, bot chip.
 // health: recordHealth() output. botFailed: the draft read failed, so the bot
-// state is unknown rather than absent.
-export function RecordHeader({ person, biz, subtitle, stageChip, rating, health, bot, botFailed, role, onMove, moveTargets, phone }) {
+// state is unknown rather than absent. heading: 'h1' on a page, 'h2' in the
+// side panel. links: extra links for the phone and email line (the CRM link,
+// Log visit), kept out of the fixed action row.
+export function RecordHeader({ person, biz, subtitle, stageChip, rating, health, bot, botFailed, role, onMove, moveTargets, phone, heading = 'h1', links }) {
   const c = BIZ[biz] || BIZ.bay
+  const Name = heading === 'h2' ? 'h2' : 'h1'
   const [moving, setMoving] = useState(false)
   const menuRef = useRef(null)
   const triggerRef = useRef(null)
@@ -82,7 +85,7 @@ export function RecordHeader({ person, biz, subtitle, stageChip, rating, health,
           {initials(person.name)}
         </span>
         <div className="min-w-0">
-          <h1 className="truncate text-title font-semibold text-[color:var(--heading)]">{person.name || '(no name)'}</h1>
+          <Name className="truncate text-title font-semibold text-[color:var(--heading)]">{person.name || '(no name)'}</Name>
           <div className="truncate text-body text-muted">{subtitle}</div>
         </div>
       </div>
@@ -95,7 +98,7 @@ export function RecordHeader({ person, biz, subtitle, stageChip, rating, health,
         {role === 'assistant' ? (
           rating?.temperature ? <span className="text-caption text-muted">{TEMP_LABEL[rating.temperature]}</span> : null
         ) : (
-          <TemperaturePicker key={rating?.temperature || 'none'} contactId={person.id} businessId={biz} rating={rating} />
+          <TemperaturePicker key={`${rating?.temperature || 'none'}|${rating?.est_amount ?? ''}|${rating?.close_month ?? ''}`} contactId={person.id} businessId={biz} rating={rating} />
         )}
         {health?.quiet ? (
           <Pill tone="neg" data-health="quiet">
@@ -162,7 +165,7 @@ export function RecordHeader({ person, biz, subtitle, stageChip, rating, health,
           </>
         )}
       </div>
-      <div className="flex flex-wrap gap-x-4 gap-y-1 text-body">
+      <div data-contact-line className="flex flex-wrap items-center gap-x-4 gap-y-1 text-body">
         {person.phone ? (
           <a href={telHref(person.phone)} {...callAttrs({ id: person.id, book: biz, name: person.name })} className="font-semibold">
             {formatPhone(person.phone)}
@@ -175,6 +178,7 @@ export function RecordHeader({ person, biz, subtitle, stageChip, rating, health,
             {person.email}
           </a>
         )}
+        {links}
       </div>
     </header>
   )
@@ -182,6 +186,7 @@ export function RecordHeader({ person, biz, subtitle, stageChip, rating, health,
 
 // The dark card (task or cadence), or the amber "No next step" card.
 // doneDisabled: a short reason string; Done is disabled and the reason shows.
+// Tomorrow shows only with an onTomorrow handler (not for the assistant).
 export function NextStepCard({ step, person, biz, onTomorrow, onDone, onAdd, failed, doneDisabled }) {
   if (failed) {
     return (
@@ -221,7 +226,7 @@ export function NextStepCard({ step, person, biz, onTomorrow, onDone, onAdd, fai
             Call now
           </button>
         )}
-        {step.kind === 'task' && (
+        {step.kind === 'task' && onTomorrow && (
           <button type="button" onClick={onTomorrow} className={outline}>
             Tomorrow
           </button>

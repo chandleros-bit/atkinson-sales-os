@@ -66,6 +66,23 @@ if (typeof window !== 'undefined') {
   })
 }
 
+// Just the rules (quiet and stuck limits), for a page that needs only those
+// (the record page): no queue built, no ratings read. Same shared store, so
+// it starts the shared load when nothing has yet and follows its refreshes.
+export function usePriorityRules() {
+  const [rules, setRules] = useState(store.rules)
+  useEffect(() => {
+    const on = (s) => setRules(s.rules)
+    listeners.add(on)
+    if (!store.at && !inflight) refreshPriorityQueue()
+    else setRules(store.rules)
+    return () => {
+      listeners.delete(on)
+    }
+  }, [])
+  return rules
+}
+
 // biz: 'all' | 'bay' | 'mpg'. Returns the ranked queue for that view plus
 // the day's touched count (distinct leads in the candidate set).
 export function usePriorityQueue(biz = 'all') {
