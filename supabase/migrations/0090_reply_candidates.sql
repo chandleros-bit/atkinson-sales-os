@@ -66,3 +66,16 @@ where o.at is null or i.occurred_at > o.at;
 
 revoke all on public.v_reply_candidates from anon;
 grant select on public.v_reply_candidates to authenticated;
+
+-- The Settings "Automated senders" card saves settings.automated_senders. The
+-- owner-only write policies (0056, widened in 0086) allow only a fixed list of
+-- keys, so without this the save is refused by RLS. Same policies, one more
+-- key. Owner only; the assistant still cannot write settings. Re-runnable.
+drop policy if exists "owner insert settings" on public.settings;
+drop policy if exists "owner update settings" on public.settings;
+create policy "owner insert settings" on public.settings
+  for insert to authenticated with check (public.is_owner() and key in ('arive', 'forecast', 'metric_targets', 'priority_rules', 'automated_senders'));
+create policy "owner update settings" on public.settings
+  for update to authenticated
+  using (public.is_owner() and key in ('arive', 'forecast', 'metric_targets', 'priority_rules', 'automated_senders'))
+  with check (public.is_owner() and key in ('arive', 'forecast', 'metric_targets', 'priority_rules', 'automated_senders'));

@@ -34,6 +34,16 @@ describe('migration 0090', () => {
       expect(sql).toContain(col)
     }
   })
+  it('lets the owner (only) save the automated_senders setting, keeping the earlier keys', () => {
+    for (const name of ['owner insert settings', 'owner update settings']) {
+      expect(sql).toContain(`drop policy if exists "${name}" on public.settings`)
+      expect(sql).toContain(`create policy "${name}" on public.settings`)
+    }
+    const tail = sql.slice(sql.indexOf('create policy "owner insert settings"'))
+    expect(tail.match(/'automated_senders'/g)).toHaveLength(3)
+    for (const k of ['arive', 'forecast', 'metric_targets', 'priority_rules']) expect(tail.match(new RegExp(`'${k}'`, 'g'))).toHaveLength(3)
+    expect(tail.match(/public\.is_owner\(\)/g)).toHaveLength(3)
+  })
   it('is readable by signed-in users only, like the other views', () => {
     expect(sql).toMatch(/revoke all on public\.v_reply_candidates from anon;/)
     expect(sql).toMatch(/grant select on public\.v_reply_candidates to authenticated;/)
