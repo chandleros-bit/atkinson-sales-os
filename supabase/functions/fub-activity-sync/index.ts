@@ -19,6 +19,7 @@ import {
   isWidePass,
   nextEmailPassState,
   failureSummary,
+  isNotFoundError,
   EMAIL_PASS_BUDGET_MS,
   myEmailsFrom,
 } from '../_shared/fub-activity.ts'
@@ -187,7 +188,8 @@ serveMonitored('fub-activity-sync', async (req) => {
           }
           emailCount += emails.length
         } catch (e) {
-          errors.push(e)
+          // A person gone from FUB has nothing to fetch; anything else counts.
+          if (!isNotFoundError(e)) errors.push(e)
         }
       }
       // Recent contacts first and always: their window is lost if skipped.

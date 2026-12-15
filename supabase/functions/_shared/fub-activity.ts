@@ -230,6 +230,11 @@ export function nextEmailPassState({ prev = null, wide, now = Date.now(), finish
   return next
 }
 
+// A fubGet error for a record FUB no longer has (fubGet throws
+// "FUB GET <path> -> 404: ..."). A person deleted in FUB has no emails to
+// fetch; counting it as a failure would hold every wide round forever.
+export const isNotFoundError = (e) => / -> 404\b/.test(String(e?.message || ''))
+
 // One skipped-line entry for every contact fetch that failed in a pass.
 export function failureSummary(errors) {
   if (!errors.length) return null
