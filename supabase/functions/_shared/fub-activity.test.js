@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { mapActivity, occurredAt, snippet, callDirection, dedupeByExternalId, emailDirection, myEmailsFrom, emailPassPlan, isEmailEvent } from './fub-activity.ts'
+import { mapActivity, occurredAt, snippet, callDirection, dedupeByExternalId, emailDirection, myEmailsFrom, emailPassPlan, nextEmailPassState, failureSummary, isEmailEvent } from './fub-activity.ts'
 
 describe('occurredAt', () => {
   it('prefers appointment date over created', () => {
@@ -140,26 +140,70 @@ describe('emailPassPlan', () => {
   const NOW = new Date('2026-12-10T15:00:00Z').getTime()
   const c = (id) => ({ id, external_id: `x${id}` })
   const since = '2026-12-10T14:58:00Z'
+  const W = '2026-12-10T14:40:00Z'
 
   it('checks only recently touched contacts between wide passes', () => {
-    const plan = emailPassPlan({ recent: [c(1)], active: [c(2)], withTasks: [c(3)], emailed: [], since, lastWideAt: '2026-12-10T14:50:00Z', now: NOW })
+    const plan = emailPassPlan({ recent: [c(1)], active: [c(2)], withTasks: [c(3)], emailed: [], since, pass: { wide_at: '2026-12-10T14:50:00Z' }, now: NOW })
     expect(plan.wide).toBe(false)
-    expect(plan.contacts).toEqual([{ ...c(1), since }])
+    expect(plan.recent).toEqual([{ ...c(1), since }])
+    expect(plan.wideQueue).toEqual([])
   })
   it('every 15 minutes adds the board, open tasks and his recent emails, from the last wide pass', () => {
-    const plan = emailPassPlan({ recent: [c(1)], active: [c(1), c(2)], withTasks: [c(3)], emailed: [c(4)], since, lastWideAt: '2026-12-10T14:40:00Z', now: NOW })
+    const plan = emailPassPlan({ recent: [c(1)], active: [c(1), c(2)], withTasks: [c(3)], emailed: [c(4)], since, pass: { wide_at: W }, now: NOW })
     expect(plan.wide).toBe(true)
-    expect(plan.contacts.map((x) => [x.id, x.since])).toEqual([
-      [1, '2026-12-10T14:40:00Z'],
-      [2, '2026-12-10T14:40:00Z'],
-      [3, '2026-12-10T14:40:00Z'],
-      [4, '2026-12-10T14:40:00Z'],
+    // recent contacts first (always fetched), reaching back to the last wide pass
+    expect(plan.recent).toEqual([{ ...c(1), since: W }])
+    // then the rest of the wide set, in id order, without repeating recent ones
+    expect(plan.wideQueue.map((x) => [x.id, x.since])).toEqual([
+      [2, W],
+      [3, W],
+      [4, W],
     ])
   })
   it('the first wide pass reaches back 30 days; contacts without a FUB id are skipped', () => {
-    const plan = emailPassPlan({ recent: [], active: [{ id: 9, external_id: null }, c(2)], withTasks: [], emailed: [], since, lastWideAt: null, now: NOW })
-    expect(plan.contacts).toEqual([{ ...c(2), since: '2026-11-10T15:00:00.000Z' }])
+    const plan = emailPassPlan({ recent: [], active: [{ id: 9, external_id: null }, c(2)], withTasks: [], emailed: [], since, pass: null, now: NOW })
+    expect(plan.wideQueue).toEqual([{ ...c(2), since: '2026-11-10T15:00:00.000Z' }])
   })
+  it('a wide round cut short resumes after its cursor, from the same wide_at', () => {
+    const plan = emailPassPlan({ recent: [], active: [c('a'), c('b'), c('c'), c('d')], since, pass: { wide_at: W, cursor: 'b', round_at: '2026-12-10T14:58:00Z' }, now: NOW })
+    expect(plan.wide).toBe(true)
+    expect(plan.wideQueue.map((x) => [x.id, x.since])).toEqual([
+      ['c', W],
+      ['d', W],
+    ])
+  })
+  it('a round still in progress stays wide even if wide_at is recent', () => {
+    const plan = emailPassPlan({ recent: [], active: [c('a')], since, pass: { wide_at: '2026-12-10T14:59:00Z', cursor: null, round_at: '2026-12-10T14:59:00Z' }, now: NOW })
+    expect(plan.wide).toBe(true)
+  })
+})
+
+describe('nextEmailPassState', () => {
+  const NOW = new Date('2026-12-10T15:00:00Z').getTime()
+  const W = '2026-12-10T14:40:00Z'
+  it('no change on a narrow run', () => {
+    expect(nextEmailPassState({ prev: { wide_at: W }, wide: false, now: NOW })).toBeNull()
+  })
+  it('a finished clean round moves wide_at to when the round began', () => {
+    expect(nextEmailPassState({ prev: { wide_at: W }, wide: true, now: NOW, finished: true, failed: false })).toEqual({ wide_at: '2026-12-10T15:00:00.000Z' })
+    expect(nextEmailPassState({ prev: { wide_at: W, cursor: 'b', round_at: '2026-12-10T14:56:00Z' }, wide: true, now: NOW, finished: true, failed: false })).toEqual({ wide_at: '2026-12-10T14:56:00Z' })
+  })
+  it('a round out of time keeps wide_at and saves where it got to', () => {
+    expect(nextEmailPassState({ prev: { wide_at: W }, wide: true, now: NOW, finished: false, lastId: 'b' })).toEqual({ wide_at: W, cursor: 'b', round_at: '2026-12-10T15:00:00.000Z' })
+    // nothing fetched this run: the cursor stays where it was
+    expect(nextEmailPassState({ prev: { wide_at: W, cursor: 'b', round_at: '2026-12-10T14:56:00Z' }, wide: true, now: NOW, finished: false, lastId: null })).toEqual({ wide_at: W, cursor: 'b', round_at: '2026-12-10T14:56:00Z' })
+  })
+  it('a round with a failed contact does not move wide_at; the next round starts over', () => {
+    const mid = nextEmailPassState({ prev: { wide_at: W }, wide: true, now: NOW, finished: false, lastId: 'b', failed: true })
+    expect(mid).toEqual({ wide_at: W, cursor: 'b', round_at: '2026-12-10T15:00:00.000Z', failed: true })
+    expect(nextEmailPassState({ prev: mid, wide: true, now: NOW + 60_000, finished: true, failed: false })).toEqual({ wide_at: W })
+    expect(nextEmailPassState({ prev: { wide_at: null }, wide: true, now: NOW, finished: true, failed: true })).toEqual({ wide_at: null })
+  })
+})
+
+it('summarizes failed contacts in one line', () => {
+  expect(failureSummary([])).toBeNull()
+  expect(failureSummary([new Error('FUB GET /emails -> 500'), new Error('x')])).toBe('email: 2 contacts failed (FUB GET /emails -> 500)')
 })
 
 it('recognizes an email webhook event', () => {

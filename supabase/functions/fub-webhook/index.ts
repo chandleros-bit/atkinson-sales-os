@@ -49,8 +49,11 @@ serveMonitored('fub-webhook', async (req) => {
       const contactIdByExternal = new Map(contactMapRows.map((r) => [r.external_id, r.id]))
       const myEmails = myEmailsFrom((k) => Deno.env.get(k))
       const rows = []
-      // A repeated id would fail the upsert (see dedupeByExternalId).
-      for (const id of new Set(resourceIds.map(String))) {
+      // Email events carry their ids in resourceIds only; the personId /
+      // dealId fallback above is for people and deal events. A repeated id
+      // would fail the upsert (see dedupeByExternalId).
+      const emailIds = Array.isArray(body.resourceIds) ? body.resourceIds : []
+      for (const id of new Set(emailIds.map(String))) {
         const json = await fetchEmailById(id)
         const rec = json?.email || json
         const row = mapActivity(rec, 'email', contactIdByExternal, { myEmails })
