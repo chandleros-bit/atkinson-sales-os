@@ -46,7 +46,7 @@ there is no FUB admin setup:
 
 `fub-activity-sync` stores every note that opens with `[CA bot draft]` or `[CA enrich]` as a `bot_note` activity. It sweeps the draft notes from the last 14 days into Drafts, so a draft that failed once is retried on the next run; enrich notes are left alone there and read by the enrichment view instead. A draft you delete (not skip) within 14 days of its note comes back; skipped and approved drafts stay in the table and don't. Duet must write plain text notes in the exact formats below, with the marker as the first line. HTML-wrapped notes are tolerated.
 
-`quiet-publish` only adds `CA Quiet` to contacts that don't carry it yet. If you remove the tag by hand from a contact that is still quiet, it comes back on a later run.
+`quiet-publish` tags every quiet Bayway contact, Attempted leads included, so Today and FUB agree. Routine 2 skips the Attempted stage itself. `quiet-publish` only adds `CA Quiet` to contacts that don't carry it yet. If you remove the tag by hand from a contact that is still quiet, it comes back on a later run.
 
 The enrichment note:
 
@@ -82,7 +82,7 @@ Sign in to TitlePro247 in Duet's browser yourself; Duet doesn't hold the passwor
 
 ## Routine 2: quiet-deal follow-up drafts, weekdays 7:30 AM
 
-> Each weekday morning, find Follow Up Boss contacts tagged "CA Quiet". There's no field to sort by, so put the ones with the oldest last note or email first. Skip anyone who already has a note titled "CA bot draft" from the last 7 days. For up to 5 people, read their last few notes and emails and their stage, then write a short, plain follow-up email in my voice: no exclamation points, no em dashes, no salesy phrasing, and one clear next step. Save it as a Follow Up Boss note on that contact with the subject "CA bot draft" and this exact body format:
+> Each weekday morning, find Follow Up Boss contacts tagged "CA Quiet". There's no field to sort by, so put the ones with the oldest last note or email first. Skip anyone whose stage is "Attempted" (I never reached them, so a follow-up email doesn't fit), and anyone who already has a note titled "CA bot draft" from the last 7 days. For up to 5 people, read their last few notes and emails and their stage, then write a short, plain follow-up email in my voice: no exclamation points, no em dashes, no salesy phrasing, and one clear next step. Save it as a Follow Up Boss note on that contact with the subject "CA bot draft" and this exact body format:
 >
 > ```
 > [CA bot draft]
