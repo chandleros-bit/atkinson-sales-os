@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { nextStep, stuckFor, cardHealth, healthPills, healthRank, sortByHealth, columnSummary, speedToLead, formatElapsed, lateLeadCount, titleFor } from './cardHealth'
+import { nextStep, stuckFor, cardHealth, healthPills, healthRank, sortByHealth, columnSummary, healthMix, mixLabel, speedToLead, formatElapsed, lateLeadCount, titleFor } from './cardHealth'
 import { DEFAULT_RULES } from './priorityQueue'
 
 // Local times (no Z), the same convention as priorityQueue.test.js.
@@ -215,5 +215,26 @@ describe('quiet in health', () => {
     expect(tone(row({ open_task_count: 1, oldest_open_due_at: daysAgo(0, '15:00:00'), last_outbound_at: daysAgo(0) }))).toBe('pos')
     expect(tone(row({ last_outbound_at: daysAgo(0) }))).toBe('warn')
     expect(tone(row({ open_task_count: 1, oldest_open_due_at: daysAgo(-2), last_outbound_at: daysAgo(0) }))).toBe('neutral')
+  })
+})
+
+describe('healthMix', () => {
+  it('sorts a column into needs you, nothing booked, and on track', () => {
+    const cards = [
+      row({ id: 'late', open_task_count: 1, oldest_open_due_at: daysAgo(2) }),
+      row({ id: 'none' }),
+      row({ id: 'today', open_task_count: 1, oldest_open_due_at: daysAgo(0, '17:00:00') }),
+      row({ id: 'cadence', stage: 'Attempted' }),
+      row({ id: 'parked', stage: 'Nurture / Credit Repair' }),
+    ]
+    expect(healthMix(cards, rules, NOW)).toEqual({ neg: 1, warn: 1, pos: 2 })
+  })
+  it('counts only quiet against an Arive column', () => {
+    const cards = [row({ id: 'a', stage: 'Processing' }), row({ id: 'b', stage: 'Processing' })]
+    expect(healthMix(cards, rules, NOW, { loansOnly: true })).toEqual({ neg: 0, warn: 0, pos: 2 })
+  })
+  it('labels the mix, skipping empty parts', () => {
+    expect(mixLabel({ neg: 1, warn: 0, pos: 3 })).toBe('1 needs you · 3 on track')
+    expect(mixLabel({ neg: 2, warn: 1, pos: 0 })).toBe('2 need you · 1 with nothing booked or stuck')
   })
 })

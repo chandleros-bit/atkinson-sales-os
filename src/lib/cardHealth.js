@@ -140,3 +140,33 @@ export function titleFor(late) {
   if (!late) return APP_TITLE
   return `(${late}) New lead${late === 1 ? '' : 's'} waiting · ${APP_TITLE}`
 }
+
+// A column's health mix for the bar under its header: how many cards need
+// you now (overdue, a late uncalled lead, gone quiet), have nothing booked
+// or sit stuck, or are on track. Parked cards count nowhere. loansOnly: an
+// Arive column shows no next step, so only quiet counts against it.
+export function healthMix(cards, rules, now = Date.now(), { loansOnly = false } = {}) {
+  const mix = { neg: 0, warn: 0, pos: 0 }
+  for (const r of cards || []) {
+    const h = cardHealth(r, rules, now)
+    if (loansOnly) {
+      mix[h.quiet ? 'neg' : 'pos'] += 1
+      continue
+    }
+    if (h.next.state === 'parked' && !h.speed) continue
+    if (h.quiet || h.speed?.late || h.next.state === 'overdue') mix.neg += 1
+    else if (h.stuck || h.next.state === 'none') mix.warn += 1
+    else mix.pos += 1
+  }
+  return mix
+}
+
+export function mixLabel(mix) {
+  return [
+    mix.neg && `${mix.neg} need${mix.neg === 1 ? 's' : ''} you`,
+    mix.warn && `${mix.warn} with nothing booked or stuck`,
+    mix.pos && `${mix.pos} on track`,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}

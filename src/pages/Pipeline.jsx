@@ -4,7 +4,7 @@ import { demoBayPipeline, demoMpgLeads } from '../lib/demoData'
 import { fetchAllSettled } from '../lib/fetchAll'
 import { lastTouchLabel, daysSince, STALE_TOUCH_DAYS } from '../lib/overview'
 import { buildColumns, MPG_LEAD_FLOW, LOAN_FLOW_ORDER, dropTargetFor, withPendingMoves } from '../lib/pipeline'
-import { cardHealth, sortByHealth, columnSummary } from '../lib/cardHealth'
+import { cardHealth, sortByHealth, columnSummary, healthMix, mixLabel } from '../lib/cardHealth'
 import { withSignals } from '../lib/quiet'
 import { fetchTouches } from '../lib/touches'
 import { closingColumns, withoutClosingContacts } from '../lib/closingColumns'
@@ -612,6 +612,7 @@ function Column({ col, biz, onDone, onPrompt, drag, rules, now }) {
           </span>
         </div>
         {summary && <div className="mt-0.5 text-caption font-semibold" style={{ color: 'var(--neg-ink)' }}>{summary}</div>}
+        {rules && col.cards.length > 0 && !col.isLost && <MixBar mix={healthMix(col.cards, rules, now, { loansOnly: col.isClosing })} />}
         <StageProgress stage={col.stage} className="mt-1.5" />
       </div>
       <div className="flex min-h-[64px] flex-col gap-2 p-2">
@@ -678,11 +679,93 @@ function StageTabs({ columns, current, onPick }) {
   )
 }
 
-// grouped: Bayway's Lead / In process / Closing headers over the columns.
+// The column's health at a glance: red needs you, amber has nothing booked
+// or is stuck, green is on track. Widths are the card counts.
+const MIX_TONES = [
+  ['neg', 'var(--neg-ink)'],
+  ['warn', 'var(--warn-ink)'],
+  ['pos', 'var(--pos-ink)'],
+]
+function MixBar({ mix }) {
+  const total = mix.neg + mix.warn + mix.pos
+  if (!total) return null
+  const label = mixLabel(mix)
+  return (
+    <div className="mt-1.5 flex h-[5px] gap-[2px] overflow-hidden rounded-full" role="img" aria-label={label} title={label} data-health-mix={`${mix.neg}/${mix.warn}/${mix.pos}`}>
+      {MIX_TONES.filter(([k]) => mix[k] > 0).map(([k, color]) => (
+        <span key={k} style={{ flex: mix[k], background: color, opacity: k === 'pos' ? 0.55 : 0.85 }} />
+      ))}
+    </div>
+  )
+}
+
+// One open group at a time (mockup D): the others fold to slim rails, so the
+// open group's columns get real width. Remembered in this browser.
+const GROUP_KEY = 'pipeline-board-group'
+function savedGroup() {
+  try {
+    return localStorage.getItem(GROUP_KEY)
+  } catch {
+    return null
+  }
+}
+
+function GroupHead({ g }) {
+  return (
+    <div className="mb-2 flex items-baseline gap-2 border-b border-line pb-1.5">
+      <span className="text-lead font-semibold">{g.label}</span>
+      <span className="num text-body text-[color:var(--heading)]">{g.count}</span>
+      {g.amount > 0 && <span className="num text-body text-[color:var(--heading)]">· {money(g.amount)}</span>}
+    </div>
+  )
+}
+
+// A folded group: its count, total and how many cards need you, standing
+// on end. Click to open it; hold a dragged card over it to open it too.
+function GroupRail({ g, needs, onOpen, drag }) {
+  const timer = useRef(null)
+  const takesDrops = !!drag && g.columns.some((c) => !c.isClosing)
+  const clear = () => {
+    clearTimeout(timer.current)
+    timer.current = null
+  }
+  useEffect(() => clear, [])
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      aria-label={`Open ${g.label}: ${g.count} card${g.count === 1 ? '' : 's'}${needs ? `, ${needs} need${needs === 1 ? 's' : ''} you` : ''}`}
+      className="group flex min-h-[360px] w-full flex-col items-center gap-2.5 rounded-card border border-line bg-panel py-3 shadow-[var(--card-shadow)] transition-colors hover:border-[color:var(--chrome)] hover:bg-[color:var(--chrome-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--chrome)]"
+      onDragEnter={
+        takesDrops
+          ? () => {
+              if (drag.draggingId && !timer.current) timer.current = setTimeout(onOpen, 450)
+            }
+          : undefined
+      }
+      onDragOver={takesDrops ? (e) => e.preventDefault() : undefined}
+      onDragLeave={takesDrops ? (e) => !e.currentTarget.contains(e.relatedTarget) && clear() : undefined}
+      onDrop={takesDrops ? clear : undefined}
+    >
+      <span className="num text-lead font-semibold text-[color:var(--heading)]">{g.count}</span>
+      {needs > 0 && (
+        <span className="num rounded-full border border-neg-line bg-neg-bg px-1.5 text-micro font-semibold text-neg-ink" title={`${needs} need${needs === 1 ? 's' : ''} you`}>
+          {needs}
+        </span>
+      )}
+      <span className="text-body font-semibold text-[color:var(--heading)] [writing-mode:vertical-rl]">{g.label}</span>
+      {g.amount > 0 && <span className="num text-micro text-muted [writing-mode:vertical-rl]">{money(g.amount)}</span>}
+      <Icon name="chevronRight" size={16} className="mt-auto text-dim group-hover:text-[color:var(--chrome)]" />
+    </button>
+  )
+}
+
+// grouped: Bayway's Lead / In process / Closing, one open at a time.
 function Board({ columns: all, biz, grouped = false, onDone, onPrompt, drag, rules, now }) {
   const mobile = useIsMobile()
   const [picked, setPicked] = useState(null)
-  // The columns in group order, so each header sits over its own columns
+  const [openKey, setOpenKey] = useState(savedGroup)
+  // The columns in group order, so each group holds its own columns
   // (buildColumns puts unknown stages and Lost after the flow, the Closing
   // columns come after those; boardGroups puts them in Other, last).
   const heads = grouped ? boardGroups(all) : []
@@ -698,32 +781,52 @@ function Board({ columns: all, biz, grouped = false, onDone, onPrompt, drag, rul
       </div>
     )
   }
-  // Every stage in view: the columns share the page width, no sideways scroll.
-  const tracks = `repeat(${columns.length}, minmax(0, 1fr))`
-  return (
-    <div className="mt-5 pb-2">
-      {heads.length > 0 && (
-        <div className="mb-2 grid gap-3" style={{ gridTemplateColumns: tracks }}>
-          {heads.map((g) => (
-            <div
-              key={g.key}
-              data-board-group={g.key}
-              data-span={g.columns.length}
-              style={{ gridColumn: `span ${g.columns.length}` }}
-              className="flex items-baseline gap-2 border-b border-line pb-1.5"
-            >
-              <span className="text-lead font-semibold">{g.label}</span>
-              <span className="num text-body text-[color:var(--heading)]">{g.count}</span>
-              {g.amount > 0 && <span className="num text-body text-[color:var(--heading)]">· {money(g.amount)}</span>}
-            </div>
-          ))}
-        </div>
-      )}
-      <div className="grid items-start gap-3" data-view="board" style={{ gridTemplateColumns: tracks }}>
-        {columns.map((col) => (
-          <Column key={col.stage} col={col} biz={biz} onDone={onDone} onPrompt={onPrompt} drag={drag} rules={rules} now={now} />
-        ))}
+  const grid = (cols) => (
+    <div className="grid items-start gap-3" style={{ gridTemplateColumns: `repeat(${cols.length}, minmax(0, 1fr))` }}>
+      {cols.map((col) => (
+        <Column key={col.stage} col={col} biz={biz} onDone={onDone} onPrompt={onPrompt} drag={drag} rules={rules} now={now} />
+      ))}
+    </div>
+  )
+  if (heads.length === 0) {
+    return (
+      <div className="mt-5 pb-2" data-view="board">
+        {grid(columns)}
       </div>
+    )
+  }
+  const open = heads.find((g) => g.key === openKey) || heads.find((g) => g.key === 'lead') || heads[0]
+  const pick = (key) => {
+    setOpenKey(key)
+    try {
+      localStorage.setItem(GROUP_KEY, key)
+    } catch {
+      /* private mode: the pick lasts this visit */
+    }
+  }
+  // Folded groups keep their columns in the page, hidden, so each column's
+  // Show more survives a fold.
+  return (
+    <div className="mt-5 flex items-start gap-3 pb-2" data-view="board">
+      {heads.map((g) => {
+        const isOpen = g.key === open.key
+        const needs = rules
+          ? g.columns.reduce((n, c) => (c.isLost ? n : n + healthMix(c.cards, rules, now, { loansOnly: c.isClosing }).neg), 0)
+          : 0
+        return (
+          <section
+            key={g.key}
+            data-board-group={g.key}
+            data-span={g.columns.length}
+            data-open={isOpen ? 'true' : 'false'}
+            aria-label={g.label}
+            className={isOpen ? 'min-w-0 flex-1' : 'sticky top-[72px] w-[76px] flex-none'}
+          >
+            {isOpen ? <GroupHead g={g} /> : <GroupRail g={g} needs={needs} onOpen={() => pick(g.key)} drag={drag} />}
+            <div hidden={!isOpen}>{grid(g.columns)}</div>
+          </section>
+        )
+      })}
     </div>
   )
 }
