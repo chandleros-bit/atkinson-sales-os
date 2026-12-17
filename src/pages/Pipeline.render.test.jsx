@@ -414,8 +414,9 @@ describe('Pipeline paging', () => {
   it('Board columns share the page width and show 25 cards, then Show more', async () => {
     DATA.rows = many(60)
     await mount()
-    const board = document.querySelector('[data-view="board"]')
-    expect(board.style.gridTemplateColumns).toContain('repeat(')
+    // Only the open group's columns share the width: Lead's four.
+    const grid = document.querySelector('[data-board-group][data-open="true"] .grid')
+    expect(grid.style.gridTemplateColumns).toBe('repeat(4, minmax(0, 1fr))')
     expect(cardsIn('Attempted')).toHaveLength(25)
     await act(async () => btn(column('Attempted'), 'Show 25 more · 35 left').click())
     expect(cardsIn('Attempted')).toHaveLength(50)
@@ -736,6 +737,41 @@ describe('Pipeline quiet limits, Closing columns and the Nurture list', () => {
     expect(under.closing).toEqual(['Processing', 'Clear to Close', 'Funded this month'])
     expect(under.other).toEqual(['Lost'])
     expect(under.process).toEqual(['Application Received', 'Pre-Approved', 'Disclosed'])
+  })
+
+  it('opens one group at a time; the others fold to rails that remember the pick', async () => {
+    localStorage.removeItem('pipeline-board-group')
+    DATA.rows = [
+      { ...card('a', 'Ana Lead', 'New Lead'), open_task_count: 1, oldest_open_due_at: ago(3) },
+      card('d', 'Dee Disclosed', 'Disclosed'),
+    ]
+    await mount()
+    const group = (k) => document.querySelector(`[data-board-group="${k}"]`)
+    expect(heads().map((h) => h.getAttribute('data-open'))).toEqual(['true', 'false', 'false'])
+    // Folded columns stay in the page, hidden.
+    expect(column('Disclosed').closest('[hidden]')).not.toBeNull()
+    expect(column('New Lead').closest('[hidden]')).toBeNull()
+    const rail = group('process').querySelector('button[aria-label^="Open In process"]')
+    expect(rail.getAttribute('aria-label')).toBe('Open In process: 1 card')
+    await act(async () => rail.click())
+    expect(group('process').getAttribute('data-open')).toBe('true')
+    expect(group('lead').getAttribute('data-open')).toBe('false')
+    // Lead's rail flags the overdue card.
+    expect(group('lead').querySelector('button').getAttribute('aria-label')).toBe('Open Lead: 1 card, 1 needs you')
+    expect(localStorage.getItem('pipeline-board-group')).toBe('process')
+    localStorage.removeItem('pipeline-board-group')
+  })
+
+  it('shows each column its health mix', async () => {
+    DATA.rows = [
+      { ...card('a', 'Ana Late', 'Contacted/Working'), open_task_count: 1, oldest_open_due_at: ago(3) },
+      card('b', 'Ben Nothing', 'Contacted/Working'),
+      { ...card('c', 'Cy Booked', 'Contacted/Working'), open_task_count: 1, oldest_open_due_at: ago(-2) },
+    ]
+    await mount()
+    const bar = column('Contacted/Working').querySelector('[data-health-mix]')
+    expect(bar.getAttribute('data-health-mix')).toBe('1/1/1')
+    expect(bar.getAttribute('aria-label')).toBe('1 needs you · 1 with nothing booked or stuck · 1 on track')
   })
 
   it('keeps Nurture off the board, behind its own button', async () => {
