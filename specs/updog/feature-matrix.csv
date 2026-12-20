@@ -1,0 +1,65 @@
+feature,area,source,status,my_usage,complexity,priority,spec
+Milestone dates from ARIVE CSV (loan_milestones + status_key),Pipeline,MCP,partial (CSV import exists; no milestone dates),Exports ARIVE CSV by hand,M,MVP,03 §4; 04/03
+Strip sensitive columns from loans.raw (SSN/DOB/credit),Pipeline,INFERRED,new,n/a,S,MVP,05 §1
+Loan parties from CSV agent columns,Pipeline,MCP,partial (flat agent columns exist),Agents come from FUB relationships today,S,MVP,03 §4
+Pipeline KPI tiles + milestone dots + lock badge,Pipeline,UI,new,unknown,S,MVP,04/03
+Log activity sheet (face-to-face/events/social/cards/workouts),Today,MCP,new,unknown,S,MVP,04/01
+Points per activity + daily 100 ring,Today,MCP+UI,new,Calls already logged through crm-action,S,MVP,03 §2; 04/01
+Streaks (weekends and holidays don't break),Today,MCP,new,unknown,S,MVP,03 §2
+Streak freezes and repair,Today,MCP,new,unknown,S,v2,03 §2
+Meeting set call outcome,Today,MCP,partial (4 outcomes exist),Logs Talked/Voicemail/No answer/Bad number,S,MVP,03 §2
+Goals as rings incl. outcome goals from milestones,Reports,MCP+UI,partial (per-business targets exist),Uses monthly goals on Overview,M,MVP,03 §2; 04/12
+Effort report (points by bucket and streak calendar),Reports,MCP,new,unknown,M,MVP,04/12
+Funnel report (app to funded with median days),Reports,MCP,new,unknown,M,v2,04/12
+Call blocks with focus areas,Calendar,MCP+UI,new,Works weekday theme lists in Today,M,MVP,03 §3; 04/02
+Call blocks pushed to Google Calendar (titles: first name + last initial),Calendar,UI,partial (gcal-push exists),Outlook subscribes to the Google calendar,S,MVP,05 §3
+Birthdays and home anniversaries (occasions),Today,MCP+UI,new,unknown,S,MVP,03 §11; 04/01
+Loan status updates at milestones (review first),Outreach,MCP+UI,new,unknown,M,MVP,03 §5; 04/09
+Weekly partner updates (drafts),Outreach,MCP+UI,new,Named in the brief as wanted,M,MVP,03 §6; 04/09
+Weekly client updates with docs still needed,Outreach,MCP+UI,new,Borrower docs tracked in Sales OS,S,MVP,03 §6; 04/09
+Email via Outlook drafts for all of the above,Outreach,INFERRED,partial (Drafts flow exists),Approves Duet drafts into Outlook,S,MVP,05 §8
+Email sender service (Graph or Postmark on approved domain),Outreach,MCP,new,unknown,M,v2,05 §8
+Journeys v1 (to-dos and drafts only; switched-on rule),More › Journeys,MCP+UI,new,Lead cadence in code is the only journey today,L,MVP,03 §7; 04/08
+Journey filter tree (match_filter),More › Journeys,MCP,new,n/a,M,v2,02 §7; 03 §7
+Journey card and text steps auto-send,More › Journeys,MCP,new,n/a,M,v2,03 §7
+Gift steps (closing gifts / agent hoodies),More › Journeys,MCP,new,n/a,M,skip,05 §6 (RESPA)
+Occasion programs (birthday/anniversary/first payment/review/holidays),Outreach,MCP+UI,new,unknown,M,v2,03 §8
+Market update programs (ghost-written),Outreach,MCP,new,n/a,L,v2,03 §8
+Broadcasts and sequences with consent review,Outreach,MCP+UI,new,unknown,L,v2,03 §9
+Email consent log (evidence per address),People,MCP,new,unknown,S,v2,02 §6.3; 04/05
+People filter builder + presets + saved lists,People,MCP+UI,partial (saved lists exist),unknown,M,v2,04/05
+Bulk actions on People (call block / journey / tag / consent),People,UI,partial,unknown,M,v2,04/05
+Partner views (starred / needs attention / rising),People › Partners,UI,partial (stages exist),Works Top Partner Fridays,S,MVP,04/06
+New-from-loans agents queue,People › Partners,UI,new,unknown,S,MVP,03 §14; 04/06
+Who-sent-these referral source queue,People › Partners,UI,new,Referrer not tracked in FUB today,S,MVP,03 §14; 04/06
+Partner relationship score,People › Partners,UI,new,n/a,M,v2,04/06
+Record page Loan + Journeys + consent + occasions sections,Record page,MCP,partial (record page spec),n/a,M,MVP,04/07
+Credit repair check-on date and Waiting list,Pipeline,MCP+UI,partial (5-try stop to nurture),5-try stop moves to Nurture/Credit Repair,S,MVP,03 §16; 04/04
+Pipeline list view,Pipeline,UI,new,unknown,S,v2,04/04
+Refi math (drop/savings/payback/comp) with manual par rate,Past clients list,MCP+UI,partial (PMMS rate-gap scoring),Uses Opportunities picks,M,MVP,03 §10; 04/11
+Live wholesale pricing for refi,Past clients list,MCP+UI,new,n/a,L,v2,05
+Watch an outside loan,Past clients list,UI,new,n/a,S,v2,04/11
+Borrower comparison page,Pipeline,MCP,new,n/a,M,v2,01 §5
+Texts outbox with sms: send (v1),Today,MCP+UI,partial (Text button opens Messages),Texts clients from personal iPhone (no Mac),S,MVP,03 §12; 04/10
+STOP list (manual in v1),Settings,MCP,new,unknown,S,MVP,03 §12
+iPhone Shortcuts text relay (v2),Settings,UI (help guides),new,Texts from personal iPhone,M,v2,05 §7
+Mac relay with reply capture,Settings,UI (help guides),new,iPhone only; no Mac,L,skip,05 §7
+Group and bulk texts,Today,UI (help guides),new,unknown,M,skip,05 §7
+Handwritten cards (manual order + log),Record page,MCP+UI,new,unknown,S,MVP,03 §13; 04/13
+Handwritten cards via API,Record page,MCP+UI,new,Under 10 cards a month,M,skip,05 §6
+Ask-your-book chat (read-only tools + confirmed actions),Today,MCP,new,unknown,M,v2,03 §15
+ARIVE Zapier bridge for milestone events,Pipeline,UI (help guides),new,n/a,S,v2,05 §1
+ARIVE direct API read-only sync,Pipeline,UI (help guides),new,n/a,M,v2,05 §1
+Move loans forward in ARIVE,Pipeline,MCP,new,n/a,M,skip,03 §4
+Daily briefing additions (points / occasions / journey steps),Today,MCP,partial (briefing live),Reads the 7:30 briefing email,S,MVP,03 §1
+Lead posting address,People,MCP,new,Leads come in through FUB,S,skip,03 §14
+PhoneBurner integration,Today,MCP+UI,new,Uses Sales OS Power Dialer,M,skip,05 §4
+RETR recruiting data,People,MCP+UI,new,n/a,M,skip,05 §5
+Leaderboards,Reports,MCP,new,n/a,M,skip,03 §17
+Leagues and Power Hours,Reports,MCP,new,n/a,L,skip,03 §17
+Recruiting pipeline,People,MCP+UI,new,n/a,M,skip,01 §4
+Landing pages and calculators,Outreach,UI,new,n/a,L,skip,01 §4
+Video messages,Outreach,UI,new,n/a,M,skip,01 §4
+Merch store,Outreach,UI,new,n/a,M,skip,01 §4
+Social posts,Outreach,UI,new (growth spec exists),n/a,M,skip,01 §4
+Wrapped year in review,Reports,UI,new,n/a,S,skip,01 §4
