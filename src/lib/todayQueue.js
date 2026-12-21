@@ -12,6 +12,7 @@
 // file's own key), so dial_skips, work_items and day order line up.
 import { reasonText } from './priorityQueue'
 import { botLabel, TYPE_LABEL } from './drafts'
+import { BOT as STATUS_BOT, whoLine } from './statusUpdates'
 import { isSnoozed } from './snooze'
 import { itemKey } from './workNext'
 import { ATTEMPTS } from './dialList'
@@ -176,7 +177,33 @@ export function queueItems({ lists, queue, drafts, replies, picks, quiet, parked
   }
   const list = (key) => (lists || []).find((l) => l?.key === key)?.items || []
 
+  // Status updates: one row per loan and milestone, however many people
+  // it goes to ("Status update ready: Clear to close · borrower, 2 agents").
+  const updates = new Map()
   for (const d of drafts || []) {
+    if (d.bot !== STATUS_BOT || !d.meta?.loan_id) continue
+    const k = `${d.meta.loan_id}|${d.meta.milestone}`
+    updates.set(k, [...(updates.get(k) || []), d])
+  }
+  for (const [k, ds] of updates) {
+    const first = ds[0]
+    push({
+      key: `status:${k}`,
+      kind: 'handoff',
+      list: 'drafts',
+      group: 'handed',
+      book: first.business_id,
+      contactId: first.contact_id || null,
+      name: first.meta.borrower || first.to_name || '(no name)',
+      why: `Status update ready: ${first.meta.label || 'new milestone'} · ${whoLine(ds.map((d) => d.meta.role))}`,
+      at: Math.min(...ds.map((d) => ms(d.created_at))),
+      dueAt: null,
+      urgent: true,
+      src: first,
+    })
+  }
+  for (const d of drafts || []) {
+    if (d.bot === STATUS_BOT && d.meta?.loan_id) continue
     const type = (TYPE_LABEL[d.draft_type] || 'a draft').toLowerCase()
     push({
       key: `draft:${d.id}`,

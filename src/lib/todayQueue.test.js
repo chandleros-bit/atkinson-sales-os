@@ -297,3 +297,23 @@ describe('replies in the queue', () => {
     expect(items[0]).toMatchObject({ key: 'reply:e1', kind: 'reply', group: 'replied', subject: 'W-2s', sub: 'emailed 1 hour ago', why: 'Here they are.', urgent: true })
   })
 })
+
+describe('status updates', () => {
+  // Fake sample data only.
+  const sd = (id, role, extra = {}) => ({
+    id, bot: 'status_update', business_id: 'bay', draft_type: 'email', contact_id: 'c9', to_name: `${role} person`,
+    created_at: '2026-12-15T15:00:00.000Z',
+    meta: { loan_id: 'L1', milestone: 'clear_to_close', role, label: 'Clear to close', borrower: 'Pat Sample' }, ...extra,
+  })
+  it('shows one handed-to-you row per loan update, naming who it goes to', () => {
+    const drafts = [sd('s1', 'borrower'), sd('s2', 'buyer_agent'), sd('s3', 'listing_agent'), { id: 'd7', bot: 'crm', business_id: 'bay', draft_type: 'email', created_at: '2026-12-15T15:00:00.000Z' }]
+    const items = queueItems({ drafts, now: NOW })
+    const rows = items.filter((i) => i.kind === 'handoff')
+    expect(rows.map((i) => i.key)).toEqual(['status:L1|clear_to_close', 'draft:d7'])
+    expect(rows[0]).toMatchObject({ group: 'handed', list: 'drafts', name: 'Pat Sample', contactId: 'c9', why: 'Status update ready: Clear to close · borrower, 2 agents' })
+  })
+  it('keeps two milestones on one loan apart', () => {
+    const drafts = [sd('s1', 'borrower'), sd('s4', 'borrower', { meta: { loan_id: 'L1', milestone: 'funded', role: 'borrower', label: 'Funded', borrower: 'Pat Sample' } })]
+    expect(queueItems({ drafts, now: NOW }).filter((i) => i.kind === 'handoff')).toHaveLength(2)
+  })
+})

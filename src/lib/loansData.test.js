@@ -26,6 +26,10 @@ vi.mock('./supabase', () => ({
   },
 }))
 
+// Status update drafts have their own tests (statusUpdates.test.js).
+let statusDrafted = 0
+vi.mock('./statusUpdatesData', () => ({ draftStatusUpdates: async () => ({ drafted: statusDrafted }) }))
+
 const { isMissingTable, fetchLoanBundle, fetchLoans, saveImport } = await import('./loansData')
 const { DEFAULT_RATES } = await import('./loans')
 
@@ -108,7 +112,7 @@ describe('saveImport', () => {
   const preview = { loans: [{ arive_loan_id: '1', raw: {} }], counts: { new: 1, updated: 0, unchanged: 0, scenario: 0, unmatched: 0, missing: 0 } }
 
   it('saves and logs cleanly', async () => {
-    expect(await saveImport(preview)).toEqual({ error: null, warning: null })
+    expect(await saveImport(preview)).toEqual({ error: null, warning: null, statusDrafts: 0 })
     expect(writes.map((w) => w.table)).toEqual(['loans', 'sync_log'])
   })
 
@@ -125,6 +129,7 @@ describe('saveImport', () => {
     expect(await saveImport(preview)).toEqual({
       error: null,
       warning: 'Loans saved, but the import log failed: new row violates row-level security policy',
+      statusDrafts: 0,
     })
   })
 
@@ -135,7 +140,7 @@ describe('saveImport', () => {
       arive_loan_id: '1', stage: 'Submitted to UW', stage_group: 'processing', is_new: false, prev_stage: 'Disclosed',
       buyer_agent_name: 'Alex Agent', buyer_agent_email: 'agent@example.test', raw: { 'Lock Date': '11/05/2026' },
     }
-    expect(await saveImport({ ...preview, loans: [loan] })).toEqual({ error: null, warning: null })
+    expect(await saveImport({ ...preview, loans: [loan] })).toEqual({ error: null, warning: null, statusDrafts: 0 })
     expect(writes.map((w) => `${w.table}.${w.op}`)).toEqual([
       'loans.upsert', 'loans.update', 'loan_milestones.upsert', 'loan_milestones.upsert', 'loan_parties.upsert', 'sync_log.insert',
     ])

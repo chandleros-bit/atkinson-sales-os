@@ -6,6 +6,7 @@
 // skip reasons and outcomes. Owner-only (RLS).
 import { supabase, isDemoMode } from './supabase'
 import { invokeCrmAction, loadWritebackFlags } from './writeback'
+import { expireStatusUpdates } from './statusUpdatesData'
 
 export const REASONS = ['too long', 'too salesy', 'wrong person', 'wrong timing', 'off voice', 'other']
 export const OUTCOMES = ['replied', 'booked', 'attended', 'referred']
@@ -13,7 +14,7 @@ export const TYPE_LABEL = { email: 'Email', gbp_post: 'Google post', blog: 'Blog
 export const BOT_LABEL = {
   cold_email: 'Cold Email', newsletter: 'RateUpdate', gbp: 'GBP', seo: 'SEO', agent_classes: 'Agent Classes',
   agent_search: 'Agent Search', crm: 'CRM', investor: 'Investor Scenario', quiet_followup: 'Quiet follow-up',
-  weekly_client: 'Weekly client update',
+  weekly_client: 'Weekly client update', status_update: 'Status update',
 }
 export const botLabel = (bot) => BOT_LABEL[bot] || 'Bot'
 
@@ -45,6 +46,9 @@ export function composeUrl({ to_email, subject, body }) {
 export async function loadDrafts({ status = 'waiting', days = 30 } = {}) {
   if (isDemoMode) return []
   const since = new Date(Date.now() - days * 86_400_000).toISOString()
+  // Status updates not sent within 7 days drop first. A failure here only
+  // means they show a little longer.
+  if (status === 'waiting') await expireStatusUpdates().catch(() => {})
   const { data, error } =
     status === 'waiting'
       ? await supabase.from('bot_drafts').select('*').eq('status', 'waiting').order('created_at', { ascending: true }).limit(200)

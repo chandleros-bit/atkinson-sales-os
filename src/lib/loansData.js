@@ -5,6 +5,7 @@ import { fetchAllSettled } from './fetchAll'
 import { resolveRates, DEFAULT_RATES } from './loans'
 import { IMPORT_FIELDS } from './ariveImport'
 import { statusKey, stageChanged, milestonesFor, partiesFor, matchPartner } from './ariveMilestones'
+import { draftStatusUpdates } from './statusUpdatesData'
 
 // Every loans column (supabase/migrations/0052_loans.sql) except `raw`, the
 // whole CSV row, which no page reads and which would bloat every load.
@@ -78,11 +79,21 @@ export async function saveImport(preview) {
   }))
   const { error } = await supabase.from('loans').upsert(payload, { onConflict: 'arive_loan_id' })
   let extrasWarning = null
+  let statusDrafts = 0
   if (!error) {
     try {
       extrasWarning = await saveLoanExtras(preview.loans, now)
     } catch (e) {
       extrasWarning = `Loans saved, but milestones and loan parties failed: ${e?.message || e}`
+    }
+    // New milestones -> status update drafts, held in Drafts for review.
+    if (!extrasWarning) {
+      try {
+        const r = await draftStatusUpdates(new Date(now))
+        statusDrafts = r.drafted || 0
+      } catch (e) {
+        extrasWarning = `Loans saved, but status update drafts failed: ${e?.message || e}`
+      }
     }
   }
   const c = preview.counts
@@ -93,8 +104,8 @@ export async function saveImport(preview) {
     source: 'arive', ran_at: now, records_upserted: error ? 0 : payload.length, status: error ? 'error' : 'ok', message,
   })
   if (error) return { error, warning: null }
-  if (logError) return { error: null, warning: `Loans saved, but the import log failed: ${logError.message}` }
-  return { error: null, warning: extrasWarning }
+  if (logError) return { error: null, warning: `Loans saved, but the import log failed: ${logError.message}`, statusDrafts }
+  return { error: null, warning: extrasWarning, statusDrafts }
 }
 
 const EXTRAS_OFF = 'Loans saved. Milestones and loan parties start once database update 0095 is applied.'

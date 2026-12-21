@@ -7,6 +7,7 @@ import { buildPreview } from '../lib/ariveImport'
 import { fetchBayContacts, saveImport } from '../lib/loansData'
 import Button from './ui/Button'
 import Modal from './ui/Modal'
+import { showToast } from './Toaster'
 
 const LINES = [
   ['new', 'new loans'],
@@ -66,9 +67,10 @@ export default function LoanImport({ existing, rates, onClose, onImported }) {
   async function confirm() {
     setError(null)
     setBusy(true)
-    const { error: err, warning: warn } = await saveImport(preview)
+    const { error: err, warning: warn, statusDrafts } = await saveImport(preview)
     setBusy(false)
     if (err) { setError(err.message); return }
+    if (statusDrafts > 0) showToast({ tone: 'ok', text: `${statusDrafts} status update ${statusDrafts === 1 ? 'draft is' : 'drafts are'} waiting in Drafts` })
     // The loans are in, so the page still reloads, but only once the warning
     // has been read: the parent closes this dialog in onImported.
     if (warn) { setWarning(warn); return }
