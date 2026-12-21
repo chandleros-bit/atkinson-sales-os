@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { planOutcome, addBusinessDays, isStale, OUTCOMES } from './opportunities'
+import { planOutcome, addBusinessDays, isStale, OUTCOMES, buildRefiSetting } from './opportunities'
 
 const pick = { id: 'p1', contact_id: 'c1', pick_date: '2026-11-18', status: 'pending', ai_note: { fub_task: 'CA: Mortgage review follow-up with Maria' } }
 
@@ -38,5 +38,19 @@ describe('dates', () => {
     expect(isStale(pick, '2026-11-20')).toBe(false)
     expect(isStale(pick, '2026-11-23')).toBe(true)
     expect(isStale({ ...pick, status: 'connected' }, '2026-12-01')).toBe(false)
+  })
+})
+
+describe('buildRefiSetting', () => {
+  it('keeps the typed par rates and comp, dated today, and keeps other rules', () => {
+    const prev = { rules: { cost_flat: 2500 }, par: { on: '2026-12-01', rates: { fha: 5.5 } } }
+    expect(buildRefiSetting(prev, { rates: { conventional: '6.250%', fha: '', va: ' 5.875 ' }, comp: '1.75' }, '2026-12-20')).toEqual({
+      value: { rules: { cost_flat: 2500, comp_pct: 1.75 }, par: { on: '2026-12-20', rates: { conventional: 6.25, va: 5.875 } } },
+    })
+  })
+  it('refuses no rates or a rate that is not a rate', () => {
+    expect(buildRefiSetting({}, { rates: { conventional: '' }, comp: 1.5 }, '2026-12-20')).toEqual({ error: 'Type at least one par rate' })
+    expect(buildRefiSetting({}, { rates: { fha: '62.5' }, comp: 1.5 }, '2026-12-20')).toEqual({ error: 'Check the FHA rate' })
+    expect(buildRefiSetting({}, { rates: { conventional: 'abc' }, comp: 1.5 }, '2026-12-20')).toEqual({ error: 'Check the conventional rate' })
   })
 })

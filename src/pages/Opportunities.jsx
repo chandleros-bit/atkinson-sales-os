@@ -14,7 +14,11 @@ import { friendlyError } from '../lib/friendlyError'
 import {
   OUTCOMES, REASON_LABEL, centralToday, isStale, loadPicks, loadEstimates, logOutcome,
   loadReviews, decideReview, loadCoverage, IMPORT_SOURCES, importMatchFile,
+  loadRefi, saveRefi, buildRefiSetting,
 } from '../lib/opportunities'
+import {
+  COMP_CHOICES, PAR_TYPES, refiMath, rulesFrom, parIsFresh, parFor, remainingMonths,
+} from '../../supabase/functions/_shared/refi-math.ts'
 import { Loading, SkeletonRows } from '../components/ui/Skeleton'
 
 const TABS = [
@@ -79,7 +83,100 @@ function Estimates({ info }) {
   )
 }
 
-function PickCard({ pick, info, onLogged }) {
+// 6.25 -> "6.25%", 1.5 -> "1.5%" (up to 3 decimals, no trailing zeros).
+const pct = (n) => `${Number(Number(n).toFixed(3))}%`
+const dollars = (n) => `$${Math.round(Number(n)).toLocaleString()}`
+const COLOR = {
+  green: { label: 'Green', cls: 'border-[color:var(--pos-line)] text-[color:var(--pos-ink)]' },
+  yellow: { label: 'Yellow', cls: 'border-[color:var(--warn-line)] text-[color:var(--warn-ink)]' },
+  red: { label: 'Red', cls: 'border-line2 text-muted' },
+}
+
+// Today's par rate and the comp switcher. Saved to settings.refi; the
+// nightly picks use it while it's fresh (4 days).
+function ParStrip({ refi, today, onSaved }) {
+  const rules = rulesFrom(refi)
+  const fresh = parIsFresh(refi?.par, today, rules)
+  const [rates, setRates] = useState(() => Object.fromEntries(PAR_TYPES.map((t) => [t.key, refi?.par?.rates?.[t.key] ?? ''])))
+  const [comp, setComp] = useState(rules.comp_pct)
+  const [busy, setBusy] = useState(false)
+  const save = async (e) => {
+    e.preventDefault()
+    const built = buildRefiSetting(refi, { rates, comp }, today)
+    if (built.error) { showToast({ tone: 'error', text: built.error }); return }
+    setBusy(true)
+    const res = await saveRefi(built.value)
+    setBusy(false)
+    if (!res.ok) { showToast({ tone: 'error', text: `Not saved: ${res.error}` }); return }
+    showToast({ tone: 'ok', text: "Par rate saved. Tomorrow's picks use it." })
+    onSaved(built.value)
+  }
+  const status = !refi?.par?.on ? 'No par rate yet: picks use the rate gap.'
+    : fresh ? `Set ${refi.par.on === today ? 'today' : refi.par.on}.`
+    : `Last set ${refi.par.on}: too old, so picks use the rate gap.`
+  return (
+    <form data-par-strip onSubmit={save} className="flex flex-wrap items-end gap-3 rounded-card border border-line bg-panel p-3 text-body">
+      <div className="w-full text-caption font-semibold uppercase tracking-wide text-dim">Today's par rate</div>
+      {PAR_TYPES.map((t) => (
+        <label key={t.key} className="flex flex-col gap-0.5 text-caption text-muted">
+          {t.label}
+          <input aria-label={`${t.label} par rate`} inputMode="decimal" value={rates[t.key]} placeholder="–"
+            onChange={(e) => setRates((x) => ({ ...x, [t.key]: e.target.value }))}
+            className="num w-24 rounded-lg border border-line2 bg-transparent px-2 py-1 text-body" />
+        </label>
+      ))}
+      <label className="flex flex-col gap-0.5 text-caption text-muted">
+        Comp
+        <select aria-label="Comp" value={comp} onChange={(e) => setComp(Number(e.target.value))}
+          className="rounded-lg border border-line2 bg-transparent px-2 py-1 text-body">
+          {COMP_CHOICES.map((c) => <option key={c} value={c}>{pct(c)}</option>)}
+        </select>
+      </label>
+      <button type="submit" disabled={busy} className="min-h-[36px] rounded-lg border border-line2 px-3 font-medium hover:bg-hoverbg disabled:opacity-50">
+        {busy ? 'Saving…' : 'Save'}
+      </button>
+      <span data-par-status className="text-caption text-muted">{status} Costs {dollars(rules.cost_flat)}, needs a {pct(rules.min_drop)} drop and payback in {rules.max_payback_months} months.</span>
+    </form>
+  )
+}
+
+// Refi math for one pick, from the estimate and today's par rate.
+function RefiBox({ info, refi, today }) {
+  const e = info?.estimate
+  const rules = rulesFrom(refi)
+  if (!e || e.est_rate == null || !refi?.par?.rates || !parIsFresh(refi.par, today, rules)) return null
+  const inp = e.inputs || {}
+  const newRate = parFor(refi.par, inp.loan_type)
+  const r = refiMath({
+    rate: e.est_rate, newRate, balance: e.est_balance,
+    remainingMonths: remainingMonths(inp.recording_date, inp.term_months, new Date()), rules,
+  })
+  if (!r.color) return null
+  const look = COLOR[r.color]
+  const rows = [
+    ['Rate now → par', `${pct(e.est_rate)} → ${pct(newRate)}`],
+    ['Drop', pct(r.drop)],
+    r.savings != null && ['Saves a month', dollars(r.savings)],
+    r.paybackMonths != null && ['Payback', `${r.paybackMonths} months`],
+    r.comp != null && [`Comp at ${pct(rules.comp_pct)}`, dollars(r.comp)],
+  ].filter(Boolean)
+  return (
+    <div data-refi={r.color} className="rounded-lg bg-[color:var(--chrome-soft)] p-3 text-caption">
+      <div className="mb-1 flex items-center gap-2 font-semibold text-dim">
+        Refi math
+        <span className={`rounded-full border px-2 ${look.cls}`}>{look.label}</span>
+      </div>
+      <dl className="grid grid-cols-2 gap-x-3 gap-y-0.5">
+        {rows.map(([k, v]) => (
+          <div key={k} className="contents"><dt className="text-muted">{k}</dt><dd className="num">{v}</dd></div>
+        ))}
+      </dl>
+      <p className="mt-1 text-dim">{r.why}. Estimate for ranking; never quote it.</p>
+    </div>
+  )
+}
+
+function PickCard({ pick, info, refi, today, onLogged }) {
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
   const n = pick.ai_note || {}
@@ -126,7 +223,10 @@ function PickCard({ pick, info, onLogged }) {
           {n.channel && <p className="text-caption text-muted">Channel: {n.channel}</p>}
           <List title="Don't say" items={n.do_not_say} />
         </div>
-        <Estimates info={info} />
+        <div className="flex flex-col gap-2">
+          <Estimates info={info} />
+          <RefiBox info={info} refi={refi} today={today} />
+        </div>
       </div>
       {done ? (
         <p className="mt-3 text-body font-semibold">{STATUS_LABEL[pick.status]}{pick.outcome_note ? `: ${pick.outcome_note}` : ''}</p>
@@ -153,10 +253,10 @@ function PickCard({ pick, info, onLogged }) {
   )
 }
 
-function TodayTab({ picks, infos, reload, today }) {
+function TodayTab({ picks, infos, reload, today, refi }) {
   const list = picks.filter((p) => p.pick_date === today || (p.status === 'pending' && !isStale(p, today)))
   if (!list.length) return <p className="text-body text-muted">No picks for today yet. The list is built each weekday before the 7:30 AM briefing.</p>
-  return <div className="flex flex-col gap-3">{list.map((p) => <PickCard key={p.id} pick={p} info={infos.get(p.contact_id)} onLogged={reload} />)}</div>
+  return <div className="flex flex-col gap-3">{list.map((p) => <PickCard key={p.id} pick={p} info={infos.get(p.contact_id)} refi={refi} today={today} onLogged={reload} />)}</div>
 }
 
 function HistoryTab({ picks }) {
@@ -291,6 +391,10 @@ export default function Opportunities() {
   const [picks, setPicks] = useState(null)
   const [infos, setInfos] = useState(new Map())
   const today = useMemo(() => centralToday(), [])
+  const [refi, setRefi] = useState(null)
+  useEffect(() => {
+    loadRefi().then(setRefi, (e) => { setRefi({}); showToast({ tone: 'error', text: friendlyError(e) }) })
+  }, [])
 
   const reload = useCallback(async () => {
     try {
@@ -317,9 +421,10 @@ export default function Opportunities() {
           </button>
         ))}
       </div>
+      {tab === 'today' && refi && <ParStrip key={refi?.par?.on || 'none'} refi={refi} today={today} onSaved={setRefi} />}
       {isDemoMode && <p className="text-body text-muted">Connect Supabase to see past-client picks.</p>}
       {!isDemoMode && picks === null && tab !== 'review' && tab !== 'coverage' && <Loading label="Loading picks"><SkeletonRows rows={5} /></Loading>}
-      {!isDemoMode && picks && tab === 'today' && <TodayTab picks={picks} infos={infos} reload={reload} today={today} />}
+      {!isDemoMode && picks && tab === 'today' && <TodayTab picks={picks} infos={infos} reload={reload} today={today} refi={refi} />}
       {!isDemoMode && picks && tab === 'history' && <HistoryTab picks={picks} />}
       {!isDemoMode && tab === 'review' && <ReviewTab />}
       {!isDemoMode && tab === 'coverage' && <CoverageTab />}

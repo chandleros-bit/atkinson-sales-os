@@ -17,6 +17,8 @@ export const DEFAULT_WEIGHTS: Record<string, number> = {
   ANNIVERSARY: 10,
   RECENT_ENGAGEMENT: 20,
   KNOWN_ARM: 25,
+  REFI_GREEN: 30,
+  REFI_YELLOW: 15,
 }
 
 export type Candidate = {
@@ -36,6 +38,9 @@ export type Candidate = {
   doNotContact?: boolean
   snoozed?: boolean // active dial_skips or lead_snoozes row
   activeLoan?: boolean // loans.stage_group in prospect, processing or closing
+  // Refi math color from today's par rate (refi-math.ts). Set only while a
+  // par rate is fresh; then it replaces the rate-gap signals.
+  refiColor?: 'green' | 'yellow' | 'red' | null
   estimates?: Partial<Estimates> | null
 }
 
@@ -68,7 +73,10 @@ export function signals(c: Candidate, now: Date, cfg: Config = {}): { score: num
   const e = c.estimates ?? {}
   const reasons: string[] = []
 
-  if (e.rate_gap != null) {
+  if (c.refiColor !== undefined) {
+    if (c.refiColor === 'green') reasons.push('REFI_GREEN')
+    else if (c.refiColor === 'yellow') reasons.push('REFI_YELLOW')
+  } else if (e.rate_gap != null) {
     if (e.rate_gap >= 1) reasons.push('RATE_GAP_HIGH')
     else if (e.rate_gap >= 0.5) reasons.push('RATE_GAP')
   }

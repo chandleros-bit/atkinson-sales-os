@@ -16,6 +16,7 @@ import { selectPicks, picksForDate, type Candidate } from '../_shared/opportunit
 import { makeNote, type NoteFacts } from '../_shared/opportunity-note.ts'
 import { serveMonitored } from '../_shared/monitor.ts'
 import { fubLoanFacts, mergeRefiFacts } from '../_shared/fub-loan-fields.ts'
+import { refiMath, rulesFrom, parIsFresh, parFor, remainingMonths } from '../_shared/refi-math.ts'
 
 const ACTIVE_LOAN = ['prospect', 'processing', 'closing']
 const DNC = /do\s*not\s*(call|contact)|\bdnc\b/i
@@ -62,6 +63,11 @@ serveMonitored('opportunity-nightly', async (req) => {
     // Release 1 #2: FUB loan fields fill gaps. On unless the flag row says false.
     const { data: fubFlag } = await db.from('settings').select('value').eq('key', 'updog_r1_fub_fields').maybeSingle()
     const useFub = fubFlag?.value !== false
+    // Updog specs M5: a par rate typed on Opportunities in the last few days
+    // turns the rate-gap signals into refi math (green / yellow).
+    const { data: refiRow } = await db.from('settings').select('value').eq('key', 'refi').maybeSingle()
+    const refiRules = rulesFrom(refiRow?.value)
+    const par = parIsFresh(refiRow?.value?.par, today, refiRules) ? refiRow.value.par : null
     // Openers are written in the owner's voice (user_roles.name, first word).
     const { data: ownerRow } = await db.from('user_roles').select('name').eq('role', 'owner').limit(1).maybeSingle()
     const owner = String(ownerRow?.name ?? '').trim().split(/\s+/)[0] || undefined
@@ -150,6 +156,12 @@ serveMonitored('opportunity-nightly', async (req) => {
         snoozed: snoozed.has(c.id),
         activeLoan: cl.some((l) => ACTIVE_LOAN.includes(String(l.stage_group))),
         estimates: e,
+        ...(par ? {
+          refiColor: refiMath({
+            rate: e?.est_rate, newRate: parFor(par, f.loan_type), balance: e?.est_balance,
+            remainingMonths: remainingMonths(f.recording_date, f.term_months, now), rules: refiRules,
+          }).color,
+        } : {}),
       })
       const addr = ((raw.addresses as { city?: string }[]) ?? [])[0]
       facts.set(c.id, {

@@ -1498,7 +1498,9 @@ var REASON = {
   MOVE_UP_WINDOW: "move-up window",
   ANNIVERSARY: "anniversary",
   RECENT_ENGAGEMENT: "engaged recently",
-  KNOWN_ARM: "ARM"
+  KNOWN_ARM: "ARM",
+  REFI_GREEN: "refi: green",
+  REFI_YELLOW: "refi: yellow"
 };
 var STATUS = { hit: "hit", pace: "on pace", behind: "behind" };
 var goalFmt = (g) => (v) => g.unit === "currency" ? money(v) : Math.round(Number(v) || 0);

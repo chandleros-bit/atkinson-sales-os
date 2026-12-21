@@ -35,6 +35,8 @@ export const REASON_LABEL = {
   ANNIVERSARY: 'Anniversary',
   RECENT_ENGAGEMENT: 'Engaged recently',
   KNOWN_ARM: 'ARM',
+  REFI_GREEN: 'Refi: green',
+  REFI_YELLOW: 'Refi: yellow',
 }
 
 // YYYY-MM-DD plus n business days (Saturday and Sunday skipped).
@@ -223,4 +225,39 @@ export async function importMatchFile(source, csv, marketValueYear = new Date().
   } catch (e) {
     return { ok: false, error: String(e?.message || e) }
   }
+}
+
+// Refi math (Updog specs M5): settings.refi holds the comp choice and today's
+// par rate, which the nightly picks use while it's fresh. Saving needs
+// migration 0100; before it, RLS refuses and the page says so.
+export async function loadRefi() {
+  if (isDemoMode) return {}
+  const { data, error } = await supabase.from('settings').select('value').eq('key', 'refi').maybeSingle()
+  if (error) throw error
+  return data?.value || {}
+}
+
+export const REFI_NOT_MIGRATED = 'Saving the par rate needs database update 0100.'
+
+export async function saveRefi(value) {
+  if (isDemoMode) return { ok: true }
+  const { error } = await supabase.from('settings').upsert({ key: 'refi', value }, { onConflict: 'key' })
+  if (!error) return { ok: true }
+  if (error.code === '42501' || /row-level security/i.test(error.message || '')) return { ok: false, error: REFI_NOT_MIGRATED }
+  return { ok: false, error: error.message }
+}
+
+// The par strip's typed values -> the setting to save. Blank or bad values
+// drop out; at least one rate is needed. -> { value } or { error }.
+export function buildRefiSetting(prev, { rates, comp }, today) {
+  const clean = {}
+  for (const [k, v] of Object.entries(rates || {})) {
+    const s = String(v ?? '').trim().replace(/%$/, '')
+    if (s === '') continue
+    const n = Number(s)
+    if (!Number.isFinite(n) || n < 1 || n > 15) return { error: `Check the ${k === 'fha' ? 'FHA' : k === 'va' ? 'VA' : 'conventional'} rate` }
+    clean[k] = Math.round(n * 1000) / 1000
+  }
+  if (!Object.keys(clean).length) return { error: 'Type at least one par rate' }
+  return { value: { ...(prev || {}), rules: { ...(prev?.rules || {}), comp_pct: Number(comp) }, par: { on: today, rates: clean } } }
 }

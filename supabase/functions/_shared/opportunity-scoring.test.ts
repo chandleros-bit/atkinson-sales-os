@@ -28,6 +28,17 @@ function cand(over: Partial<Candidate> = {}): Candidate {
 }
 
 describe('signals', () => {
+  it('with a fresh par rate, refi colors replace the rate-gap signals', () => {
+    const green = signals(cand({ refiColor: 'green' }), NOW)
+    expect(green.reasons).toContain('REFI_GREEN')
+    expect(green.reasons).not.toContain('RATE_GAP_HIGH')
+    expect(signals(cand({ refiColor: 'yellow' }), NOW).reasons).toContain('REFI_YELLOW')
+    const red = signals(cand({ refiColor: 'red' }), NOW).reasons
+    expect(red.filter((r) => /^(REFI|RATE_GAP)/.test(r))).toEqual([])
+    // No par rate: the rate gap still counts.
+    expect(signals(cand(), NOW).reasons).toContain('RATE_GAP_HIGH')
+    expect(signals(cand({ refiColor: 'green' }), NOW).score).toBe(signals(cand(), NOW).score)
+  })
   it('a contact with no loan amount gets no equity signals but keeps rate and time-owned signals', () => {
     const c = cand({ estimates: { rate_gap: 0.6, tappable_80: null, est_ltv: null, years_owned: 5 } })
     const s = signals(c, NOW)
