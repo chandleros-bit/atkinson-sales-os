@@ -5,6 +5,7 @@
     "dialer-crm-check": { "verifyJwt": true, "caller": "the app, owner only" },
     "dialer-crm-push": { "verifyJwt": true, "caller": "the app, owner only" },
     "enrichment-import": { "verifyJwt": true, "caller": "the app, owner only (ALLOWED_USER_ID)" },
+    "client-updates": { "verifyJwt": false, "caller": "pg_cron (x-cron-secret)" },
     "crm-action": { "verifyJwt": false, "caller": "the app; checks the user's token and user_roles role in code" },
     "fub-sync": { "verifyJwt": false, "caller": "pg_cron (x-cron-secret) or the owner's Run sync now; denyUnlessCron with allowOwner" },
     "fub-webhook": { "verifyJwt": false, "caller": "FollowUpBoss; checks FUB_WEBHOOK_SECRET" },

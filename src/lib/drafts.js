@@ -13,6 +13,7 @@ export const TYPE_LABEL = { email: 'Email', gbp_post: 'Google post', blog: 'Blog
 export const BOT_LABEL = {
   cold_email: 'Cold Email', newsletter: 'RateUpdate', gbp: 'GBP', seo: 'SEO', agent_classes: 'Agent Classes',
   agent_search: 'Agent Search', crm: 'CRM', investor: 'Investor Scenario', quiet_followup: 'Quiet follow-up',
+  weekly_client: 'Weekly client update',
 }
 export const botLabel = (bot) => BOT_LABEL[bot] || 'Bot'
 

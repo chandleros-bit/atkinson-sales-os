@@ -24,6 +24,7 @@ describe('drafts', () => {
 
   it('labels the quiet follow-up bot, and unknown bots as Bot', () => {
     expect(botLabel('quiet_followup')).toBe('Quiet follow-up')
+    expect(botLabel('weekly_client')).toBe('Weekly client update')
     expect(botLabel('mystery')).toBe('Bot')
   })
 })
