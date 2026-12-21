@@ -9,11 +9,15 @@ import { MemoryRouter } from 'react-router-dom'
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
-const calls = { rpc: [], update: [] }
+const calls = { rpc: [], update: [], upsert: [] }
 const ROWS = [
   { id: 'a', contact_id: 'c1', fub_id: '11', name: 'Laura Hughes', brokerage: 'Compass', partner_type: 'realtor', partner_stage: 'dream_20', source: 'fub', last_touch_at: new Date().toISOString(), next_touch_due: null, loans_sent: 2, loans_funded: 1 },
   { id: 'b', contact_id: null, fub_id: null, name: 'Sam Lee', brokerage: 'KW', partner_type: 'realtor', partner_stage: 'prospect', source: 'arive', last_touch_at: null, next_touch_due: null, loans_sent: 1, loans_funded: 0 },
 ]
+const LOANS = [
+  { id: 'L1', business_id: 'bay', borrower_name: 'Pat Example', contact_id: null, stage: 'Disclosed', stage_group: 'processing', application_on: '2026-12-01', amount: 250000, scenario_auto: false, scenario_override: null, buyer_agent_name: 'Sam Lee', buyer_agent_email: null, buyer_agent_phone: null, seller_agent_name: null, seller_agent_email: null, seller_agent_phone: null },
+]
+const DATA = { v_partners: ROWS, loans: LOANS, loan_parties: [] }
 
 function query(table) {
   const q = {}
@@ -23,7 +27,11 @@ function query(table) {
     calls.update.push({ table, patch })
     return q
   }
-  q.then = (resolve) => resolve({ data: table === 'v_partners' ? ROWS : null, error: null })
+  q.upsert = (row, opts) => {
+    calls.upsert.push({ table, row, opts })
+    return q
+  }
+  q.then = (resolve) => resolve({ data: DATA[table] ?? null, error: null })
   return q
 }
 
@@ -66,5 +74,43 @@ describe('Partners', () => {
     expect(calls.update[0].table).toBe('partner_profiles')
     expect(calls.update[0].patch.partner_stage).toBe('invited')
     expect(calls.update[0].patch.stage_since).toBeTruthy()
+  })
+
+  it('reviews new agents from loans and saves who sent a loan', async () => {
+    calls.update.length = 0
+    calls.upsert.length = 0
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    await act(async () => createRoot(host).render(React.createElement(MemoryRouter, null, React.createElement(Partners))))
+    await act(async () => {})
+    await act(async () => {})
+
+    const tab = (k) => host.querySelector(`[data-view="${k}"]`)
+    expect(tab('new').textContent).toContain('(1)')
+    expect(tab('who').textContent).toContain('(1)')
+
+    await act(async () => tab('new').click())
+    const row = host.querySelector('tr[data-new-agent="b"]')
+    expect(row.textContent).toContain('Sam Lee')
+    expect(row.textContent).toContain('1 · $250K')
+    await act(async () => row.querySelector('[data-keep]').click())
+    await act(async () => {})
+    expect(calls.update.at(-1)).toMatchObject({ table: 'partner_profiles', patch: { hidden: false } })
+    expect(calls.update.at(-1).patch.reviewed_at).toBeTruthy()
+    expect(tab('new').textContent).toContain('(0)')
+
+    await act(async () => tab('who').click())
+    const input = host.querySelector('tr[data-who-loan="L1"] input')
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set
+      setter.call(input, 'laura')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await act(async () => host.querySelector('[data-pick="a"]').click())
+    await act(async () => {})
+    expect(calls.upsert).toHaveLength(1)
+    expect(calls.upsert[0]).toMatchObject({ table: 'loan_parties', row: { loan_id: 'L1', role: 'referral_partner', partner_id: 'a', name: 'Laura Hughes' }, opts: { onConflict: 'loan_id,role' } })
+    expect(tab('who').textContent).toContain('(0)')
+    expect(host.textContent).toContain('Every loan has a source.')
   })
 })
