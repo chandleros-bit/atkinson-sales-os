@@ -53,6 +53,7 @@ function query(table) {
 const refreshSpy = vi.hoisted(() => vi.fn(() => Promise.resolve()))
 vi.mock('../lib/useForecastInputs', () => ({ refreshForecastInputs: refreshSpy }))
 vi.mock('../lib/supabase', () => ({ isDemoMode: false, supabase: { from: (t) => query(t) } }))
+vi.mock('../lib/statusUpdatesData', () => ({ draftStatusUpdates: async () => ({ drafted: 0 }) }))
 
 beforeEach(() => {
   document.body.innerHTML = ''

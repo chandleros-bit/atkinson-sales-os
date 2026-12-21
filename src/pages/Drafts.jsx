@@ -55,9 +55,11 @@ function DraftCard({ d, onDone }) {
         {(d.to_name || d.to_email) && (
           <span className="text-muted">
             · to{' '}
-            {d.contact_id ? <PersonLink id={d.contact_id}>{d.to_name || d.to_email}</PersonLink> : d.to_name || d.to_email}
+            {/* A status update to an agent is noted on the borrower, so only the borrower's own draft links. */}
+            {d.contact_id && (!d.meta?.role || d.meta.role === 'borrower') ? <PersonLink id={d.contact_id}>{d.to_name || d.to_email}</PersonLink> : d.to_name || d.to_email}
           </span>
         )}
+        {d.meta?.headline && <span data-status-headline className="text-muted">· {d.meta.headline.replace(/^Status update: /, '')}{d.meta.borrower && d.meta.role !== 'borrower' ? ` (${d.meta.borrower}'s loan)` : ''}</span>}
         {edited && <span data-edited className="rounded-full border border-line2 px-2 text-caption text-muted">Edited</span>}
       </div>
       {d.draft_type !== 'gbp_post' && (

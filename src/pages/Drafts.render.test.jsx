@@ -57,4 +57,23 @@ describe('Drafts', () => {
     expect(calls.skip).toEqual([['d2', 'too salesy']])
     expect(host.textContent).toContain('Nothing waiting')
   })
+
+  it('shows a status update with its milestone, and links only the borrower', async () => {
+    const meta = { loan_id: 'L1', milestone: 'clear_to_close', label: 'Clear to close', borrower: 'Pat Sample' }
+    DRAFTS.splice(0, DRAFTS.length,
+      { id: 's1', bot: 'status_update', draft_type: 'email', to_name: 'Pat', to_email: 'pat@example.com', contact_id: 'c1', subject: 's', body: 'b', original_subject: 's', original_body: 'b', business_id: 'bay', meta: { ...meta, role: 'borrower', headline: 'Status update: Clear to close · borrower' } },
+      { id: 's2', bot: 'status_update', draft_type: 'email', to_name: 'Alex Agent', to_email: 'alex@example.com', contact_id: 'c1', subject: 's', body: 'b', original_subject: 's', original_body: 'b', business_id: 'bay', meta: { ...meta, role: 'buyer_agent', headline: "Status update: Clear to close · buyer's agent" } },
+    )
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    await act(async () => createRoot(host).render(React.createElement(MemoryRouter, null, React.createElement(Drafts))))
+    await act(async () => {})
+    const one = host.querySelector('[data-draft="s1"]')
+    const two = host.querySelector('[data-draft="s2"]')
+    expect(one.textContent).toContain('Status update')
+    expect(one.querySelector('[data-status-headline]').textContent).toBe('· Clear to close · borrower')
+    expect(two.querySelector('[data-status-headline]').textContent).toBe("· Clear to close · buyer's agent (Pat Sample's loan)")
+    expect([...one.querySelectorAll('a, button')].some((el) => el.textContent === 'Pat')).toBe(true)
+    expect([...two.querySelectorAll('a, button')].some((el) => el.textContent === 'Alex Agent')).toBe(false)
+  })
 })
