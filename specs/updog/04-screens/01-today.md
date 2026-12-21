@@ -1,6 +1,8 @@
 # Screen 1: Today (Updog Home, My Day, Tasks)
 
-**Sales OS home:** **Today** (`/`). These are changes to `2026-12-10-today-queue-design.md`. Workflows are in `03-workflows.md` §1–2.
+**Decided 2026-12-20:** the LO keeps Today as it is, at `/today`. Updog's Home becomes a separate first page, so read `00-home.md` for it. The points ring, streak and occasions below move to Home and are **not** added to Today's right column. The queue additions (Handed to you rows, journey steps, call block banner) and Log activity still apply to Today.
+
+**Sales OS page:** **Today** (`/today`, was `/`). These are changes to `2026-12-10-today-queue-design.md`. Workflows are in `03-workflows.md` §1–2.
 **Screenshot:** `img/updog-my-day-blurred.jpg`
 
 ## What Updog shows

@@ -19,7 +19,8 @@ Phase 4 of the Updog study. There is one file per key screen. Each file covers:
 
 | # | File | Updog screen | Sales OS home |
 |---|---|---|---|
-| 1 | [01-today.md](01-today.md) | Home, My Day, Tasks | **Today** (changes to the Today spec) |
+| 0 | [00-home.md](00-home.md) | Home | **new: Home**, the first page (`/`). Today moves to `/today` |
+| 1 | [01-today.md](01-today.md) | My Day, Tasks | **Today** (changes to the Today spec) |
 | 2 | [02-call-blocks.md](02-call-blocks.md) | My Day call blocks, Event Queue | **Calendar** + Today's current batch |
 | 3 | [03-pipeline-loans.md](03-pipeline-loans.md) | My Pipeline | **Pipeline**, Closing group + loan panel |
 | 4 | [04-leads.md](04-leads.md) | Lead Tracker | **Pipeline**, Lead group + saved lists |
@@ -30,12 +31,14 @@ Phase 4 of the Updog study. There is one file per key screen. Each file covers:
 | 9 | [09-email.md](09-email.md) | Email Campaigns hub (status updates, weekly updates, programs, consent) | **new: More › Outreach** |
 | 10 | [10-texts.md](10-texts.md) | Texts | Today *Handed to you* + **More › Settings › Texting** |
 | 11 | [11-refi.md](11-refi.md) | Refi opportunities | Past clients saved list (Opportunities page) |
-| 12 | [12-goals-points.md](12-goals-points.md) | Goals, Analytics, Activity Log | **Reports** (new tabs) + Today ring |
+| 12 | [12-goals-points.md](12-goals-points.md) | Goals, Analytics, Activity Log | **Reports** (new tabs) + Home ring |
 | 13 | [13-cards.md](13-cards.md) | Handwritten Cards | Record page action + Today *Handed to you* |
 
 Not given a screen, as decided in Phase 1: leaderboards, leagues, Power Hours, recruiting, landing pages, video, merch, Wrapped, social posts.
 
 ## New places in navigation
+
+**Home** is a new first link above Today (decided 2026-12-20, `00-home.md`). Sales OS opens to it, and Today keeps its layout at `/today`.
 
 Two new pages go under **More**: **Journeys** and **Outreach**. The five main links stay as they are. These pages are set up rarely and then run on their own. Their daily output (to-dos, drafts to review) lands in Today, so they don't need a main link.
 

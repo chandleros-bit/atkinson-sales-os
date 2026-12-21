@@ -1,6 +1,6 @@
 # Screen 12: Goals, points and analytics (Updog Goals, Analytics, Activity Log)
 
-**Sales OS home:** **Reports**, with new tabs **Effort** and **Funnel**, and a goals change to the existing **Month** tab. The Today ring is in `01-today.md`. The workflow is in `03-workflows.md` §2.
+**Sales OS home:** **Reports**, with new tabs **Effort** and **Funnel**, and a goals change to the existing **Month** tab. The points ring is on Home (`00-home.md`). The workflow is in `03-workflows.md` §2.
 **Screenshot:** none for Goals (the tour pop-up covered it).
 
 ## What Updog shows

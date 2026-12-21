@@ -21,6 +21,12 @@ The LO's answers to the open questions (2026-12-19) are in `07-final-checks.md` 
 
 ## Milestones
 
+### M0. Home shell (size S, no migration)
+- **Code:** `src/pages/Home.jsx`; `/` renders Home; Today moves to `/today`; `/?list=` redirects to `/today?list=`; Sidebar, saved-list links and route tests updated (`04-screens/00-home.md`, Routes and navigation).
+- **Shows now:** header, **Open Today · N left**, Goals from today's per-business targets, and the digest's **Up next** and **Open tasks**. Every other card is hidden until its milestone flag is on.
+- **Done when:** the app opens to Home; every old `/?list=` link lands on the same Today list; Today looks unchanged.
+- **Tests:** `Home.render.test.jsx`, plus updated `App.routes`, `Layout.nav` and `Sidebar` tests.
+
 ### M1. Loan data foundation (size M)
 - **Migration:**
   - `loans` nullable columns (status_key and dates).
@@ -44,7 +50,7 @@ The LO's answers to the open questions (2026-12-19) are in `07-final-checks.md` 
   - `pointsFor()` pure module.
   - `points-rollup` cron, 11:55 PM Central.
   - **Log activity** sheet.
-  - Today points ring.
+  - Home **Daily progress** ring, **Streak** card and effort bars (`00-home.md`). Today does not get the ring.
   - **Meeting set** outcome (opens the contact-events sheet).
   - Goals as rings on Reports › Month.
   - Reports › **Effort** tab.
@@ -67,7 +73,7 @@ The LO's answers to the open questions (2026-12-19) are in `07-final-checks.md` 
   - Calendar **+ Call block** sheet with the fill rule (`03` §3).
   - Today block mode.
   - `gcal-push` handles blocks, and **shortens every pushed title to first name + last initial** (`07` §3 #13).
-  - Occasions block in Today and in the briefing.
+  - Birthdays and Anniversaries in the Home digest and in the briefing.
   - Birthday, spouse and address on the record page.
 - **Done when:**
   - A block fills from the existing list builders, skips snoozed people, and hands leftovers back at its end time.
@@ -124,7 +130,7 @@ The LO's answers to the open questions (2026-12-19) are in `07-final-checks.md` 
 ## Sequence and size
 
 ```
-M1 ──► M2 ──► M3 ──► M6 ──► M7
+M0 ──► M1 ──► M2 ──► M3 ──► M6 ──► M7
   └──► M4      └──► M5 (any time after M1)
 ```
 
@@ -148,3 +154,6 @@ Effort: **S** ≈ 1–2 sessions, **M** ≈ 3–5, **L** ≈ 6–10. The MVP tot
 ## Decisions made (2026-12-19)
 - **The assistant role:** owner only for now. The new tables keep `is_owner()` RLS, and Workbench doesn't change.
 - **Points for MPG work:** Bayway only.
+
+## Decisions made (2026-12-20)
+- **Home is the first page.** Sales OS opens to a new Home (`/`) laid out like Updog's Home. Today stays as it is at `/today` (`04-screens/00-home.md`). M0 ships the Home shell first.
