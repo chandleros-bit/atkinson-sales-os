@@ -77,6 +77,7 @@ export type RefiFacts = {
   term_months: number | null
   market_value: number | null
   county: string | null
+  loan_type: string | null // for the par rate (refi math)
 }
 
 type Src = 'property' | 'arive' | 'fub' | null
@@ -106,6 +107,7 @@ export function mergeRefiFacts(
       recording_date, sale_price, orig_loan_amount, rate_actual, term_months,
       market_value: (p?.market_value as number) ?? null,
       county: (p?.county as string) ?? null,
+      loan_type: ((funded?.loan_type as string) || fub?.loanType) ?? null,
     },
     sources: { recording_date: s1, sale_price: s2, orig_loan_amount: s3, rate_actual: s4 },
   }

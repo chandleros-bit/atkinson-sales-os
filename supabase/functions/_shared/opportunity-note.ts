@@ -55,6 +55,8 @@ const REASON_TEXT: Record<string, string> = {
   ANNIVERSARY: 'Their purchase anniversary is coming up.',
   RECENT_ENGAGEMENT: 'They reached out or engaged recently.',
   KNOWN_ARM: 'They may have an adjustable rate.',
+  REFI_GREEN: "At today's rates, a refinance looks worth a conversation.",
+  REFI_YELLOW: "At today's rates, a refinance is close to worth it.",
 }
 
 const round = (n: number, step: number) => Math.round(n / step) * step

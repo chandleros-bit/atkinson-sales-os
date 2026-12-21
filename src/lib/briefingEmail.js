@@ -11,7 +11,7 @@ const BOOK = { bay: 'Bayway', mpg: 'MPG' }
 const REASON = {
   RATE_GAP_HIGH: 'rate gap 1+ pt', RATE_GAP: 'rate gap', EQUITY_100K: 'equity $100k+', EQUITY_50K: 'equity $50k+',
   PMI_LIKELY_REMOVABLE: 'PMI removal', INVESTOR: 'investor', MOVE_UP_WINDOW: 'move-up window', ANNIVERSARY: 'anniversary',
-  RECENT_ENGAGEMENT: 'engaged recently', KNOWN_ARM: 'ARM',
+  RECENT_ENGAGEMENT: 'engaged recently', KNOWN_ARM: 'ARM', REFI_GREEN: 'refi: green', REFI_YELLOW: 'refi: yellow',
 }
 const STATUS = { hit: 'hit', pace: 'on pace', behind: 'behind' }
 const goalFmt = (g) => (v) => (g.unit === 'currency' ? money(v) : Math.round(Number(v) || 0))
