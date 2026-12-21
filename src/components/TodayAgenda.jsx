@@ -1,23 +1,13 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
-import { supabase, isDemoMode } from '../lib/supabase'
 import { useBusiness } from '../context/BusinessContext'
-import { liveEvents, sourceToBiz, timeLabel } from '../lib/calendar'
+import { sourceToBiz, timeLabel } from '../lib/calendar'
 import { todayEvents } from '../lib/calendarRail'
-import { fetchContactEvents, toCalendarEvent, onContactEventsChanged } from '../lib/contactEvents'
+import { useTodayEvents } from '../lib/useTodayEvents'
 import { openPerson } from './PersonSheet'
 import { OsTag } from './ScheduleEvent'
-import { demoCalendarEvents } from '../lib/demoData'
-import { friendlyError } from '../lib/friendlyError'
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-
-// Today's window: [midnight, tomorrow midnight) in local time, sent as ISO.
-function todayWindow(now = new Date()) {
-  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate())
-  const end = new Date(start.getTime() + 86_400_000)
-  return { from: start.toISOString(), to: end.toISOString() }
-}
 
 function todayLabel(now = new Date()) {
   return `${WEEKDAYS[now.getDay()]} ${now.getMonth() + 1}/${now.getDate()}`
@@ -30,48 +20,7 @@ function todayLabel(now = new Date()) {
 // (the redesigned Overview's Your day).
 export default function TodayAgenda({ className = '', bare = false }) {
   const { matches } = useBusiness()
-  const [rows, setRows] = useState([])
-  const [loading, setLoading] = useState(!isDemoMode)
-  const [error, setError] = useState(null)
-  // Calls and meetings scheduled in the app reload in place after a save.
-  const [osBump, setOsBump] = useState(0)
-  useEffect(() => onContactEventsChanged(() => setOsBump((n) => n + 1)), [])
-
-  useEffect(() => {
-    if (isDemoMode) {
-      setRows(demoCalendarEvents())
-      setLoading(false)
-      return
-    }
-    let alive = true
-    ;(async () => {
-      if (!osBump) setLoading(true)
-      setError(null)
-      try {
-        const { from, to } = todayWindow()
-        const [{ data, error: err }, osRes] = await Promise.all([
-          supabase
-            .from('calendar_events')
-            .select('id, source_account, title, starts_at, ends_at, is_all_day, location')
-            .gte('starts_at', from)
-            .lt('starts_at', to)
-            .order('starts_at', { ascending: true }),
-          fetchContactEvents({ from, to }),
-        ])
-        if (!alive) return
-        if (err) setError(err.message)
-        // Our own events never block the Outlook ones: a failed read shows none.
-        else setRows([...liveEvents(data), ...(osRes.data || []).map(toCalendarEvent)])
-      } catch (e) {
-        if (alive) setError(friendlyError(e))
-      } finally {
-        if (alive) setLoading(false)
-      }
-    })()
-    return () => {
-      alive = false
-    }
-  }, [osBump])
+  const { rows, loading, error } = useTodayEvents()
 
   const agenda = useMemo(
     () => todayEvents(rows.filter((e) => matches(sourceToBiz(e.source_account)))),

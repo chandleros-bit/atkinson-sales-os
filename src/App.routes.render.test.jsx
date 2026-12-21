@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-// Today lives at /, for the owner. The assistant is still sent to her
+// Home lives at /, Today at /today, for the owner; old /?list= links land on
+// Today's list. The assistant is still sent to her
 // Workbench, the old Workbench paths still open it, and Reports gets a Month tab.
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { createRoot } from 'react-dom/client'
@@ -18,6 +19,7 @@ vi.mock('./pages/Login', () => ({ default: () => <div data-page="login" /> }))
 vi.mock('./pages/AcceptInvite', () => ({ default: () => <div data-page="invite" /> }))
 vi.mock('./pages/Overview', () => ({ default: () => <div data-page="overview" /> }))
 vi.mock('./pages/Today', () => ({ default: () => <div data-page="today" /> }))
+vi.mock('./pages/Home', () => ({ default: () => <div data-page="home" /> }))
 vi.mock('./pages/Workbench', () => ({ default: () => <div data-page="workbench" /> }))
 vi.mock('./pages/Reports', () => ({ default: () => <div data-page="reports" /> }))
 vi.mock('./pages/Analytics', () => ({ default: () => <div data-page="analytics" /> }))
@@ -42,13 +44,16 @@ beforeEach(() => {
 })
 
 describe('routes', () => {
-  it('opens Today at / for the owner', async () => {
+  it('opens Home at / and Today at /today for the owner', async () => {
     await render('/')
+    expect(page()).toBe('home')
+    await render('/today')
     expect(page()).toBe('today')
   })
-  it('opens Today on a saved list', async () => {
+  it('sends an old /?list= link to that list on Today', async () => {
     await render('/?list=quiet')
     expect(page()).toBe('today')
+    expect(window.location.pathname + window.location.search).toBe('/today?list=quiet')
   })
   it('sends the assistant from / to her Workbench', async () => {
     auth = { ...auth, role: 'assistant' }

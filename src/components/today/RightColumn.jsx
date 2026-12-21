@@ -51,7 +51,7 @@ export default function RightColumn({ numbers, quiet = [], drafts = [], enrich =
           ))}
         </ul>
         {quiet.length > 3 && (
-          <Link to="/?list=quiet" className="mt-2 inline-block text-body font-semibold text-link">
+          <Link to="/today?list=quiet" className="mt-2 inline-block text-body font-semibold text-link">
             All {quiet.length}
           </Link>
         )}
@@ -59,7 +59,7 @@ export default function RightColumn({ numbers, quiet = [], drafts = [], enrich =
 
       <section data-bot-block className={card}>
         <h2 className={head}>Bot</h2>
-        <Link to="/?list=drafts" className="text-body font-semibold text-link">
+        <Link to="/today?list=drafts" className="text-body font-semibold text-link">
           {drafts.length} draft{drafts.length === 1 ? '' : 's'} waiting
         </Link>
         {enrich?.line && (

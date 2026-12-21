@@ -17,7 +17,8 @@ export const digitsOf = (q) => String(q ?? '').replace(/\D/g, '')
 // "Go to" results. keywords: other words people type for the page.
 export const PAGES = [
   { label: 'Up Next', to: '/priority', keywords: 'priority call queue' },
-  { label: 'Today', to: '/', keywords: 'home dashboard overview' },
+  { label: 'Home', to: '/', keywords: 'home dashboard overview start' },
+  { label: 'Today', to: '/today', keywords: 'queue calls work list' },
   { label: 'People', to: '/people', keywords: 'contacts borrowers merchants' },
   { label: 'Partners', to: '/people/partners', keywords: 'realtors referral' },
   { label: 'Calendar', to: '/calendar', keywords: 'agenda appointments' },

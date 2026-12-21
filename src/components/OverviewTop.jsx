@@ -48,7 +48,7 @@ export function NewLeadStrip({ lead, now = Date.now() }) {
   const extra = [lead.row?.source, lead.row?.loan_type].filter(Boolean).join(' · ')
   return (
     <Link
-      to="/?list=calls"
+      to="/today?list=calls"
       data-new-lead={lead.id}
       className="flex flex-wrap items-center gap-2.5 rounded-lg border px-3.5 py-2.5 text-body"
       style={{ borderColor: 'var(--warn-line)', background: 'var(--warn-bg)', color: 'var(--warn-ink)' }}
@@ -88,7 +88,7 @@ export function YourDay({ lists, lead, now = Date.now(), className = '' }) {
                 {l.flagged ? `${l.flagged} flagged` : <><span className="sm:hidden">—</span><span className="hidden sm:inline">Nothing flagged</span></>}
               </div>
               <Link
-                to={`/?list=${l.key}`}
+                to={`/today?list=${l.key}`}
                 className="mt-1.5 inline-flex min-h-[40px] items-center justify-center rounded-lg border border-line2 text-body font-semibold text-[color:var(--text)] hover:bg-hoverbg"
               >
                 Start<span className="hidden sm:inline">&nbsp;{l.label}</span>

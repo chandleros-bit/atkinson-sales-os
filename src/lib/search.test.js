@@ -24,8 +24,9 @@ describe('matchPages', () => {
     expect(matchPages('up next').map((p) => p.to)).toEqual(['/priority'])
     expect(matchPages('').length).toBe(0)
   })
-  it('names the home page Today', () => {
-    expect(matchPages('today').map((p) => p.to)).toEqual(['/'])
+  it('finds Home and Today', () => {
+    expect(matchPages('today').map((p) => p.to)).toEqual(['/today'])
+    expect(matchPages('home').map((p) => p.to)).toEqual(['/'])
     expect(matchPages('overview').map((p) => p.to)).toEqual(['/'])
   })
   it.each([

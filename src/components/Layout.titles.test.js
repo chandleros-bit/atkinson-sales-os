@@ -32,7 +32,8 @@ describe('pageTitle', () => {
 
 describe('titles after the slim-down', () => {
   it.each([
-    ['/', 'Today'],
+    ['/', 'Home'],
+    ['/today', 'Today'],
     ['/people', 'People'],
     ['/people/borrowers', 'Borrowers'],
     ['/people/merchants', 'Merchants'],

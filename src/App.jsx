@@ -17,6 +17,7 @@ import { REDIRECTS } from './lib/navRedirects'
 // file, fetched the first time it's opened. Layout shows the loading line.
 const Overview = lazyPage(() => import('./pages/Overview')) // the Reports Month tab
 const Today = lazyPage(() => import('./pages/Today'))
+const Home = lazyPage(() => import('./pages/Home'))
 const Workbench = lazyPage(() => import('./pages/Workbench'))
 const SyncStatus = lazyPage(() => import('./pages/SyncStatus'))
 const Pipeline = lazyPage(() => import('./pages/Pipeline'))
@@ -88,6 +89,14 @@ function Protected({ children }) {
   return children
 }
 
+// Home is the first page (Updog specs Release 1 #7). Today's saved lists used
+// to live at /?list=<key>: old bookmarks and briefing links still land on them.
+function Root() {
+  const { search } = useLocation()
+  if (new URLSearchParams(search).has('list')) return <Navigate to={`/today${search}`} replace />
+  return <Home />
+}
+
 export default function App() {
   return (
     <AuthProvider>
@@ -103,7 +112,8 @@ export default function App() {
                 </Protected>
               }
             >
-              <Route path="/" element={<Today />} />
+              <Route path="/" element={<Root />} />
+              <Route path="/today" element={<Today />} />
               {/* The Workbench (calls + work); /priority kept so old links work. */}
               <Route path="/priority" element={<Workbench />} />
               <Route path="/workbench" element={<Workbench />} />

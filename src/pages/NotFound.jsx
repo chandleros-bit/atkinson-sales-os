@@ -17,7 +17,7 @@ export default function NotFound() {
       </p>
       <div className="mt-5 flex justify-center">
         <Link to={home} replace className={buttonClass()}>
-          {home === '/' ? 'Go to Today' : 'Go to Workbench'}
+          {home === '/' ? 'Go to Home' : 'Go to Workbench'}
         </Link>
       </div>
     </div>

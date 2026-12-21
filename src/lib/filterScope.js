@@ -5,7 +5,7 @@
 //   'none' - the page is fixed to a book or has no book (Loans, Reference,
 //            Settings...): the switch is hidden; lockedBook() says whose page
 //            it is, and the top bar shows a locked chip instead (spec 2026-12-10).
-const ALL = [/^\/$/, /^\/(priority|workbench)/, /^\/calendar/, /^\/tasks/, /^\/activity/, /^\/people\/activity/, /^\/reports/, /^\/analytics/]
+const ALL = [/^\/$/, /^\/today/, /^\/(priority|workbench)/, /^\/calendar/, /^\/tasks/, /^\/activity/, /^\/people\/activity/, /^\/reports/, /^\/analytics/]
 const BOOK = [/^\/pipeline/, /^\/contacts/]
 
 export function filterScope(pathname) {
