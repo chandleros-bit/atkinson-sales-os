@@ -9,6 +9,11 @@ import { MemoryRouter } from 'react-router-dom'
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
+// A fixed mid-morning: the sample events sit 1-3 hours out and must stay
+// today (run late at night they used to roll into tomorrow). Only Date is faked.
+vi.useFakeTimers({ toFake: ['Date'] })
+vi.setSystemTime(new Date(2026, 11, 16, 10, 0))
+
 const inHours = (h) => new Date(Date.now() + h * 3600_000).toISOString()
 const TASKS = [
   { id: 't1', title: 'Send the fee sheet', contact_id: 'c1', contact_name: 'Pat Example', business_id: 'bay', due_at: inHours(-48) },

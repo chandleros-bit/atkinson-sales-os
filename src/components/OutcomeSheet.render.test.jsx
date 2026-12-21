@@ -37,6 +37,8 @@ vi.mock('../lib/useLeadRatings', () => ({
   },
 }))
 vi.mock('./Toaster', () => ({ showToast: vi.fn() }))
+const scheduled = []
+vi.mock('./ScheduleHost', () => ({ openSchedule: (p, k) => scheduled.push([p, k]) }))
 const speech = { listening: false, interim: '', error: null, start: vi.fn(), stop: vi.fn(), onFinal: null }
 vi.mock('../lib/useSpeech', () => ({
   speechSupported: () => true,
@@ -75,6 +77,24 @@ beforeEach(() => {
 })
 
 describe('OutcomeSheet', () => {
+  it('Meeting set logs Interested with a Meeting set note, no follow-up task, then opens Schedule on Meeting', async () => {
+    scheduled.length = 0
+    await render()
+    await click('Meeting set')
+    expect(document.querySelector('[data-meeting-hint]')).not.toBeNull()
+    await click('Log call')
+    expect(sent[0].payload).toMatchObject({ outcome: 'Interested', note: 'Meeting set', next_step: 'none' })
+    expect(sent[0].payload.follow_up).toBeUndefined()
+    expect(scheduled).toEqual([[{ businessId: 'bay', contactId: 'c1', contactName: 'Marcus Ramirez' }, undefined]])
+  })
+  it('Meeting set does not open Schedule when the call was not logged', async () => {
+    scheduled.length = 0
+    reply = { status: 'error', error: 'No phone on file in FUB' }
+    await render()
+    await click('Meeting set')
+    await click('Log call')
+    expect(scheduled).toEqual([])
+  })
   it('Voicemail logs Left Message, completes the task and refreshes the summary', async () => {
     await render()
     await click('Voicemail')

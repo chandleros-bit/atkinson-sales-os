@@ -129,7 +129,7 @@ describe('outcomeRequest', () => {
 })
 
 it('has the four outcomes and four Talked choices', () => {
-  expect(CALL_OUTCOMES.map((o) => o.label)).toEqual(['Talked', 'Voicemail', 'No answer', 'Bad number'])
+  expect(CALL_OUTCOMES.map((o) => o.label)).toEqual(['Talked', 'Voicemail', 'No answer', 'Bad number', 'Meeting set'])
   expect(TALKED_FOLLOW_UPS.map((o) => o.label)).toEqual(['Tomorrow', '3 days', '1 week', 'Pick a date'])
 })
 
@@ -190,5 +190,14 @@ describe('cadence leads and the 5-try stop', () => {
     expect(stopsAfter({ outcome: 'no_answer', attempt: 5 })).toBe(true)
     expect(stopsAfter({ outcome: 'talked', attempt: 5 })).toBe(false)
     expect(stopsAfter({ outcome: 'no_answer', attempt: 4 })).toBe(false)
+  })
+})
+
+describe('Meeting set (Release 1 #9)', () => {
+  it('never ends the cadence, and keeps the note marker', async () => {
+    const { stopsAfter, outcomeRequest } = await import('./outcomes')
+    expect(stopsAfter({ outcome: 'meeting_set', attempt: 5 })).toBe(false)
+    const r = outcomeRequest({ outcome: 'meeting_set', contactId: 'c1', name: 'Pat Example', biz: 'bay', note: ' Tue 2pm ', onCadence: true, attempt: 5 })
+    expect(r.payload).toMatchObject({ outcome: 'Interested', note: 'Meeting set: Tue 2pm', next_step: 'none' })
   })
 })

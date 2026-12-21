@@ -59,7 +59,7 @@ export async function loadPointSources(since) {
   if (!(await pointsFlagOn())) return { on: false, activities: [], logs: [] }
   const [acts, logs] = await Promise.all([
     fetchAllSettled(() => supabase.from('activities')
-      .select('id, business_id, type, direction, occurred_at, outcome:raw->>outcome')
+      .select('id, business_id, type, direction, occurred_at, notes, outcome:raw->>outcome')
       .eq('business_id', 'bay').in('type', ['call', 'text']).gte('occurred_at', since).order('id')),
     fetchAllSettled(() => supabase.from('activity_logs')
       .select('id, business_id, kind, duration_band, occurred_at')
