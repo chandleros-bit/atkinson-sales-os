@@ -13,7 +13,10 @@ import {
   PARTNER_STAGES, PARTNER_TYPES, STAGE_LABEL, SOURCE_LABEL, QUIET_DAYS,
   stageCounts, filterPartners, sortPartners, lastTouchText, touchStatus,
   syncPartners, loadPartners, updatePartner, addPartner, scoreRanks, sortByScore,
+  loadQueues, linkParties,
 } from '../lib/partners'
+import { newFromLoans, whoSentThese, partyLinks } from '../lib/partnerQueues'
+import { NewFromLoans, WhoSentThese } from '../components/PartnerQueues'
 import { tierFor } from '../lib/harImport'
 import HarImport from '../components/HarImport'
 import PartnerClasses from '../components/PartnerClasses'
@@ -131,6 +134,8 @@ export default function Partners() {
   const [sortBy, setSortBy] = useState('stage')
   const [importing, setImporting] = useState(false)
   const [view, setView] = useState('list')
+  // Release 1 #6 queues; null until loaded, { on: false } when turned off.
+  const [queues, setQueues] = useState(null)
 
   const reload = useCallback(async ({ sync = false } = {}) => {
     try {
@@ -138,7 +143,17 @@ export default function Partners() {
         const added = await syncPartners()
         if (added) showToast({ tone: 'ok', text: `${added} new partner${added === 1 ? '' : 's'} added` })
       }
-      setRows(await loadPartners())
+      const partners = await loadPartners()
+      setRows(partners)
+      // The queues load after the list, so a failure here never hides it.
+      try {
+        const q = await loadQueues()
+        setQueues(q)
+        const links = partyLinks(q.parties, partners)
+        if (links.length) await linkParties(links)
+      } catch (e) {
+        showToast({ tone: 'error', text: friendlyError(e) })
+      }
     } catch (e) {
       setRows((r) => r || [])
       showToast({ tone: 'error', text: friendlyError(e) })
@@ -147,12 +162,23 @@ export default function Partners() {
   useEffect(() => { reload({ sync: true }) }, [reload])
 
   const onSaved = (id, patch) => setRows((rs) => rs.map((r) => (r.id === id ? { ...r, ...patch } : r)))
-  const counts = useMemo(() => stageCounts(rows), [rows])
-  const ranks = useMemo(() => scoreRanks(rows), [rows])
+  // Ignored agents (New from loans) stay as rows so the sync won't re-add them,
+  // but they're off every list.
+  const visible = useMemo(() => (rows ? rows.filter((r) => !r.hidden) : rows), [rows])
+  const counts = useMemo(() => stageCounts(visible), [visible])
+  const ranks = useMemo(() => scoreRanks(visible), [visible])
   const shown = useMemo(() => {
-    const list = filterPartners(rows, { stage, type, q, due })
+    const list = filterPartners(visible, { stage, type, q, due })
     return sortBy === 'score' ? sortByScore(list) : sortPartners(list)
-  }, [rows, stage, type, q, due, sortBy])
+  }, [visible, stage, type, q, due, sortBy])
+  const newRows = useMemo(() => (queues?.on && rows ? newFromLoans(rows, queues.loans) : []), [rows, queues])
+  const whoRows = useMemo(() => (queues?.on ? whoSentThese(queues.loans, queues.referralLoanIds) : []), [queues])
+  const tabs = [['list', 'Partners'], ['classes', 'Classes'],
+    ...(queues?.on ? [['new', 'New from loans', newRows.length], ['who', 'Who sent these?', whoRows.length]] : [])]
+  const onReferralSaved = (loanId) => {
+    setQueues((x) => ({ ...x, referralLoanIds: [...x.referralLoanIds, loanId] }))
+    showToast({ tone: 'ok', text: 'Source saved' })
+  }
 
   return (
     <div className="flex flex-col gap-4 pt-4">
@@ -161,18 +187,20 @@ export default function Partners() {
       {!isDemoMode && rows === null && <Loading label="Loading partners"><SkeletonRows rows={6} /></Loading>}
       {!isDemoMode && rows && (
         <div role="tablist" className="flex gap-2">
-          {[['list', 'Partners'], ['classes', 'Classes']].map(([k, label]) => (
+          {tabs.map(([k, label, n]) => (
             <button key={k} type="button" role="tab" aria-selected={view === k} data-view={k} onClick={() => setView(k)}
               className={`min-h-[32px] rounded-full border px-3 text-body ${view === k ? 'border-[color:var(--text)] font-semibold' : 'border-line2 text-muted hover:bg-hoverbg'}`}>
-              {label}
+              {label}{n != null && <> <span className="num">({n})</span></>}
             </button>
           ))}
         </div>
       )}
-      {!isDemoMode && rows && view === 'classes' && <PartnerClasses partners={rows} onPartnersChanged={() => reload()} />}
+      {!isDemoMode && rows && view === 'classes' && <PartnerClasses partners={visible} onPartnersChanged={() => reload()} />}
+      {!isDemoMode && rows && view === 'new' && <NewFromLoans rows={newRows} onReviewed={onSaved} />}
+      {!isDemoMode && rows && view === 'who' && queues?.on && <WhoSentThese loans={whoRows} partners={visible} onSaved={onReferralSaved} />}
       {!isDemoMode && rows && view === 'list' && (
         <>
-          <StageStrip counts={counts} total={rows.length} value={stage} onChange={setStage} />
+          <StageStrip counts={counts} total={visible.length} value={stage} onChange={setStage} />
           <div className="flex flex-wrap items-center gap-2">
             <input type="search" placeholder="Search name, brokerage, email" value={q} onChange={(e) => setQ(e.target.value)} className={`${SEL} min-w-[220px]`} />
             <select aria-label="Partner type" value={type} onChange={(e) => setType(e.target.value)} className={SEL}>
@@ -192,7 +220,7 @@ export default function Partners() {
             <AddBox onAdded={() => reload()} />
           </div>
           {!shown.length ? (
-            <p className="text-body text-muted">{rows.length ? 'No partners match.' : 'No partners yet. Contacts at the Realtors stage in FUB show up here after the next sync.'}</p>
+            <p className="text-body text-muted">{visible.length ? 'No partners match.' : 'No partners yet. Contacts at the Realtors stage in FUB show up here after the next sync.'}</p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-body">
@@ -211,7 +239,7 @@ export default function Partners() {
             <HarImport partners={rows} onClose={() => setImporting(false)}
               onImported={(c) => { setImporting(false); setSortBy('score'); showToast({ tone: 'ok', text: `${c.new} added, ${c.updated} updated from HAR` }); reload() }} />
           )}
-          <p className="text-caption text-dim">{shown.length} of {rows.length} shown. {STAGE_LABEL.dream_20} and {STAGE_LABEL.top_partner} start from your FUB tags.</p>
+          <p className="text-caption text-dim">{shown.length} of {visible.length} shown. {STAGE_LABEL.dream_20} and {STAGE_LABEL.top_partner} start from your FUB tags.</p>
         </>
       )}
     </div>

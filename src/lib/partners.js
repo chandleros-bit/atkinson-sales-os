@@ -3,6 +3,8 @@
 // type and a last touch. Owner-only (RLS on partner_profiles).
 import { supabase, isDemoMode } from './supabase'
 import { centralToday } from './opportunities'
+import { fetchAllSettled } from './fetchAll'
+import { fetchLoans, isMissingTable } from './loansData'
 
 export const PARTNER_STAGES = [
   { key: 'prospect', label: 'Prospect' },
@@ -150,4 +152,51 @@ export function sortByScore(rows) {
     if (b.score == null) return -1
     return b.score - a.score || String(a.name).localeCompare(String(b.name))
   })
+}
+
+// ---- Queues (Updog specs Release 1 #6) ----------------------------------------
+
+// -> { on, loans, referralLoanIds, parties }. on is false when the
+// updog_m4_queues setting is false. Before migration 0095 there are no
+// loan_parties, so no loan has a referral source yet.
+export async function loadQueues() {
+  if (isDemoMode) return { on: false, loans: [], referralLoanIds: [], parties: [] }
+  const flag = await supabase.from('settings').select('value').eq('key', 'updog_m4_queues').maybeSingle()
+  if (flag.data?.value === false) return { on: false, loans: [], referralLoanIds: [], parties: [] }
+  const [loans, parties] = await Promise.all([
+    fetchLoans(),
+    fetchAllSettled(() => supabase.from('loan_parties').select('id, loan_id, role, name, email, phone, partner_id').order('id')),
+  ])
+  if (loans.error) throw loans.error
+  if (parties.error && !isMissingTable(parties.error)) throw parties.error
+  const rows = parties.data || []
+  return {
+    on: true,
+    loans: loans.data || [],
+    referralLoanIds: rows.filter((p) => p.role === 'referral_partner').map((p) => p.loan_id),
+    parties: rows.filter((p) => p.role !== 'referral_partner'),
+  }
+}
+
+// Who sent these? One referral_partner row per loan (partnerQueues.referralRow).
+export async function saveReferral(row) {
+  const { error } = await supabase.from('loan_parties').upsert({ ...row, updated_at: new Date().toISOString() }, { onConflict: 'loan_id,role' })
+  if (error) throw error
+}
+
+// New from loans: Keep (reviewed) or Ignore (reviewed and hidden).
+export async function reviewPartner(id, { hide = false } = {}) {
+  const now = new Date().toISOString()
+  const patch = { reviewed_at: now, hidden: hide, updated_at: now }
+  const { error } = await supabase.from('partner_profiles').update(patch).eq('id', id)
+  if (error) throw error
+  return patch
+}
+
+// links: [{ id, partner_id }] from partnerQueues.partyLinks.
+export async function linkParties(links) {
+  for (const l of links) {
+    const { error } = await supabase.from('loan_parties').update({ partner_id: l.partner_id, updated_at: new Date().toISOString() }).eq('id', l.id)
+    if (error) throw error
+  }
 }
