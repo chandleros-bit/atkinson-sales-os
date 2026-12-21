@@ -21,6 +21,7 @@ const EVENTS = [
 ]
 let biz = 'all'
 let queue = []
+let points = { on: false, days: new Map(), loading: false, error: null }
 
 function query(table) {
   const q = {}
@@ -37,6 +38,7 @@ vi.mock('../context/BusinessContext', () => ({
 vi.mock('../lib/usePriorityQueue', () => ({ usePriorityQueue: () => ({ queue }) }))
 vi.mock('../lib/useTodayEvents', async (orig) => ({ ...(await orig()), useTodayEvents: () => ({ rows: EVENTS, loading: false, error: null }) }))
 vi.mock('../lib/calendar', async (orig) => ({ ...(await orig()), sourceToBiz: (s) => (s === 'mpg' ? 'mpg' : 'bay') }))
+vi.mock('../lib/activityLogs', () => ({ usePoints: () => points }))
 vi.mock('../components/PersonSheet', () => ({ openPerson: () => {} }))
 vi.mock('../components/PageHeader', () => ({
   default: ({ eyebrow, title, actions }) => <header><span data-eyebrow>{eyebrow}</span><h1>{title}</h1>{actions}</header>,
@@ -56,6 +58,7 @@ beforeEach(() => {
   document.body.innerHTML = ''
   biz = 'all'
   queue = []
+  points = { on: false, days: new Map(), loading: false, error: null }
 })
 
 describe('Home', () => {
@@ -89,5 +92,26 @@ describe('Home', () => {
     TASKS.splice(0, 2)
     await render()
     expect(host.querySelector('[data-digest="open-tasks"]').textContent).toContain('Nothing due today.')
+  })
+
+  it('shows the ring and streak when points are on, and a note on MPG', async () => {
+    const { centralDay } = await import('../lib/points')
+    const today = centralDay(new Date())
+    points = { on: true, loading: false, error: null, days: new Map([[today, { total: 42, buckets: { conversation: 30, in_person: 12, social: 0, fitness: 0 } }]]) }
+    await render()
+    expect(host.querySelector('[data-daily-progress] svg').getAttribute('aria-label')).toBe('42 of 100 points today')
+    expect(host.querySelector('[data-daily-progress]').textContent).toContain('58 to go')
+    expect(host.querySelector('[data-streak]')).not.toBeNull()
+
+    biz = 'mpg'
+    await render()
+    expect(host.querySelector('[data-daily-progress]').textContent).toContain('Points track Bayway work only.')
+    expect(host.querySelector('[data-daily-progress] svg')).toBeNull()
+  })
+
+  it('hides the cards when points are off', async () => {
+    await render()
+    expect(host.querySelector('[data-daily-progress]')).toBeNull()
+    expect(host.querySelector('[data-streak]')).toBeNull()
   })
 })

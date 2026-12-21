@@ -7,6 +7,7 @@ import PostCallHost from './PostCallHost'
 import SearchPalette, { openSearch } from './SearchPalette'
 import { RecordHost } from './RecordHost'
 import LogVisitHost from './LogVisitHost'
+import LogActivityHost from './LogActivityHost'
 import BusinessFilter from './BusinessFilter'
 import NewMenu from './NewMenu'
 import Icon from './Icon'
@@ -230,6 +231,7 @@ export default function Layout() {
       <SearchPalette />
       <RecordHost />
       <LogVisitHost />
+      <LogActivityHost />
       <ReminderHost />
       <PostCallHost />
     </div>
