@@ -73,3 +73,33 @@ describe('mergeRefiFacts', () => {
     expect(mergeRefiFacts(null, { closed_on: '2024-01-10' }, null).facts.recording_date).toBe('2024-01-10')
   })
 })
+
+// End to end: FUB fields in the shapes FUB sends (fake values) -> merged
+// facts -> estimate with a balance, and refi math that can turn green.
+describe('FUB fields to a balance', () => {
+  const now = new Date('2026-12-21T12:00:00Z')
+  const pmms = [{ week_date: '2022-05-05', rate_30_fixed: 5.27 }, { week_date: '2026-12-17', rate_30_fixed: 6.2 }]
+  const raw = { customTotalLoanAmount: '$320,000', customCAClosingDate: '2022-06-10', customInterestRate: '7.125%', customMortgageType: 'Conventional' }
+
+  it('gives a balance from the FUB amount, date and rate', async () => {
+    const { estimate } = await import('./opportunity-estimates.ts')
+    const { refiMath, remainingMonths } = await import('./refi-math.ts')
+    const { facts, sources } = mergeRefiFacts(null, null, fubLoanFacts(raw, now))
+    expect(sources).toMatchObject({ orig_loan_amount: 'fub', recording_date: 'fub', rate_actual: 'fub' })
+    expect(facts.loan_type).toBe('Conventional')
+    const e = estimate(facts, pmms, { now })
+    expect(e.est_rate).toBe(7.125)
+    expect(e.est_balance).toBeGreaterThan(290000)
+    expect(e.est_balance).toBeLessThan(320000)
+    const r = refiMath({ rate: e.est_rate, newRate: 6.25, balance: e.est_balance, remainingMonths: remainingMonths(facts.recording_date, facts.term_months, now) })
+    expect(r.color).toBe('green')
+  })
+
+  it('without an actual rate, uses the PMMS rate at closing and still gives a balance', async () => {
+    const { estimate } = await import('./opportunity-estimates.ts')
+    const { facts } = mergeRefiFacts(null, null, fubLoanFacts({ ...raw, customInterestRate: '' }, now))
+    const e = estimate(facts, pmms, { now })
+    expect(e.rate_source).toBe('pmms')
+    expect(e.est_balance).not.toBeNull()
+  })
+})
