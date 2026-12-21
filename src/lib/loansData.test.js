@@ -9,14 +9,14 @@ vi.mock('./supabase', () => ({
   supabase: {
     from: (table) => {
       const q = {}
-      for (const m of ['eq', 'order', 'limit', 'range', 'maybeSingle']) q[m] = () => q
+      for (const m of ['eq', 'order', 'limit', 'range', 'maybeSingle', 'in', 'is']) q[m] = () => q
       q.select = (cols) => {
         selects[table] = cols
         return q
       }
-      for (const op of ['insert', 'upsert']) {
-        q[op] = (body) => {
-          writes.push({ table, op, body })
+      for (const op of ['insert', 'upsert', 'update']) {
+        q[op] = (body, opts) => {
+          writes.push({ table, op, body, opts })
           return q
         }
       }
@@ -126,6 +126,40 @@ describe('saveImport', () => {
       error: null,
       warning: 'Loans saved, but the import log failed: new row violates row-level security policy',
     })
+  })
+
+  it('writes status, milestones and parties after the loans', async () => {
+    responses.loans = { data: [{ id: 'L1', arive_loan_id: '1' }], error: null }
+    responses.partner_profiles = { data: [{ id: 'P1', email: 'agent@example.test', phone: null }], error: null }
+    const loan = {
+      arive_loan_id: '1', stage: 'Submitted to UW', stage_group: 'processing', is_new: false, prev_stage: 'Disclosed',
+      buyer_agent_name: 'Alex Agent', buyer_agent_email: 'agent@example.test', raw: { 'Lock Date': '11/05/2026' },
+    }
+    expect(await saveImport({ ...preview, loans: [loan] })).toEqual({ error: null, warning: null })
+    expect(writes.map((w) => `${w.table}.${w.op}`)).toEqual([
+      'loans.upsert', 'loans.update', 'loan_milestones.upsert', 'loan_milestones.upsert', 'loan_parties.upsert', 'sync_log.insert',
+    ])
+    expect(writes[1].body).toMatchObject({ status_key: 'submitted_to_uw' })
+    expect(writes[1].body.status_entered_at).toBeTruthy()
+    expect(writes[2].body[0]).toMatchObject({ loan_id: 'L1', milestone_key: 'locked', approximate: false })
+    expect(writes[3].body[0]).toMatchObject({ loan_id: 'L1', milestone_key: 'submitted_to_uw', approximate: true })
+    expect(writes[3].opts).toMatchObject({ ignoreDuplicates: true })
+    expect(writes[4].body[0]).toMatchObject({ loan_id: 'L1', role: 'buyer_agent', partner_id: 'P1' })
+  })
+
+  it('skips scenario loans', async () => {
+    responses.loans = { data: [{ id: 'L1', arive_loan_id: '1' }], error: null }
+    await saveImport({ ...preview, loans: [{ arive_loan_id: '1', stage: 'Disclosed', is_scenario: true, buyer_agent_name: 'A', raw: {} }] })
+    expect(writes.map((w) => w.table)).toEqual(['loans', 'sync_log'])
+  })
+
+  it('still saves the loans before migration 0095, with a note', async () => {
+    responses.loans = { data: [{ id: 'L1', arive_loan_id: '1' }], error: null }
+    responses.loan_milestones = { data: null, error: { code: 'PGRST205', message: 'Could not find the table' } }
+    const loan = { arive_loan_id: '1', stage: 'Disclosed', is_new: false, prev_stage: 'Disclosed', raw: { 'Lock Date': '11/05/2026' } }
+    const res = await saveImport({ ...preview, loans: [loan] })
+    expect(res.error).toBeNull()
+    expect(res.warning).toMatch(/0095/)
   })
 
   it('returns the save error when the loans upsert fails', async () => {
