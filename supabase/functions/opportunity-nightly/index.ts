@@ -15,6 +15,7 @@ import { estimate, type PmmsWeek } from '../_shared/opportunity-estimates.ts'
 import { selectPicks, picksForDate, type Candidate } from '../_shared/opportunity-scoring.ts'
 import { makeNote, type NoteFacts } from '../_shared/opportunity-note.ts'
 import { serveMonitored } from '../_shared/monitor.ts'
+import { fubLoanFacts, mergeRefiFacts } from '../_shared/fub-loan-fields.ts'
 
 const ACTIVE_LOAN = ['prospect', 'processing', 'closing']
 const DNC = /do\s*not\s*(call|contact)|\bdnc\b/i
@@ -58,6 +59,9 @@ serveMonitored('opportunity-nightly', async (req) => {
 
     const { data: setRow } = await db.from('settings').select('value').eq('key', 'opportunities').maybeSingle()
     const cfg = setRow?.value ?? {}
+    // Release 1 #2: FUB loan fields fill gaps. On unless the flag row says false.
+    const { data: fubFlag } = await db.from('settings').select('value').eq('key', 'updog_r1_fub_fields').maybeSingle()
+    const useFub = fubFlag?.value !== false
     // Openers are written in the owner's voice (user_roles.name, first word).
     const { data: ownerRow } = await db.from('user_roles').select('name').eq('role', 'owner').limit(1).maybeSingle()
     const owner = String(ownerRow?.name ?? '').trim().split(/\s+/)[0] || undefined
@@ -107,23 +111,16 @@ serveMonitored('opportunity-nightly', async (req) => {
       const cl = loansBy.get(c.id) ?? []
       const funded = cl.filter((l) => l.funded_on || l.closed_on)
         .sort((a, b) => String(b.funded_on ?? b.closed_on).localeCompare(String(a.funded_on ?? a.closed_on)))[0]
-      // Arive facts win where present (rule 1: the actual rate when there is one).
-      const f = {
-        recording_date: (p?.recording_date as string) ?? (funded ? String(funded.funded_on ?? funded.closed_on) : null),
-        sale_price: (p?.sale_price as number) ?? null,
-        orig_loan_amount: (p?.orig_loan_amount as number) ?? (funded?.amount as number) ?? null,
-        rate_actual: (p?.rate_actual as number) ?? (funded?.rate as number) ?? null,
-        term_months: (p?.term_months as number) ?? (funded?.term_months as number) ?? null,
-        market_value: (p?.market_value as number) ?? null,
-        county: (p?.county as string) ?? null,
-      }
+      // The property record, then Arive, then FUB's loan fields (rule 1: the
+      // actual rate when there is one). FUB only fills what the others lack.
+      const { facts: f, sources } = mergeRefiFacts(p, funded, useFub ? fubLoanFacts(raw, now) : null)
       const e = f.recording_date
         ? estimate(f, pmms, { now, valueGrowthByCounty: cfg.value_growth_by_county ?? {} })
         : null
       if (e) estimateRows.push({
         contact_id: c.id, est_rate: e.est_rate, est_balance: e.est_balance, est_value: e.est_value,
         est_equity: e.est_equity, est_ltv: e.est_ltv, years_owned: e.years_owned,
-        inputs: { ...f, rate_source: e.rate_source, rate_gap: e.rate_gap, tappable_80: e.tappable_80, orig_ltv: e.orig_ltv },
+        inputs: { ...f, sources, rate_source: e.rate_source, rate_gap: e.rate_gap, tappable_80: e.tappable_80, orig_ltv: e.orig_ltv },
         computed_at: now.toISOString(),
       })
 

@@ -66,6 +66,25 @@ export function isScenarioRow({ first, last, name, email, phone }) {
   return PLACEHOLDER_PHRASES.some((p) => full.includes(p))
 }
 
+// Columns never stored in loans.raw (Updog specs Release 1 #1): SSN and tax
+// ids, birth dates, credit, income, assets and bank or account numbers. The
+// saved Arive report has none today; this keeps one from slipping in if a
+// column is added to it. Matched by header name, case-insensitive.
+export const SENSITIVE_HEADER = [
+  /\bssn\b|social\s*security|\btax\s*id\b|\btin\b|\bitin\b|\bein\b/i,
+  /birth|\bdob\b/i,
+  /credit|\bfico\b|\bscores?\b/i,
+  /income|salary|\bwages?\b/i,
+  /\bassets?\b|bank\s*(account|balance)|account\s*(number|no\b|#)|\brouting\b/i,
+]
+
+export const isSensitiveHeader = (h) => SENSITIVE_HEADER.some((re) => re.test(String(h ?? '')))
+
+// The CSV row minus sensitive columns: what goes into loans.raw.
+export function safeRaw(row) {
+  return Object.fromEntries(Object.entries(row ?? {}).filter(([h]) => !isSensitiveHeader(h)))
+}
+
 export function rowToLoan(row, { loName }) {
   const get = (h) => row[h]
   const first = text(get('Primary Borrower First Name'))
@@ -113,7 +132,7 @@ export function rowToLoan(row, { loName }) {
     seller_agent_email: text(get('Seller Agent Email')),
     seller_agent_phone: phone10(get('Seller Agent Phone')),
     scenario_auto: isScenarioRow({ first, last, name, email, phone: get('Primary Borrower Cell Phone') }),
-    raw: row,
+    raw: safeRaw(row),
   }
 }
 
