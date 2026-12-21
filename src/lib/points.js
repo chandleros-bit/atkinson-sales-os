@@ -51,7 +51,9 @@ export function scoreActivity(a) {
   if (a.type !== 'call') return null
   const raw = String(a.outcome ?? '').trim().toLowerCase()
   // An inbound call with no outcome was answered.
-  const outcome = CALL_OUTCOME[raw] || (!raw && a.direction === 'inbound' ? 'conversation' : 'no_answer')
+  // Meeting set logs to FUB as Interested with the note starting "Meeting set".
+  const met = /^meeting set\b/i.test(String(a.notes ?? '').trim())
+  const outcome = met ? 'meeting_scheduled' : CALL_OUTCOME[raw] || (!raw && a.direction === 'inbound' ? 'conversation' : 'no_answer')
   return { bucket: 'conversation', kind: 'phone', outcome, points: CALL_POINTS[outcome] }
 }
 

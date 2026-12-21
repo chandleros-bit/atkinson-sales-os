@@ -53,11 +53,11 @@ function DesktopAlertsHint({ remindMin }) {
   )
 }
 
-export function ScheduleEventForm({ businessId, contactId, contactName, t, onSaved }) {
+export function ScheduleEventForm({ businessId, contactId, contactName, t, onSaved, defaultKind = 'call' }) {
   const flags = useWritebackFlags()
   const canNote = !!flags[businessId]
   const start = defaultStartTime()
-  const [kind, setKind] = useState('call')
+  const [kind, setKind] = useState(defaultKind)
   const [dayKey, setDayKey] = useState(start.dayKey)
   const [time, setTime] = useState(start.time)
   const [durationMin, setDurationMin] = useState(30)

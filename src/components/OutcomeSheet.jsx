@@ -35,6 +35,7 @@ import { useAuth } from '../context/AuthContext'
 import { announceCallLogged } from '../lib/callLogged'
 import { TEMPERATURES, TEMP_LABEL } from '../lib/leadRatings'
 import { speechSupported, useSpeech } from '../lib/useSpeech'
+import { openSchedule } from './ScheduleHost'
 
 const pill = (on) =>
   `min-h-[48px] rounded-full border px-4 text-body font-semibold ${on ? 'border-[color:var(--chrome)] bg-[color:var(--chrome)] text-white' : 'border-line2 bg-panel text-ink2 hover:bg-hoverbg'}`
@@ -138,6 +139,10 @@ export function OutcomeForm({ person, completeTaskId, onCadence = false, attempt
     } catch {
       // the page's own handler failed; the call is still logged
     }
+    // Meeting set (Release 1 #9): put the meeting on the calendar next.
+    if (!assistant && outcome === 'meeting_set' && callWasLogged(sum)) {
+      openSchedule({ businessId: person.biz, contactId: person.id, contactName: person.name })
+    }
     if (!mounted.current) return
     if (sum?.tone === 'partial') setPartial(sum)
     else onClose?.()
@@ -158,7 +163,8 @@ export function OutcomeForm({ person, completeTaskId, onCadence = false, attempt
           </button>
         ))}
       </div>
-      {outcome && !assistant && outcome !== 'talked' && <div className="text-body text-muted">{hint(outcome)}</div>}
+      {outcome === 'meeting_set' && !assistant && <div data-meeting-hint className="text-body text-muted">Logs as a conversation (10 pts), then opens Schedule so you can book the meeting.</div>}
+      {outcome && !assistant && outcome !== 'talked' && outcome !== 'meeting_set' && <div className="text-body text-muted">{hint(outcome)}</div>}
       {outcome === 'talked' && !assistant && (
         <div className="flex flex-wrap gap-2" role="group" aria-label="Follow up">
           {TALKED_FOLLOW_UPS.map((f) => (

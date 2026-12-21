@@ -103,3 +103,11 @@ describe('streakFor', () => {
     expect(personalBest(new Map())).toBeNull()
   })
 })
+
+describe('Meeting set (Release 1 #9)', async () => {
+  const { scoreActivity } = await import('./points')
+  it('scores a call whose note starts with Meeting set as 10', () => {
+    expect(scoreActivity({ business_id: 'bay', type: 'call', outcome: 'Interested', notes: 'Meeting set: Tuesday 2pm' }).points).toBe(10)
+    expect(scoreActivity({ business_id: 'bay', type: 'call', outcome: 'Interested', notes: 'set a meeting later' }).points).toBe(8)
+  })
+})

@@ -12,7 +12,11 @@ export const CALL_OUTCOMES = [
   { key: 'voicemail', label: 'Voicemail', crm: 'Left Message', hint: 'No follow-up task' },
   { key: 'no_answer', label: 'No answer', crm: 'No Answer', hint: 'No follow-up task' },
   { key: 'bad_number', label: 'Bad number', crm: 'Bad Number', hint: 'No follow-up' },
+  // Release 1 #9: FUB has no Meeting set outcome, so it logs as Interested
+  // with the note starting "Meeting set" (points.js scores that 10).
+  { key: 'meeting_set', label: 'Meeting set', crm: 'Interested', hint: 'Logged as a conversation, 10 pts' },
 ]
+export const MEETING_SET_NOTE = 'Meeting set'
 
 export const TALKED_FOLLOW_UPS = [
   { key: 'tomorrow', label: 'Tomorrow' },
@@ -53,7 +57,9 @@ export function followUpFor(outcome, { choice = 'tomorrow', picked, now = new Da
 export const FIVE_TRIES = ATTEMPTS
 // Whether logging this outcome on this attempt ends the cadence. Callers pass
 // attempt only for a lead on the cadence; outcomeRequest also checks onCadence.
-export const stopsAfter = ({ outcome, attempt }) => attempt != null && attempt >= FIVE_TRIES && outcome !== 'talked'
+// A conversation (Talked or Meeting set) never ends the cadence.
+const TALKED = new Set(['talked', 'meeting_set'])
+export const stopsAfter = ({ outcome, attempt }) => attempt != null && attempt >= FIVE_TRIES && !TALKED.has(outcome)
 export const fiveTryLine = (name) => `${firstWord(name) || 'Lead'} moved to nurture after ${FIVE_TRIES} tries.`
 
 // role 'assistant': she can't log calls (crm-action refuses it), so Done only
@@ -73,15 +79,17 @@ export function outcomeRequest({ outcome, contactId, name, biz, stage, note, cho
   const stop = onCadence && stopsAfter({ outcome, attempt })
   const missed = outcome === 'voicemail' || outcome === 'no_answer'
   const cadence = !stop && onCadence && missed
-  const due = stop || missed ? null : followUpFor(outcome, { choice, picked, now })
+  // Meeting set: the meeting itself is the next step (booked right after), so no follow-up task.
+  const met = outcome === 'meeting_set'
+  const due = stop || missed || met ? null : followUpFor(outcome, { choice, picked, now })
   return buildActionRequest({
     action: 'log_call',
     contactId,
     outcome: o.crm,
-    note,
+    note: outcome === 'meeting_set' ? [MEETING_SET_NOTE, String(note ?? '').trim()].filter(Boolean).join(': ') : note,
     nextStep: cadence ? 'cadence' : due ? 'follow_up' : 'none',
     followUp: due ? { dueDate: due, title: defaultFollowUpTitle(name) } : undefined,
-    noNextStepReason: stop ? PARK_REASON : due || cadence ? undefined : missed ? 'Other' : 'Bad number',
+    noNextStepReason: stop ? PARK_REASON : due || cadence ? undefined : missed || met ? 'Other' : 'Bad number',
     completeTaskId,
     setStage: callStageAdvance(biz, stage) || undefined,
   })
