@@ -17,6 +17,8 @@ import { isSnoozed } from './snooze'
 import { itemKey } from './workNext'
 import { ATTEMPTS } from './dialList'
 
+const PARTNER_BOT = 'weekly_partner'
+
 export const GROUPS = [
   { key: 'handed', label: 'Handed to you' },
   { key: 'replied', label: 'Replied to you' },
@@ -202,8 +204,30 @@ export function queueItems({ lists, queue, drafts, replies, picks, quiet, parked
       src: first,
     })
   }
+  // Weekly partner updates: one row for the week's batch
+  // ("Weekly partner updates: 6 ready"), reviewed together in Drafts.
+  const partnerDrafts = (drafts || []).filter((d) => d.bot === PARTNER_BOT)
+  if (partnerDrafts.length) {
+    const first = partnerDrafts[0]
+    const n = partnerDrafts.length
+    push({
+      key: `partners:${first.meta?.week || 'week'}`,
+      kind: 'handoff',
+      list: 'drafts',
+      group: 'handed',
+      book: first.business_id,
+      contactId: null,
+      name: 'Referral partners',
+      why: `Weekly partner updates: ${n} ready`,
+      at: Math.min(...partnerDrafts.map((d) => ms(d.created_at))),
+      dueAt: null,
+      urgent: true,
+      src: first,
+    })
+  }
   for (const d of drafts || []) {
     if (d.bot === STATUS_BOT && d.meta?.loan_id) continue
+    if (d.bot === PARTNER_BOT) continue
     const type = (TYPE_LABEL[d.draft_type] || 'a draft').toLowerCase()
     push({
       key: `draft:${d.id}`,
