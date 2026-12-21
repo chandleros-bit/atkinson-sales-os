@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Phone bottom tabs (Today, Pipeline, People, Calendar, More) and the locked
+// Phone bottom tabs (Home, Today, Pipeline, People, Calendar, More) and the locked
 // chip in the phone bar on one-book pages.
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { createRoot } from 'react-dom/client'
@@ -46,9 +46,9 @@ beforeEach(() => {
 })
 
 describe('phone tabs', () => {
-  it('shows Today, Pipeline, People, Calendar and More for the owner', async () => {
+  it('shows Home, Today, Pipeline, People, Calendar and More for the owner', async () => {
     await render('/')
-    expect(tabs()).toEqual(['Today', 'Pipeline', 'People', 'Calendar', 'More'])
+    expect(tabs()).toEqual(['Home', 'Today', 'Pipeline', 'People', 'Calendar', 'More'])
   })
   it('lights People on an old activity route', async () => {
     await render('/bayway/activity')

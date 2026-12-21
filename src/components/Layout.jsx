@@ -27,7 +27,8 @@ import { PageSkeleton } from './ui/Skeleton'
 // Under 640px (phones) the sidebar becomes a slide-in menu behind a top bar,
 // and the pages used most get a bottom tab bar, so pages get the full width.
 const TITLES = [
-  [/^\/$/, 'Today'],
+  [/^\/$/, 'Home'],
+  [/^\/today/, 'Today'],
   [/^\/(priority|workbench)/, 'Workbench'],
   [/^\/calendar/, 'Calendar'],
   [/^\/reports/, 'Reports'],
@@ -137,11 +138,13 @@ function TopBar() {
   )
 }
 
-// Phone tab bar (spec 2026-12-10): Today, Pipeline, People, Calendar, More.
+// Phone tab bar (spec 2026-12-10): Home, Today, Pipeline, People, Calendar, More
+// (Home added first by Updog specs Release 1 #7).
 // More opens the same menu as the top-left button. The assistant gets her
 // Workbench in place of the pages she can't open.
 const TAB_LINKS = [
-  { to: '/', label: 'Today', icon: 'home', on: (p) => p === '/' },
+  { to: '/', label: 'Home', icon: 'home', on: (p) => p === '/' },
+  { to: '/today', label: 'Today', icon: 'check', on: (p) => p.startsWith('/today') },
   { to: '/pipeline', label: 'Pipeline', icon: 'pipeline', on: (p) => /^\/((mpg|bayway)\/)?pipeline/.test(p) },
   { to: '/people', label: 'People', icon: 'users', on: (p) => /^\/(people|contacts|(mpg|bayway)\/(contacts|activity|partners)|activity)/.test(p) },
   { to: '/calendar', label: 'Calendar', icon: 'calendar', on: (p) => p.startsWith('/calendar') },

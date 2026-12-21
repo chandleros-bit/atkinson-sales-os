@@ -19,11 +19,13 @@ import { SAVED_LISTS } from '../lib/todayQueue'
 // Navigation slim-down (spec 2026-12-10): five main links, Saved lists, and
 // More at the foot. Pipeline and People follow the business switch; each
 // link also lights on the old routes it replaced (/bayway/pipeline,
-// /mpg/contacts...). Saved lists are filters over Today (/?list=...): the
+// /mpg/contacts...). Home (/) comes first (Updog specs Release 1 #7). Saved
+// lists are filters over Today (/today?list=...): the
 // one open lights, Today lights only when no filter is on. Drafts and Past
 // clients also light on their own pages, which still open.
 const MAIN = [
-  { to: '/', icon: 'home', label: 'Today', on: /^\/$/, urgent: true },
+  { to: '/', icon: 'home', label: 'Home', on: /^\/$/ },
+  { to: '/today', icon: 'check', label: 'Today', on: /^\/today/, urgent: true },
   { to: '/pipeline', icon: 'pipeline', label: 'Pipeline', on: /^\/((mpg|bayway)\/)?pipeline/ },
   { to: '/people', icon: 'users', label: 'People', on: /^\/(people|contacts|activity|(mpg|bayway)\/(contacts|activity|partners))(\/|$)/ },
   { to: '/calendar', icon: 'calendar', label: 'Calendar', on: /^\/calendar/ },
@@ -44,7 +46,7 @@ const LIST_KEYS = new Set(SAVED_LISTS.map((l) => l.key))
 // The Workbench was the old home of calls and files; the owner lands on Today.
 const WORKBENCH_ON = /^\/(workbench|priority|bayway\/priority-leads)/
 const SAVED = [
-  ...SAVED_LISTS.map((l) => ({ to: `/?list=${l.key}`, list: l.key, label: l.label, ...LIST_LOOK[l.key] })),
+  ...SAVED_LISTS.map((l) => ({ to: `/today?list=${l.key}`, list: l.key, label: l.label, ...LIST_LOOK[l.key] })),
   // The assistant has no Today; her home stays the Workbench.
   { to: '/workbench', icon: 'bench', label: 'Workbench', on: WORKBENCH_ON, only: 'assistant', urgent: true },
 ]
@@ -112,7 +114,7 @@ export default function Sidebar({ onNavigate }) {
   const themeToday = themeForDay(new Date().getDay())?.label
   const themeLabel = (fallback) => (themeToday ? `Theme: ${themeToday}` : fallback)
   const isOn = (it) =>
-    it.list ? (pathname === '/' && listParam === it.list) || !!it.also?.test(pathname) : it.to === '/' ? (pathname === '/' && !LIST_KEYS.has(listParam)) || WORKBENCH_ON.test(pathname) : it.on.test(pathname)
+    it.list ? (pathname === '/today' && listParam === it.list) || !!it.also?.test(pathname) : it.to === '/today' ? (pathname === '/today' && !LIST_KEYS.has(listParam)) || WORKBENCH_ON.test(pathname) : it.on.test(pathname)
   const renderItem = (it) => (
     <Item
       key={it.to}
