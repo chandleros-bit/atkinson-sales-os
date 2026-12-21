@@ -69,7 +69,9 @@ export function assembleToday({ biz = 'all', now = Date.now(), dial = {}, rating
   // A draft with no business shows on every view (like a group with no book).
   const drafts = (extra.drafts || []).filter((d) => d.business_id == null || inBook(d.business_id))
   const picks = inBook('bay') ? extra.picks || [] : []
-  const items = queueItems({ lists, queue, drafts, replies: (replies || []).filter((r) => inBook(r.business_id)), picks, quiet, badNumbers: dial.badNumbers || new Set(), now })
+  // Credit repair check-ons and Waiting (Release 1 #10): Bayway only.
+  const parked = inBook('bay') ? extra.parked || [] : []
+  const items = queueItems({ lists, queue, drafts, replies: (replies || []).filter((r) => inBook(r.business_id)), picks, quiet, parked, badNumbers: dial.badNumbers || new Set(), now })
 
   const targets = dailyTargets(rules)
   return {

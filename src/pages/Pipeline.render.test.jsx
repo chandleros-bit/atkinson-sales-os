@@ -293,7 +293,10 @@ describe('Pipeline drop zones', () => {
     await act(async () => resolve({ data: { status: 'ok', results: [{ step: 'set_stage', ok: true }] }, error: null }))
     await act(async () => {})
     expect(document.body.textContent).toContain('Ana Lead tagged Credit Repair in FollowUpBoss')
-    expect(document.querySelector('[role="dialog"]')).toBe(null)
+    // No next-step prompt; the optional check-on sheet (Release 1 #10) instead.
+    expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(1)
+    expect(document.body.textContent).toContain('When should you check back?')
+    expect(document.querySelector('input[aria-label="Check-on date"]')).not.toBeNull()
   })
 
   it('tags Nurture from its own zone; the lead leaves the board while the write is in flight', async () => {

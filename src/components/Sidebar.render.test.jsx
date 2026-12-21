@@ -79,7 +79,7 @@ describe('Sidebar', () => {
     await render(<Sidebar />)
     vi.useRealTimers()
     const links = [...host.querySelectorAll('nav[aria-label="Main"] a')].map((a) => a.textContent)
-    expect(links).toEqual(['Home', 'Today', 'Pipeline', 'People', 'Calendar', 'Reports', 'Calls', 'Files', 'Partners', "Today's theme", 'Going quiet', 'Past clients', 'Drafts', 'Tasks', 'Power Dialer', 'Reference', 'Settings'])
+    expect(links).toEqual(['Home', 'Today', 'Pipeline', 'People', 'Calendar', 'Reports', 'Calls', 'Files', 'Partners', "Today's theme", 'Going quiet', 'Past clients', 'Drafts', 'Credit repair', 'Waiting', 'Tasks', 'Power Dialer', 'Reference', 'Settings'])
     const nav = host.querySelector('nav[aria-label="Main"]')
     expect(nav.textContent).toContain('Saved lists')
     expect(nav.querySelector('details summary').textContent).toContain('More')
@@ -123,7 +123,7 @@ describe('Sidebar', () => {
 })
 
 describe('saved lists are Today filters', () => {
-  const ORDER = ['/today?list=calls', '/today?list=files', '/today?list=partners', '/today?list=theme', '/today?list=quiet', '/today?list=past_clients', '/today?list=drafts']
+  const ORDER = ['/today?list=calls', '/today?list=files', '/today?list=partners', '/today?list=theme', '/today?list=quiet', '/today?list=past_clients', '/today?list=drafts', '/today?list=credit_repair', '/today?list=waiting']
   it('links each saved list to /today?list=', async () => {
     await render(<Sidebar />, '/')
     const saved = host.querySelector('[aria-label="Saved lists"]')

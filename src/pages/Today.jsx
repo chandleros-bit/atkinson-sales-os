@@ -12,6 +12,12 @@ import { useSearchParams } from 'react-router-dom'
 import { useTodayData } from '../lib/useTodayData'
 import { useWorkbenchDay } from '../lib/useWorkbenchDay'
 import { GROUPS, SAVED_LISTS } from '../lib/todayQueue'
+
+// Parked lists (Release 1 #10) say how leads get there.
+const EMPTY_LIST = {
+  credit_repair: 'No one in credit repair with a check-on date. Set one when you move a lead to Credit Repair on the Pipeline.',
+  waiting: 'No one waiting.',
+}
 import { useTodayBatch } from '../lib/useTodayBatch'
 import { snoozeItem } from '../lib/snooze'
 import { loadCallTask } from '../lib/callTask'
@@ -288,7 +294,7 @@ export default function Today() {
               </Loading>
             )
           ) : batch.length === 0 ? (
-            <div className="px-4 py-10 text-center text-ui text-muted">Nothing left. Nice work.</div>
+            <div className="px-4 py-10 text-center text-ui text-muted">{EMPTY_LIST[list] || 'Nothing left. Nice work.'}</div>
           ) : (
             <div className="pb-1">
               {q.n > 1 && <div className={`px-4 pt-3 ${label} text-dim`}>Batch {q.n}</div>}

@@ -166,8 +166,8 @@ describe('snoozes and done', () => {
 
 describe('saved lists', () => {
   const only = (list) => visibleQueue(all(), { list, now: NOW }).map((i) => i.name)
-  it('lists the seven filters', () => {
-    expect(SAVED_LISTS.map((l) => l.key)).toEqual(['calls', 'files', 'partners', 'theme', 'quiet', 'past_clients', 'drafts'])
+  it('lists the nine filters', () => {
+    expect(SAVED_LISTS.map((l) => l.key)).toEqual(['calls', 'files', 'partners', 'theme', 'quiet', 'past_clients', 'drafts', 'credit_repair', 'waiting'])
   })
   it('filters keep the group order', () => {
     expect(only('files')).toEqual(['Fay File'])

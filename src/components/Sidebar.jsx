@@ -41,6 +41,8 @@ const LIST_LOOK = {
   quiet: { icon: 'clock' },
   past_clients: { icon: 'star', also: /^\/bayway\/opportunities/ },
   drafts: { icon: 'doc', also: /^\/bayway\/drafts/ },
+  credit_repair: { icon: 'clock' },
+  waiting: { icon: 'clock' },
 }
 const LIST_KEYS = new Set(SAVED_LISTS.map((l) => l.key))
 // The Workbench was the old home of calls and files; the owner lands on Today.
