@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { parseCsv } from './csv'
 import {
   REQUIRED_HEADERS, STAGE_GROUPS, stageGroup, parseUsDate, isScenarioRow, rowToLoan, matchContact, buildPreview,
+  isSensitiveHeader, safeRaw,
 } from './ariveImport'
 
 const HEADER = 'Primary Borrower,Primary Loan Officer Name,Primary Borrower First Name,Primary Borrower Last Name,Primary Borrower Email,Primary Borrower Cell Phone,Co-Borrower,Co-Borrower Email,ARIVE Loan Id,Total Loan Amount,Loan Purpose,Stage Name,Subject Property,Subject State,Docs Signed / Loan Closed,Loan Funded,Lender,Firm Closing Date,Buyer Agent,Buyer Agent Company Name,Buyer Agent Email,Buyer Agent Phone,Seller Agent,Seller Agent Company Name,Seller Agent Email,Seller Agent Phone,Title Company'
@@ -209,5 +210,29 @@ describe('buildPreview', () => {
     const p = buildPreview({ header: REQUIRED_HEADERS, rows: [row], existing: [], contacts: [], loName: LO })
     expect(p.loans[0].stage_group).toBe('other')
     expect(p.unknownStages).toEqual(['(blank)'])
+  })
+})
+
+describe('sensitive columns never reach loans.raw', () => {
+  it('flags SSN, birth date, credit, income, assets and account numbers', () => {
+    for (const h of ['Primary Borrower SSN', 'Social Security Number', 'Co-Borrower Date of Birth', 'DOB', 'Credit Score', 'FICO',
+      'Representative Score', 'Monthly Income', 'Base Salary', 'Total Assets', 'Bank Account Number', 'Account #', 'Routing Number', 'Tax ID']) {
+      expect(isSensitiveHeader(h), h).toBe(true)
+    }
+  })
+  it('keeps every column the saved Arive report uses today', () => {
+    for (const h of ['ARIVE Loan Id', 'Stage Name', 'Total Loan Amount', 'Primary Borrower', 'Primary Borrower Email', 'Primary Borrower Cell Phone',
+      'Co-Borrower Home Phone', 'Appraised Value', 'Purchase Price', 'LTV', 'Occupancy', 'Lender', 'Warehouse Bank', 'Brokerage Branch Name',
+      'Compensation Amount', 'Compensation Percentage', 'App Completion Percentage', 'Loan Documentation Type', 'DO Eligibility',
+      'LPA Eligibility', 'Primary Loan Officer NMLS', 'Lock Expiration Timezone', 'Subject Address Line 1', 'Note Rate', 'Loan Funded']) {
+      expect(isSensitiveHeader(h), h).toBe(false)
+    }
+  })
+  it('drops them from raw and leaves the rest', () => {
+    const row = { 'ARIVE Loan Id': '100009', 'Stage Name': 'App Intake', 'Primary Borrower SSN': '000-00-0000', 'Credit Score': '700' }
+    expect(safeRaw(row)).toEqual({ 'ARIVE Loan Id': '100009', 'Stage Name': 'App Intake' })
+    const l = rowToLoan(row, { loName: LO })
+    expect(l.raw).toEqual({ 'ARIVE Loan Id': '100009', 'Stage Name': 'App Intake' })
+    expect(safeRaw(undefined)).toEqual({})
   })
 })
