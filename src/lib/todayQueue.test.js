@@ -316,4 +316,10 @@ describe('status updates', () => {
     const drafts = [sd('s1', 'borrower'), sd('s4', 'borrower', { meta: { loan_id: 'L1', milestone: 'funded', role: 'borrower', label: 'Funded', borrower: 'Pat Sample' } })]
     expect(queueItems({ drafts, now: NOW }).filter((i) => i.kind === 'handoff')).toHaveLength(2)
   })
+  it('shows the week\'s partner updates as one row', () => {
+    const pd = (id) => ({ id, bot: 'weekly_partner', business_id: 'bay', draft_type: 'email', to_name: `Agent ${id}`, contact_id: null, created_at: '2026-12-24T13:00:00.000Z', meta: { week: '2026-12-24' } })
+    const rows = queueItems({ drafts: [pd('p1'), pd('p2'), pd('p3')], now: NOW }).filter((i) => i.kind === 'handoff')
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({ key: 'partners:2026-12-24', group: 'handed', list: 'drafts', name: 'Referral partners', why: 'Weekly partner updates: 3 ready' })
+  })
 })
