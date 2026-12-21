@@ -200,6 +200,10 @@ export function buildPreview({ header, rows, existing, contacts, loName }) {
     // A manual scenario toggle on the stored row beats detection (as isScenario does).
     const scen = prev?.scenario_override ?? loan.scenario_auto
     loan.contact_id = scen ? null : matchContact({ ...loan, scenario_auto: false }, contacts)
+    // For milestones, status and loan parties (ariveMilestones.js); not saved as columns.
+    loan.is_new = !prev
+    loan.prev_stage = prev?.stage ?? null
+    loan.is_scenario = !!scen
     loans.push(loan)
     if (loan.stage_group === 'other') unknown.add(loan.stage ?? '(blank)')
     if (scen) counts.scenario++

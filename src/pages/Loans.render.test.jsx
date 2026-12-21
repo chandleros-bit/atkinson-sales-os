@@ -39,7 +39,11 @@ function query(table) {
       error: null,
     }),
   })
-  q.update = (patch) => { DATA.updates.push(patch); return { eq: () => Promise.resolve({ error: DATA.updateError }) } }
+  q.update = (patch) => {
+    DATA.updates.push(patch)
+    const r = { eq: () => Promise.resolve({ error: DATA.updateError }), in: () => r, is: () => r, then: (res) => res({ error: DATA.updateError }) }
+    return r
+  }
   q.upsert = (rows) => { DATA.upserts.push({ table, rows }); return Promise.resolve({ error: null }) }
   q.insert = () => Promise.resolve({ error: null })
   q.then = (resolve) => resolve({ data: table === 'loans' ? DATA.loans : [], error: null })
