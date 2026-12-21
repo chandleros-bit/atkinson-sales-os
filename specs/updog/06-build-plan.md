@@ -19,6 +19,36 @@ This plan builds the MVP rows of `feature-matrix.csv` (28 features) in seven mil
 
 The LO's answers to the open questions (2026-12-19) are in `07-final-checks.md` §3 and are built into the milestones below.
 
+## Release 1: quick wins (decided 2026-12-20)
+
+The LO picked these to ship first (#2 added the same day): the smallest pieces with the most impact for Bayway. They come from inside the milestones below. Each row says where its full spec lives. Release 1 is **about 13–18 build sessions** (INFERRED from the sizes). Everything not listed waits for the milestones in their normal order.
+
+| Order | Piece | Size | Taken from | Notes |
+|---|---|---|---|---|
+| 1 | **Strip sensitive fields** from `loans.raw` (SSN, DOB, credit, income, assets, account numbers) | S | M1 | Ships on its own first. It's a fix to the existing import plus a one-time cleanup of rows already stored. |
+| 2 | **Use the FUB loan fields** for refi, anniversaries and loan agents | S | new (found 2026-12-20) | **No migration.** `contacts.raw` already carries the FUB custom fields (`PEOPLE_FIELDS = 'allFields'`), but `opportunity-nightly` doesn't read them, so all 123 estimates use the PMMS guess and none use an actual rate. Fill gaps **only where `past_client_property` and `loans` have nothing**, in this order: ARIVE → county/paid → FUB. `customInterestRate` → `rate_actual` (296 of 815 past clients have it). `customTotalLoanAmount` → `orig_loan_amount` (426). `customCAClosingDate` → `recording_date` (426), which turns on home and loan anniversaries before ARIVE dates exist. `customSubjectProperty` → `address` (426). `customMortgageType` → `loan_type` (426), so `knownArm` works. `customPurchasePrice` → `sale_price` (300). `customBuyerAgent` and `customSellerAgent` (about 290–300) seed `loan_parties` when #4 ships, matched to partner contacts by name, with unmatched names going to the **New agents** queue. Counts are OBSERVED on 2026-12-20 (field names and counts only). **First step:** inspect the value formats (`6.5` vs `6.5%`, date style, address in one field or several) and write a parser with tests. Record each value's source as `fub` in `inputs`. |
+| 3 | **ARIVE milestone dates** → `loan_milestones`, `status_key`, `status_entered_at` | M | M1 | Needs the date columns in the LO's saved ARIVE report (agreed). Pipeline KPI tiles, dots and lock badge stay in M1, not Release 1. |
+| 4 | **Loan parties** from the CSV agent and co-borrower columns | S | M1 | Same import change as #3, so ship them together. |
+| 5 | **Weekly client updates with documents still needed** | S | pulled forward from M6 | **No migration.** A Friday job writes one draft per open loan into the existing `bot_drafts` table (`bot = 'weekly_client'`, `draft_type = 'email'`), listing what's still open in `borrower_docs`. You approve it in Drafts, it opens in Outlook, and a CA note is logged through `crm-action`, as today (OBSERVED `0072_bot_drafts.sql`, `0021_borrower_docs.sql`). M6 later moves it onto `message_templates`. Skip loans with nothing outstanding. |
+| 6 | **Who sent these?** and **New agents from your loans** queues | S + S | M4 | Need #4 (and #2 seeds it). Who sent these? saves the referrer as `loan_parties` role `referral_partner`. Partner starred and needs-attention views stay in M4. |
+| 7 | **Home shell** | S | M0 | As written in M0. |
+| 8 | **Log activity, points, daily ring, streak** | S each | M2 | One migration (`activity_logs`, `activity_points`, `streak_state`). The ring and streak show on Home. The `goals` tables, goal rings and the Effort tab stay in M2. |
+| 9 | **Meeting set** call outcome | S | M2 | Adds one outcome to the existing four. Counts toward points. |
+| 10 | **Credit repair check-on date** and the Waiting list | S | M4 | Builds on the existing 5-try move to Nurture / Credit Repair. Needs `lead_details` from M4's migration, and only that table. |
+
+**Settings flags:** `updog_r1_privacy` (#1), `updog_r1_fub_fields` (#2), `updog_m1` (#3–4), `updog_r1_client_updates` (#5), `updog_m4_queues` (#6, #10), `updog_m0` (#7), `updog_m2_points` (#8–9). Each can be turned off on its own.
+
+**Next after Release 1** (medium, high impact): loan status updates at milestones (M6, needs #3), refi math (M5, no migration, now on real rates from #2), weekly partner updates (M6). Then the rest of M2–M4, then M6 and M7.
+
+**Done when Release 1 is out:**
+- No new import stores SSN, DOB or credit fields, and the old rows are cleaned.
+- Refi estimates use the actual FUB rate wherever FUB has one, and anniversaries show from FUB closing dates.
+- Pipeline loans carry milestone dates and agents.
+- Every Friday there is one client update draft per open loan with documents outstanding.
+- Referrers are captured for new loans.
+- The app opens to Home with the ring and streak.
+- Credit repair leads resurface on their check-on date.
+
 ## Milestones
 
 ### M0. Home shell (size S, no migration)
@@ -157,3 +187,4 @@ Effort: **S** ≈ 1–2 sessions, **M** ≈ 3–5, **L** ≈ 6–10. The MVP tot
 
 ## Decisions made (2026-12-20)
 - **Home is the first page.** Sales OS opens to a new Home (`/`) laid out like Updog's Home. Today stays as it is at `/today` (`04-screens/00-home.md`). M0 ships the Home shell first.
+- **Release 1 = quick wins first.** Ten small pieces pulled from M0, M1, M2 and M4, plus client weekly updates pulled forward from M6 and the new FUB loan-fields step (see "Release 1" above). The milestones keep the rest.
