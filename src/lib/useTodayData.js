@@ -17,6 +17,7 @@ import { loadPicks, centralToday } from './opportunities'
 import { loadSnoozes } from './snooze'
 import { loadEnrichProgress, enrichLine, enrichPct } from './enrichProgress'
 import { fetchTouchesForDay, onTouchesChanged } from './mpgTouches'
+import { loadParked, parkedItems } from './leadDetails'
 import { localDateKey } from './crmActions'
 import { assembleToday, countVisitPlaces } from './todayData'
 
@@ -44,7 +45,7 @@ export function useTodayData() {
   const ratings = useLeadRatings()
   const forecast = useForecast()
   const replies = useReplies()
-  const [extra, setExtra] = useState({ drafts: [], picks: [], snoozes: [], visits: 0, enrich: null, loaded: false, error: null })
+  const [extra, setExtra] = useState({ drafts: [], picks: [], snoozes: [], parked: [], visits: 0, enrich: null, loaded: false, error: null })
 
   // Only the latest load sets state, and none after unmount. A source that
   // fails keeps what it had, so a failed reload doesn't empty the queue; error
@@ -54,7 +55,7 @@ export function useTodayData() {
   const loadExtra = useCallback(async () => {
     const mine = ++seq.current
     const today = centralToday()
-    const [drafts, picks, snoozes, visits, enrich] = await Promise.allSettled([loadDrafts(), loadPicks({ since: today }), loadSnoozes(), countVisits(), loadEnrichProgress()])
+    const [drafts, picks, snoozes, visits, enrich, parked] = await Promise.allSettled([loadDrafts(), loadPicks({ since: today }), loadSnoozes(), countVisits(), loadEnrichProgress(), loadParked()])
     if (!alive.current || mine !== seq.current) return
     const ok = (r, keep) => (r.status === 'fulfilled' ? r.value : keep)
     setExtra((st) => ({
@@ -62,9 +63,10 @@ export function useTodayData() {
       picks: ok(picks, null)?.filter((p) => p.pick_date === today && p.status === 'pending') ?? st.picks,
       snoozes: ok(snoozes, st.snoozes),
       visits: ok(visits, st.visits),
+      parked: parked.status === 'fulfilled' ? parkedItems(parked.value) : st.parked,
       enrich: ok(enrich, st.enrich),
       loaded: true,
-      error: reasonOf(drafts) || reasonOf(picks) || reasonOf(snoozes),
+      error: reasonOf(drafts) || reasonOf(picks) || reasonOf(snoozes) || reasonOf(parked),
     }))
   }, [])
 

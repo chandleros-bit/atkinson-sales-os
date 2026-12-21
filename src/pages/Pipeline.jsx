@@ -23,6 +23,7 @@ import StageProgress from '../components/StageProgress'
 import QuickActions, { NextStepPrompt } from '../components/QuickActions'
 import { showToast } from '../components/Toaster'
 import { useIsMobile } from '../components/UpNextRow'
+import ParkSheet from '../components/ParkSheet'
 import Icon from '../components/Icon'
 import { openPerson } from '../components/PersonSheet'
 import { formatPhone } from '../lib/phone'
@@ -840,6 +841,8 @@ const DROP_ZONES = {
     { key: 'nurture', stage: 'Nurture / Credit Repair', label: 'Nurture' },
     { key: 'credit_repair', stage: 'Nurture / Credit Repair', label: 'Credit Repair' },
     { key: 'lost', stage: 'Lost', needsReason: true },
+    // Release 1 #10: off Up Next until a date, with a reason; no stage change.
+    { key: 'waiting', stage: null, label: 'Waiting', waiting: true },
   ],
   mpg: [
     { key: 'nurture', stage: 'Nurture' },
@@ -973,6 +976,8 @@ export default function Pipeline({ biz }) {
   const [prompt, setPrompt] = useState(null)
   // A drop on the Lost zone: ask why before writing.
   const [lostAsk, setLostAsk] = useState(null)
+  // { row, mode: 'credit_repair' | 'waiting' } (Release 1 #10)
+  const [parkAsk, setParkAsk] = useState(null)
   // List / Board / By stage, remembered in this browser; sort and search
   // apply to every view (the board keeps its health order inside a column).
   const [view, setView] = useState(savedView)
@@ -1058,6 +1063,8 @@ export default function Pipeline({ biz }) {
         : `${name} moved to ${stage} in ${crm}`
       showToast({ ...summary, text: summary.tone === 'ok' ? done : summary.text })
       if (needsNextStepPrompt(targetKey, row.open_task_count)) setPrompt(row)
+      // Credit Repair asks when to check back (optional).
+      if (book === 'bay' && targetKey === 'credit_repair') setParkAsk({ row, mode: 'credit_repair' })
       await load({ quiet: true })
     } else {
       showToast({ ...summary, retry: () => moveTo(row, targetKey, stage, { reason }) })
@@ -1096,6 +1103,7 @@ export default function Pipeline({ biz }) {
           const row = rows.find((r) => r.id === dragging)
           setDragging(null)
           setOver(null)
+          if (row && zone.waiting) return setParkAsk({ row, mode: 'waiting' })
           if (!row || row.stage === zone.stage || pending[row.id]) return
           if (zone.needsReason) setLostAsk(row)
           else moveTo(row, zone.key, zone.stage)
@@ -1255,6 +1263,7 @@ export default function Pipeline({ biz }) {
           }}
         />
       )}
+      {parkAsk && <ParkSheet row={parkAsk.row} mode={parkAsk.mode} onClose={() => setParkAsk(null)} />}
       {lostAsk && (
         <PickSheet
           title="Why is this lead lost?"

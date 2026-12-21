@@ -34,6 +34,8 @@ export const SAVED_LISTS = [
   { key: 'quiet', label: 'Going quiet' },
   { key: 'past_clients', label: 'Past clients' },
   { key: 'drafts', label: 'Drafts' },
+  { key: 'credit_repair', label: 'Credit repair' },
+  { key: 'waiting', label: 'Waiting' },
 ]
 
 // On the call cadence, and which try: an attempt is its step; "move to
@@ -150,18 +152,25 @@ const PROMOTED = new Set(['reached_out', 'overdue'])
 // drafts: waiting bot_drafts; replies: the Replies plan's rows ({ id,
 // contact_id, business_id, name, email, at, why }); picks: today's pending
 // opportunity_picks; quiet: quietDeals() rows with name and phone merged in;
+// parked: leadDetails.parkedItems() rows (credit repair check-ons and
+// Waiting), pushed last; a due check-on for someone already on the queue as a
+// call is left out there (one row per person).
 // badNumbers: contact ids whose number is flagged bad. Their calls are left
 // out, except a row for someone who just called in (their line works).
 // One row per key: the first pushed (highest group) wins. Inputs are not
 // changed. Any input may be null.
-export function queueItems({ lists, queue, drafts, replies, picks, quiet, badNumbers, now = Date.now() } = {}) {
+export function queueItems({ lists, queue, drafts, replies, picks, quiet, parked, badNumbers, now = Date.now() } = {}) {
   const today0 = startOfDay(now)
   const bad = badNumbers || new Set()
+  // Waiting (Release 1 #10): no calls to them until their date, unless they
+  // replied.
+  const waiting = new Set((parked || []).filter((p) => p.list === 'waiting').map((p) => p.contactId))
   const out = []
   const seen = new Set()
   const push = (it) => {
     if (!it || seen.has(it.key)) return
     if (it.kind === 'call' && it.group !== 'replied' && it.contactId && bad.has(it.contactId)) return
+    if (it.kind === 'call' && it.group !== 'replied' && it.list !== 'waiting' && waiting.has(it.contactId)) return
     seen.add(it.key)
     out.push(it)
   }
@@ -254,6 +263,10 @@ export function queueItems({ lists, queue, drafts, replies, picks, quiet, badNum
       src: q,
     })
   }
+  for (const p of parked || []) {
+    if (!p.onlyIn && called.has(p.contactId)) push({ ...p, onlyIn: p.list })
+    else push(p)
+  }
   return out
 }
 
@@ -279,6 +292,7 @@ function compare(a, b) {
 export function inList(item, list) {
   if (!list) return !item.onlyIn
   if (list === 'quiet') return item.onlyIn === 'quiet'
+  if (list === 'credit_repair' || list === 'waiting') return item.list === list
   if (item.onlyIn) return false
   if (list === 'calls') return (item.kind === 'call' || item.kind === 'reply') && item.list === 'calls'
   if (list === 'files') return item.kind === 'file'
