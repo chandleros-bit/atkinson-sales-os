@@ -8,6 +8,8 @@ import NewTaskDialog from './NewTaskDialog'
 import NewLeadDialog from './NewLeadDialog'
 import PersonSheet from './PersonSheet'
 import { openLogVisit } from './LogVisitHost'
+import { openLogActivity } from './LogActivityHost'
+import { usePointsFlag } from '../lib/activityLogs'
 import QuickAddMenu from './QuickAddMenu'
 import { openSearch } from './SearchPalette'
 import { useWritebackFlags, useSettingFlags } from '../lib/writeback'
@@ -25,6 +27,7 @@ export default function NewMenu({ onBeforePick }) {
   // New lead needs both switches on for a book.
   const writeback = useWritebackFlags()
   const createLead = useSettingFlags('create_lead_enabled')
+  const pointsOn = usePointsFlag()
   const leadBooks = assistant ? [] : ['bay', 'mpg'].filter((b) => writeback[b] === true && createLead[b] === true)
 
   return (
@@ -33,6 +36,7 @@ export default function NewMenu({ onBeforePick }) {
         showLead={leadBooks.length > 0}
         hide={assistant ? ['call'] : []}
         showVisit={!assistant && biz !== 'bay'}
+        showActivity={!assistant && pointsOn && biz !== 'mpg'}
         onPick={(kind) => {
           if (kind === 'task') return setNewTaskOpen(true)
           if (kind === 'lead') return setNewLeadOpen(true)
@@ -42,6 +46,10 @@ export default function NewMenu({ onBeforePick }) {
           if (kind === 'visit') {
             onBeforePick?.()
             return openLogVisit()
+          }
+          if (kind === 'activity') {
+            onBeforePick?.()
+            return openLogActivity()
           }
           onBeforePick?.()
           openSearch({ pick: kind })

@@ -3,6 +3,7 @@
 // daily digest's Up next and Open tasks. Today stays as it is at /today.
 // The points ring, streak, goals, effort chart and the other digest sections
 // arrive with their own milestones (M1-M4); none of them show until then.
+// Release 1 #8 adds the Daily progress ring and the Streak (Bayway points).
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
@@ -17,6 +18,9 @@ import { urgentCount } from '../lib/priorityQueue'
 import { useTodayEvents, todayWindow } from '../lib/useTodayEvents'
 import { greetingFor, dateLineFor, upNext, dueTasks, openTodayLabel } from '../lib/homeDigest'
 import { friendlyError } from '../lib/friendlyError'
+import { usePoints } from '../lib/activityLogs'
+import { centralDay } from '../lib/points'
+import { DailyProgress, Streak } from '../components/PointsCards'
 import PageHeader from '../components/PageHeader'
 import PersonLink from '../components/PersonLink'
 import { openPerson } from '../components/PersonSheet'
@@ -74,6 +78,7 @@ export default function Home() {
   const left = urgentCount(queue)
   const events = useTodayEvents()
   const tasks = useDueTasks()
+  const points = usePoints()
   const now = Date.now()
 
   const next = useMemo(() => upNext(todayEvents(events.rows.filter((e) => matches(sourceToBiz(e.source_account))), now), now), [events.rows, matches, now])
@@ -90,6 +95,13 @@ export default function Home() {
           </Link>
         }
       />
+
+      {points.on && !points.loading && !points.error && (
+        <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))' }}>
+          <DailyProgress days={points.days} today={centralDay(now)} mpgOnly={biz === 'mpg'} />
+          <Streak days={points.days} today={centralDay(now)} />
+        </div>
+      )}
 
       <section data-digest-card className="cc-card flex flex-col gap-4 p-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
