@@ -26,6 +26,8 @@ const EVENTS = [
 ]
 let biz = 'all'
 let queue = []
+const NO_OCCASIONS = { loading: false, error: null, birthdays: [], anniversaries: [], birthdaysOnFile: 0 }
+let occasions = NO_OCCASIONS
 let points = { on: false, days: new Map(), loading: false, error: null }
 
 function query(table) {
@@ -44,6 +46,7 @@ vi.mock('../lib/usePriorityQueue', () => ({ usePriorityQueue: () => ({ queue }) 
 vi.mock('../lib/useTodayEvents', async (orig) => ({ ...(await orig()), useTodayEvents: () => ({ rows: EVENTS, loading: false, error: null }) }))
 vi.mock('../lib/calendar', async (orig) => ({ ...(await orig()), sourceToBiz: (s) => (s === 'mpg' ? 'mpg' : 'bay') }))
 vi.mock('../lib/activityLogs', () => ({ usePoints: () => points }))
+vi.mock('../lib/occasionsData', () => ({ useOccasions: () => occasions }))
 vi.mock('../components/PersonSheet', () => ({ openPerson: () => {} }))
 vi.mock('../components/PageHeader', () => ({
   default: ({ eyebrow, title, actions }) => <header><span data-eyebrow>{eyebrow}</span><h1>{title}</h1>{actions}</header>,
@@ -63,6 +66,7 @@ beforeEach(() => {
   document.body.innerHTML = ''
   biz = 'all'
   queue = []
+  occasions = NO_OCCASIONS
   points = { on: false, days: new Map(), loading: false, error: null }
 })
 
@@ -112,6 +116,26 @@ describe('Home', () => {
     await render()
     expect(host.querySelector('[data-daily-progress]').textContent).toContain('Points track Bayway work only.')
     expect(host.querySelector('[data-daily-progress] svg')).toBeNull()
+  })
+
+  it('lists birthdays and anniversaries, opens the rest, and says why when empty', async () => {
+    const row = (kind, i, o = {}) => ({ key: `${kind}:${i}`, contactId: `p${i}`, name: `Person ${i}`, kind, on: '2026-12-16', inDays: 0, years: i, handled: false, ...o })
+    occasions = { ...NO_OCCASIONS, anniversaries: [row('anniversary', 1, { handled: true }), row('anniversary', 2), row('anniversary', 3), row('anniversary', 4)] }
+    await render()
+    const section = () => host.querySelector('[data-digest="anniversaries"]')
+    expect(section().querySelectorAll('[data-occasion]')).toHaveLength(3)
+    expect(section().textContent).toContain('1 year since closing · Reached out today')
+    const all = [...section().querySelectorAll('button')].find((b) => b.textContent === 'All 4')
+    await act(async () => all.click())
+    expect(section().querySelectorAll('[data-occasion]')).toHaveLength(4)
+    expect(host.querySelector('[data-digest="birthdays"]').textContent).toContain('No birthdays on file yet')
+
+    occasions = { ...NO_OCCASIONS, birthdaysOnFile: 5 }
+    await render()
+    expect(host.querySelector('[data-digest="birthdays"]').textContent).toContain('None this week.')
+    biz = 'mpg'
+    await render()
+    expect(host.querySelector('[data-digest="birthdays"]').textContent).toContain('Tracked for Bayway only.')
   })
 
   it('hides the cards when points are off', async () => {

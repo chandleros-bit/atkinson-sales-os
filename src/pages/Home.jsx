@@ -4,6 +4,7 @@
 // The points ring, streak, goals, effort chart and the other digest sections
 // arrive with their own milestones (M1-M4); none of them show until then.
 // Release 1 #8 adds the Daily progress ring and the Streak (Bayway points).
+// M3 adds Birthdays and Anniversaries (Bayway), today through 7 days.
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
@@ -19,6 +20,8 @@ import { useTodayEvents, todayWindow } from '../lib/useTodayEvents'
 import { greetingFor, dateLineFor, upNext, dueTasks, openTodayLabel } from '../lib/homeDigest'
 import { friendlyError } from '../lib/friendlyError'
 import { usePoints } from '../lib/activityLogs'
+import { useOccasions } from '../lib/occasionsData'
+import { occasionDetail, whenLabel } from '../lib/occasions'
 import { centralDay } from '../lib/points'
 import { DailyProgress, Streak } from '../components/PointsCards'
 import PageHeader from '../components/PageHeader'
@@ -71,6 +74,35 @@ function Section({ title, link, children, name }) {
 const LINK = 'text-body font-semibold text-[color:var(--chrome)] hover:underline'
 const Empty = ({ children }) => <p className="py-1 text-body text-muted">{children}</p>
 
+// Birthdays or Anniversaries: three rows, then All N opens the rest in place.
+function Occasions({ name, title, rows, state, mpgOnly, empty }) {
+  const [all, setAll] = useState(false)
+  const shown = all ? rows : rows.slice(0, 3)
+  const more = !mpgOnly && rows.length > 3 && (
+    <button type="button" aria-expanded={all} onClick={() => setAll((v) => !v)} className={LINK}>
+      {all ? 'Show fewer' : `All ${rows.length}`}
+    </button>
+  )
+  return (
+    <Section name={name} title={title} link={more || null}>
+      {mpgOnly ? <Empty>Tracked for Bayway only.</Empty>
+        : state.loading ? <Empty>Loading…</Empty>
+        : state.error ? <Empty>Couldn&apos;t load {title.toLowerCase()}.</Empty>
+        : !rows.length ? <Empty>{empty}</Empty>
+        : shown.map((o) => (
+          <div key={o.key} data-occasion={o.kind} className="flex items-center gap-3 py-1">
+            <span className="w-[68px] flex-none whitespace-nowrap text-body font-semibold first-letter:uppercase">{whenLabel(o)}</span>
+            <span className="w-[3px] flex-none self-stretch rounded-full" style={{ background: 'var(--bay)' }} />
+            <div className="min-w-0 flex-1">
+              <PersonLink id={o.contactId} className="block max-w-full truncate text-body font-semibold">{o.name}</PersonLink>
+              <div className="truncate text-caption text-muted">{[occasionDetail(o), o.handled && 'Reached out today'].filter(Boolean).join(' · ')}</div>
+            </div>
+          </div>
+        ))}
+    </Section>
+  )
+}
+
 export default function Home() {
   const me = firstWord(useAuth()?.userName)
   const { biz, matches } = useBusiness()
@@ -79,6 +111,7 @@ export default function Home() {
   const events = useTodayEvents()
   const tasks = useDueTasks()
   const points = usePoints()
+  const occasions = useOccasions({ enabled: biz !== 'mpg' })
   const now = Date.now()
 
   const next = useMemo(() => upNext(todayEvents(events.rows.filter((e) => matches(sourceToBiz(e.source_account))), now), now), [events.rows, matches, now])
@@ -108,7 +141,7 @@ export default function Home() {
           <h2 className="text-lead font-semibold tracking-[-0.2px]">Daily digest</h2>
           <span className="text-caption text-dim">Also in your 7:30 briefing email</span>
         </div>
-        {/* Two sections until the rest of the digest arrives (M1-M4), then three columns. */}
+        {/* Four sections until the rest of the digest arrives, then three columns. */}
         <div className="grid grid-cols-1 gap-x-8 gap-y-5 md:grid-cols-2">
           <Section name="up-next" title="Up next" link={<Link to="/calendar" className={LINK}>Calendar →</Link>}>
             {events.loading && <Empty>Loading…</Empty>}
@@ -145,6 +178,10 @@ export default function Home() {
               </div>
             ))}
           </Section>
+
+          <Occasions name="birthdays" title="Birthdays" rows={occasions.birthdays} state={occasions} mpgOnly={biz === 'mpg'}
+            empty={occasions.birthdaysOnFile ? 'None this week.' : "No birthdays on file yet. Add one on a person's page."} />
+          <Occasions name="anniversaries" title="Anniversaries" rows={occasions.anniversaries} state={occasions} mpgOnly={biz === 'mpg'} empty="None this week." />
         </div>
       </section>
     </div>

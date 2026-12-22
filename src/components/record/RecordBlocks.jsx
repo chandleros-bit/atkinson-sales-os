@@ -14,6 +14,7 @@ import { smsHref } from '../../lib/dialTexts'
 import { TEMP_LABEL } from '../../lib/leadRatings'
 import { docsReminderText } from '../../lib/recordState'
 import { zohoValue } from '../../lib/recordFacts'
+import { birthdayText, chipText } from '../../lib/occasions'
 
 const BIZ = {
   bay: { soft: 'var(--bay-soft)', line: 'var(--bay-line)', ink: 'var(--bay-ink)', fill: 'var(--bay)' },
@@ -45,7 +46,7 @@ export function Card({ title, children, className = '', ...rest }) {
 // state is unknown rather than absent. heading: 'h1' on a page, 'h2' in the
 // side panel. links: extra links for the phone and email line (the CRM link,
 // Log visit), kept out of the fixed action row.
-export function RecordHeader({ person, biz, subtitle, stageChip, rating, health, bot, botFailed, role, onMove, moveTargets, phone, heading = 'h1', headingId, links }) {
+export function RecordHeader({ person, biz, subtitle, stageChip, rating, health, bot, botFailed, role, onMove, moveTargets, phone, heading = 'h1', headingId, links, occasions = [] }) {
   const c = BIZ[biz] || BIZ.bay
   const Name = heading === 'h2' ? 'h2' : 'h1'
   const [moving, setMoving] = useState(false)
@@ -118,6 +119,11 @@ export function RecordHeader({ person, biz, subtitle, stageChip, rating, health,
             Couldn't check the bot
           </span>
         ) : null}
+        {occasions.map((o) => (
+          <span key={o.key} data-occasion-chip={o.kind} className="rounded-full border border-line2 px-3 py-1 text-caption font-semibold">
+            {chipText(o)}
+          </span>
+        ))}
       </div>
       <div className="flex flex-wrap gap-2" data-actions>
         <a
@@ -405,6 +411,71 @@ export function FactsBlock({ facts, onSave, readOnly, failed }) {
 // The lead form's first note (Bayway, no Arive file yet): the scenario the
 // lead asked about (Credit, Loan type, State, Amount), or a short snippet when
 // the note has no labelled facts. lead: loanView({ firstNote }) from contactCard.
+// Bayway, owner only: the birthday (typed in, kept in Sales OS only) and the
+// closing date the anniversary runs from. dates: useContactDates().
+export function KeyDatesBlock({ dates }) {
+  const saved = birthdayText(dates.birthday)
+  const [draft, setDraft] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(null)
+  const save = async () => {
+    if (busy || draft == null) return
+    if (draft.trim() === saved) {
+      setError(null)
+      return setDraft(null)
+    }
+    setBusy(true)
+    let err
+    try {
+      err = await dates.save(draft)
+    } catch (e) {
+      err = `Not saved: ${e?.message || 'something went wrong'}`
+    }
+    setBusy(false)
+    setError(err)
+  }
+  // What was typed stays on screen until the saved date loads, then shows as stored.
+  useEffect(() => setDraft(null), [saved])
+  const closed = dates.closedOn && new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' }).format(new Date(`${dates.closedOn}T00:00:00Z`))
+  return (
+    <Card title="Key dates" data-key-dates>
+      {dates.error ? (
+        <Failed block="key-dates" />
+      ) : (
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
+          <div className="min-w-0">
+            <dt className="text-caption text-dim">Birthday</dt>
+            <dd className="mt-0.5 text-lead">
+              <input
+                data-birthday
+                aria-label="Birthday"
+                aria-describedby={error ? 'birthday-error' : undefined}
+                aria-busy={busy ? 'true' : undefined}
+                disabled={busy || dates.loading}
+                value={draft ?? saved}
+                placeholder="3/14 or 3/14/1985"
+                onChange={(e) => setDraft(e.target.value)}
+                onBlur={save}
+                onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+                className="w-full rounded-lg border border-line2 bg-panel px-2 py-1.5 text-body"
+              />
+              {error && (
+                <div id="birthday-error" role="alert" className="mt-1 text-caption text-neg-ink">
+                  {error}
+                </div>
+              )}
+            </dd>
+          </div>
+          <div className="min-w-0">
+            <dt className="text-caption text-dim">Last closing</dt>
+            <dd data-closed-on className="mt-0.5 text-lead">{closed || '—'}</dd>
+          </div>
+        </dl>
+      )}
+    </Card>
+  )
+}
+
 export function LeadFormBlock({ lead, failed }) {
   if (!failed && !lead?.facts?.length && !lead?.snippet) return null
   return (

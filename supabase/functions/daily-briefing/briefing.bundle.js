@@ -6,11 +6,11 @@ function dayKey(iso) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 function keyDaysBetween(a, b) {
-  const utc = (k) => {
+  const utc2 = (k) => {
     const [y, m, d] = k.split("-").map(Number);
     return Date.UTC(y, m - 1, d);
   };
-  return Math.round((utc(b) - utc(a)) / 864e5);
+  return Math.round((utc2(b) - utc2(a)) / 864e5);
 }
 function calendarDaysSince(from, now = Date.now()) {
   if (from == null || from === "") return null;
@@ -795,10 +795,10 @@ var MPG_SPRINT = {
 };
 function monthWindow(now = Date.now()) {
   const d = new Date(now);
-  const pad5 = (n2) => String(n2).padStart(2, "0");
-  const from = `${d.getFullYear()}-${pad5(d.getMonth() + 1)}-01`;
+  const pad6 = (n2) => String(n2).padStart(2, "0");
+  const from = `${d.getFullYear()}-${pad6(d.getMonth() + 1)}-01`;
   const n = new Date(d.getFullYear(), d.getMonth() + 1, 1);
-  const to = `${n.getFullYear()}-${pad5(n.getMonth() + 1)}-01`;
+  const to = `${n.getFullYear()}-${pad6(n.getMonth() + 1)}-01`;
   return { from, to };
 }
 function sprintWindow() {
@@ -1295,6 +1295,85 @@ function lockDetail(r) {
   return r.closesAfterLock ? `${when}, closing is after the lock (${r.closingOn})` : when;
 }
 
+// src/lib/occasions.js
+var DAY2 = 864e5;
+var WEEK_DAYS = 7;
+var SAME_CLOSING_DAYS = 60;
+var pad5 = (n) => String(n).padStart(2, "0");
+var utc = (key) => Date.parse(`${key}T00:00:00Z`);
+var between = (a, b) => Math.round((utc(b) - utc(a)) / DAY2);
+var isLeap = (y) => y % 4 === 0 && y % 100 !== 0 || y % 400 === 0;
+var dayOnly = (v) => /^\d{4}-\d{2}-\d{2}/.exec(String(v || ""))?.[0] || null;
+function nextOccurrence(baseKey, todayKey) {
+  const base = dayOnly(baseKey);
+  if (!base) return null;
+  const [y, m, d] = base.split("-").map(Number);
+  const inYear = (year) => `${year}-${pad5(m)}-${pad5(m === 2 && d === 29 && !isLeap(year) ? 28 : d)}`;
+  const thisYear = Number(todayKey.slice(0, 4));
+  let on = inYear(thisYear);
+  if (on < todayKey) on = inYear(thisYear + 1);
+  return { on, inDays: between(todayKey, on), years: Number(on.slice(0, 4)) - y };
+}
+async function loadOccasionSources(db, fetchAll, contactId = null) {
+  const only = (q, col) => contactId ? q.eq(col, contactId) : q;
+  const WHO = "contact:contacts(name, business_id, last_touch_at)";
+  const [closings, properties, loans, extras] = await Promise.all([
+    fetchAll(() => only(db.from("contacts").select("id, name, business_id, last_touch_at, closing:raw->>customCAClosingDate").eq("business_id", "bay").not("raw->>customCAClosingDate", "is", null).order("id"), "id")),
+    fetchAll(() => only(db.from("past_client_property").select(`contact_id, recording_date, ${WHO}`).not("recording_date", "is", null).order("contact_id"), "contact_id")),
+    fetchAll(() => only(db.from("loans").select(`id, contact_id, funded_on, ${WHO}`).eq("business_id", "bay").not("contact_id", "is", null).not("funded_on", "is", null).order("id"), "contact_id")),
+    fetchAll(() => only(db.from("contact_extras").select(`contact_id, birthday, birthday_has_year, ${WHO}`).not("birthday", "is", null).order("contact_id"), "contact_id")).catch(() => null)
+  ]);
+  return { closings, properties, loans, extras: extras || [], birthdaysReady: extras != null };
+}
+function peopleFrom({ closings, properties, loans, extras } = {}) {
+  const map = /* @__PURE__ */ new Map();
+  const person = (id, c) => {
+    if (!id || !c || c.business_id && c.business_id !== "bay") return null;
+    if (!map.has(id)) map.set(id, { id, name: c.name || "(no name)", lastTouchAt: c.last_touch_at || null, closedOn: null, birthday: null });
+    return map.get(id);
+  };
+  const closed = (p, value) => {
+    const key = dayOnly(value);
+    if (!p || !key) return;
+    if (!p.closedOn || between(p.closedOn, key) > SAME_CLOSING_DAYS) p.closedOn = key;
+  };
+  for (const r of closings || []) closed(person(r.id, r), r.closing);
+  for (const r of properties || []) closed(person(r.contact_id, r.contact), r.recording_date);
+  for (const r of loans || []) closed(person(r.contact_id, r.contact), r.funded_on);
+  for (const r of extras || []) {
+    const p = person(r.contact_id, r.contact);
+    if (p && dayOnly(r.birthday)) p.birthday = { birthday: dayOnly(r.birthday), birthday_has_year: r.birthday_has_year !== false };
+  }
+  return map;
+}
+function upcomingOccasions(sources, { now = Date.now(), days = WEEK_DAYS } = {}) {
+  const today = chicagoDateKey(now);
+  const out = [];
+  for (const p of peopleFrom(sources).values()) {
+    const touchedToday = !!p.lastTouchAt && chicagoDateKey(new Date(p.lastTouchAt).getTime()) === today;
+    const add = (kind, base, hasYear) => {
+      const n = nextOccurrence(base, today);
+      if (!n || n.inDays > days) return;
+      if (kind === "anniversary" && n.years < 1) return;
+      out.push({ key: `${kind}:${p.id}`, contactId: p.id, name: p.name, kind, on: n.on, inDays: n.inDays, years: hasYear ? n.years : null, handled: n.inDays === 0 && touchedToday });
+    };
+    if (p.birthday) add("birthday", p.birthday.birthday, p.birthday.birthday_has_year);
+    if (p.closedOn) add("anniversary", p.closedOn, true);
+  }
+  return out.sort((a, b) => a.inDays - b.inDays || Number(a.handled) - Number(b.handled) || a.name.localeCompare(b.name));
+}
+function briefingOccasions(sources, now = Date.now()) {
+  return upcomingOccasions(sources, { now, days: chicagoParts(now).weekday === 5 ? 2 : 0 });
+}
+function whenLabel(o) {
+  if (o.inDays === 0) return "today";
+  if (o.inDays === 1) return "tomorrow";
+  const opts = o.inDays < 7 ? { weekday: "short" } : { month: "short", day: "numeric" };
+  return new Intl.DateTimeFormat("en-US", { timeZone: "UTC", ...opts }).format(new Date(utc(o.on)));
+}
+var yearsText = (n) => `${n} ${n === 1 ? "year" : "years"}`;
+var occasionDetail = (o) => o.kind === "anniversary" ? `${yearsText(o.years)} since closing` : o.years ? `turns ${o.years}` : "";
+
 // src/lib/briefing.js
 var PARTNER_DUE_LABEL = { follow_up: "Follow up", invite: "Invite", book_1on1: "Book a one-to-one" };
 function marketLines(note) {
@@ -1407,7 +1486,9 @@ function buildOwnerBriefing(data, now = Date.now()) {
       meetings,
       closings: list(closingRows, (l) => ({ name: l.borrower_name || "(no name)", date: l.firm_closing_on })),
       // Rate locks expiring in 10 days or expired without funding (locks.js).
-      locks: list(locksExpiring(data.loans, now), (r) => ({ name: r.name, detail: lockDetail(r), alert: r.expired || r.daysLeft <= 2 || r.closesAfterLock }))
+      locks: list(locksExpiring(data.loans, now), (r) => ({ name: r.name, detail: lockDetail(r), alert: r.expired || r.daysLeft <= 2 || r.closesAfterLock })),
+      // Birthdays and closing anniversaries (occasions.js); Friday covers the weekend.
+      occasions: list(data.occasions ? briefingOccasions(data.occasions, now) : [], (o) => ({ name: o.name, kind: o.kind, when: whenLabel(o), detail: occasionDetail(o) }))
     },
     callFirst,
     // Database Opportunity Agent: today's past-client picks (opportunity_picks).
@@ -1503,6 +1584,8 @@ var REASON = {
   REFI_YELLOW: "refi: yellow"
 };
 var STATUS = { hit: "hit", pace: "on pace", behind: "behind" };
+var OCCASION = { birthday: "Birthday", anniversary: "Anniversary" };
+var occasionText = (o) => `${OCCASION[o.kind]}: ${o.name}${o.detail ? ` (${o.detail})` : ""}`;
 var goalFmt = (g) => (v) => g.unit === "currency" ? money(v) : Math.round(Number(v) || 0);
 var C = { text: "#101828", muted: "#667085", line: "#e4e7ec", head: "#f2f4f7", link: "#1d4ed8", red: "#b42318" };
 var PILL = { hit: ["#ecfdf3", "#067647"], pace: ["#fffaeb", "#b54708"], behind: ["#fef3f2", "#b42318"] };
@@ -1545,7 +1628,9 @@ function renderOwnerBriefing(m, { appUrl }) {
   const today = [
     ...m.today.meetings.length ? m.today.meetings.map((e) => `${timeLabel(e.time)} \xB7 ${e.title} (${BOOK[e.book]})`) : ["No meetings today"],
     ...m.today.closings.count ? [`Closing this week (${m.today.closings.count}): ${m.today.closings.top.map((c) => `${c.name} ${dayLabel(c.date)}`).join(", ")}`] : [],
-    ...(m.today.locks?.top || []).map((l) => `Lock: ${l.name} ${l.detail}`)
+    ...(m.today.locks?.top || []).map((l) => `Lock: ${l.name} ${l.detail}`),
+    ...(m.today.occasions?.top || []).map((o) => `${occasionText(o)} ${o.when}`),
+    ...m.today.occasions?.count > m.today.occasions?.top.length ? [`+${m.today.occasions.count - m.today.occasions.top.length} more birthdays and anniversaries`] : []
   ];
   const cf = m.callFirst;
   const callFirst = [
@@ -1617,9 +1702,9 @@ Open the dashboard: ${url("/")}
     [{ label: "Day", width: "28%" }, { label: "Calls", align: "right" }, { label: "Connects", align: "right" }, { label: "New apps", align: "right" }, { label: "Texts", align: "right" }],
     [{ cells: [esc(s.label || "Yesterday"), esc(s.calls), esc(s.connects), esc(s.applications), esc(s.texts)] }]
   );
-  const todayRows = m.today.meetings.map((e) => ({ cells: [esc(timeLabel(e.time)), esc(e.title), esc(BOOK[e.book] || "")] })).concat(blockRows(m.today.closings, (c) => [esc(dayLabel(c.date)), esc(`Closing: ${c.name}`), "Bayway"])).concat(blockRows(m.today.locks || { count: 0, top: [] }, (l) => [esc(l.alert ? "Act now" : "This week"), esc(`Lock: ${l.name} ${l.detail}`), "Bayway"], (l) => l.alert));
+  const todayRows = m.today.meetings.map((e) => ({ cells: [esc(timeLabel(e.time)), esc(e.title), esc(BOOK[e.book] || "")] })).concat(blockRows(m.today.closings, (c) => [esc(dayLabel(c.date)), esc(`Closing: ${c.name}`), "Bayway"])).concat(blockRows(m.today.locks || { count: 0, top: [] }, (l) => [esc(l.alert ? "Act now" : "This week"), esc(`Lock: ${l.name} ${l.detail}`), "Bayway"], (l) => l.alert)).concat(blockRows(m.today.occasions || { count: 0, top: [] }, (o) => [esc(o.when[0].toUpperCase() + o.when.slice(1)), esc(occasionText(o)), "Bayway"]));
   const todayTable = table(
-    [{ label: "When", width: "20%" }, { label: "Meeting, closing or lock" }, { label: "Book", width: "16%" }],
+    [{ label: "When", width: "20%" }, { label: "Meeting, closing, lock or occasion" }, { label: "Book", width: "16%" }],
     todayRows.length ? todayRows : [{ note: "No meetings or closings today" }]
   );
   const person = (why) => (p) => [esc(p.name), esc(why), esc(p.detail || ""), esc(BOOK[p.book] || "")];
@@ -1749,6 +1834,7 @@ export {
   chicagoDateKey,
   chicagoDayRangeUtc,
   chicagoParts,
+  loadOccasionSources,
   previousBusinessDayRangeUtc,
   renderAssistantBriefing,
   renderOwnerBriefing,

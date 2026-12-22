@@ -260,3 +260,13 @@ describe("last night's wrap", () => {
     expect(wrapLines({ day: '2026-11-27', closed_at: '2026-11-27T23:00:00Z', wrap: { closed } }, MON).rolled).toBe(4)
   })
 })
+
+describe('occasions', () => {
+  it("adds today's birthdays and anniversaries, none when they couldn't be read", () => {
+    const occasions = { closings: [{ id: 'a', name: 'Pat Example', business_id: 'bay', closing: '2024-11-04' }, { id: 'b', name: 'Lee Sample', business_id: 'bay', closing: '2024-11-05' }], properties: [], loans: [], extras: [] }
+    expect(buildOwnerBriefing({ ...base(), occasions }, NOW).today.occasions).toEqual({
+      count: 1, top: [{ name: 'Pat Example', kind: 'anniversary', when: 'today', detail: '2 years since closing' }],
+    })
+    expect(buildOwnerBriefing({ ...base(), occasions: null }, NOW).today.occasions.count).toBe(0)
+  })
+})

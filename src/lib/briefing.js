@@ -12,6 +12,7 @@ import { syncHealth } from './syncHealth'
 import { yesterdayScorecard, needPerDay } from './briefingScorecard'
 import { withRatings } from './leadRatings'
 import { locksExpiring, lockDetail } from './locks'
+import { briefingOccasions, occasionDetail, whenLabel } from './occasions'
 
 const PARTNER_DUE_LABEL = { follow_up: 'Follow up', invite: 'Invite', book_1on1: 'Book a one-to-one' }
 
@@ -167,6 +168,8 @@ export function buildOwnerBriefing(data, now = Date.now()) {
       closings: list(closingRows, (l) => ({ name: l.borrower_name || '(no name)', date: l.firm_closing_on })),
       // Rate locks expiring in 10 days or expired without funding (locks.js).
       locks: list(locksExpiring(data.loans, now), (r) => ({ name: r.name, detail: lockDetail(r), alert: r.expired || r.daysLeft <= 2 || r.closesAfterLock })),
+      // Birthdays and closing anniversaries (occasions.js); Friday covers the weekend.
+      occasions: list(data.occasions ? briefingOccasions(data.occasions, now) : [], (o) => ({ name: o.name, kind: o.kind, when: whenLabel(o), detail: occasionDetail(o) })),
     },
     callFirst,
     // Database Opportunity Agent: today's past-client picks (opportunity_picks).

@@ -20,7 +20,7 @@ import { denyUnlessCron, safeEqual } from '../_shared/cron-auth.ts'
 import { sendGmail } from '../_shared/gmail-smtp.ts'
 import {
   buildOwnerBriefing, renderOwnerBriefing, buildAssistantBriefing, renderAssistantBriefing,
-  shouldSend, chicagoDayRangeUtc, previousBusinessDayRangeUtc, chicagoDateKey, CORE_SOURCES,
+  shouldSend, chicagoDayRangeUtc, previousBusinessDayRangeUtc, chicagoDateKey, CORE_SOURCES, loadOccasionSources,
 } from './briefing.bundle.js'
 import { serveMonitored } from '../_shared/monitor.ts'
 
@@ -99,6 +99,9 @@ async function ownerMail(db, cfg, now, ownerId) {
     .select('kind, name, detail')
     .limit(200)
     .then(({ data, error }) => (error ? [] : data || []), () => [])
+  // Birthdays and closing anniversaries (occasions.js; birthdays need migration
+  // 0103). Never fatal.
+  const occasions = await loadOccasionSources(db, fetchAll).catch(() => null)
   // This week's focus from the Growth bot (migration 0071). Never fatal.
   const todayKey = chicagoDateKey(now)
   const dow = new Date(`${todayKey}T12:00:00Z`).getUTCDay()
@@ -137,7 +140,7 @@ async function ownerMail(db, cfg, now, ownerId) {
   )
   const model = buildOwnerBriefing({
     rules, targets, rates, forecastSettings, metrics, mpgMetricRows, deals, activities, yesterdayActivities, pipeline, loans, ratings, signals, dialRows,
-    dialSkips: dialSkips.map((r) => r.contact_id), mpgTasks, workItems: flatWorkItems(workItems), events, syncLatest, pastClientPicks, draftsWaiting, partnersDue, focusItems, marketNote, lastWrap,
+    dialSkips: dialSkips.map((r) => r.contact_id), mpgTasks, workItems: flatWorkItems(workItems), events, syncLatest, pastClientPicks, draftsWaiting, partnersDue, focusItems, marketNote, lastWrap, occasions,
   }, now)
   return renderOwnerBriefing(model, { appUrl: cfg.app_url || APP_URL })
 }

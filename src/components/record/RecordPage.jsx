@@ -17,6 +17,7 @@ import { useLeadRatings } from '../../lib/useLeadRatings'
 import { usePriorityRules } from '../../lib/usePriorityQueue'
 import { useBorrowerDocs } from '../../lib/useBorrowerDocs'
 import { useLoanAgents } from '../../lib/loanAgents'
+import { useContactDates } from '../../lib/occasionsData'
 import { docRows } from '../../lib/docChecklist'
 import { factsFor } from '../../lib/recordFacts'
 import { loanView } from '../../lib/contactCard'
@@ -34,7 +35,7 @@ import { Loading, SkeletonLines } from '../ui/Skeleton'
 import OutcomeSheet from '../OutcomeSheet'
 import LogVisitDialog from '../LogVisitDialog'
 import { UpcomingEvents } from '../ScheduleEvent'
-import { RecordHeader, NextStepCard, StageTrack, FactsBlock, LeadFormBlock, PeopleBlock, DocsBlock, WhereItStands } from './RecordBlocks'
+import { RecordHeader, NextStepCard, StageTrack, FactsBlock, KeyDatesBlock, LeadFormBlock, PeopleBlock, DocsBlock, WhereItStands } from './RecordBlocks'
 import { Timeline, CommandBox } from './RecordTimeline'
 
 const BOOK = { bay: 'Bayway', mpg: 'MPG' }
@@ -89,6 +90,8 @@ export default function RecordPage({ id, layout = 'panel', onClose, onExpand, he
   const biz = ready ? rec.person.business_id : null
   const docs = useBorrowerDocs(biz === 'bay' ? id : null)
   const agents = useLoanAgents(biz === 'bay' ? [id] : [])
+  const showDates = biz === 'bay' && !limited
+  const dates = useContactDates(id, showDates)
   const [outcome, setOutcome] = useState(null)
   const [visitOpen, setVisitOpen] = useState(false)
   const [msg, setMsg] = useState(null)
@@ -219,6 +222,7 @@ export default function RecordPage({ id, layout = 'panel', onClose, onExpand, he
       heading={layout === 'panel' ? 'h2' : 'h1'}
       headingId={headingId}
       links={links}
+      occasions={showDates ? dates.chips : []}
     />
   )
   // Always in the page (a live region), but out of the layout while empty.
@@ -243,6 +247,8 @@ export default function RecordPage({ id, layout = 'panel', onClose, onExpand, he
   const quietLine = quiet ? `Quiet limit for this stage: ${quiet.limit} days. Last touch ${ago(quiet.daysSinceTouch)}.` : null
   const stageBlock = <StageTrack track={track} biz={biz} quietLine={layout === 'full' ? quietLine : null} failed={failedPart('board')} />
   const factsBlock = <FactsBlock facts={facts} onSave={saveFact} readOnly={limited} failed={factsFailed} />
+  // Keyed by person: a half-typed birthday never carries over to the next one.
+  const datesBlock = showDates ? <KeyDatesBlock key={id} dates={dates} /> : null
   // Bayway before an Arive file: the lead form's scenario, under Facts.
   const leadBlock = biz === 'bay' && facts.mode !== 'arive' ? <LeadFormBlock lead={loanView({ firstNote: rec.firstNote })} failed={failedPart('firstNote')} /> : null
   const peopleBlock = <PeopleBlock people={peopleFor({ biz, loan: rec.loan, agents: agents.byContact.get(id), raw: rec.raw, name: person.name })} failed={peopleFailed} />
@@ -279,6 +285,7 @@ export default function RecordPage({ id, layout = 'panel', onClose, onExpand, he
         <div className="grid gap-5 lg:grid-cols-[360px_minmax(0,1fr)]">
           <div className="flex flex-col gap-4">
             {factsBlock}
+            {datesBlock}
             {leadBlock}
             {stageBlock}
             {docsBlock}
@@ -305,6 +312,7 @@ export default function RecordPage({ id, layout = 'panel', onClose, onExpand, he
       {upcoming}
       {stageBlock}
       {factsBlock}
+      {datesBlock}
       {leadBlock}
       {peopleBlock}
       {docsBlock}
