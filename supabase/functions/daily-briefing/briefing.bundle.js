@@ -1200,8 +1200,8 @@ function chicagoParts(now = Date.now()) {
   return { dateKey: `${p.year}-${p.month}-${p.day}`, hour: Number(p.hour), minute: Number(p.minute), weekday: WEEKDAY[p.weekday] };
 }
 function shouldSend(now = Date.now()) {
-  const { hour, weekday } = chicagoParts(now);
-  return weekday >= 1 && weekday <= 5 && (hour === 7 || hour === 8);
+  const { hour, weekday: weekday2 } = chicagoParts(now);
+  return weekday2 >= 1 && weekday2 <= 5 && (hour === 7 || hour === 8);
 }
 function offsetMinutes(t) {
   const p = parts(t);
@@ -1293,6 +1293,123 @@ function locksExpiring(loans, now = Date.now()) {
 function lockDetail(r) {
   const when = r.expired ? `expired ${-r.daysLeft} day${r.daysLeft === -1 ? "" : "s"} ago` : r.daysLeft === 0 ? "expires today" : `expires in ${r.daysLeft} day${r.daysLeft === 1 ? "" : "s"}`;
   return r.closesAfterLock ? `${when}, closing is after the lock (${r.closingOn})` : when;
+}
+
+// src/lib/points.js
+var DAILY_GOAL = 100;
+var FITNESS_CAP = 16;
+var LOG_KINDS = [
+  { key: "face_to_face", label: "Face-to-face", bucket: "in_person", points: 12, contact: true },
+  { key: "event_self_hosted", label: "Hosted event", bucket: "in_person", points: 20, contact: false },
+  { key: "event_partner_hosted", label: "Partner event", bucket: "in_person", points: 10, contact: true },
+  { key: "open_house_sponsored", label: "Sponsored open house", bucket: "in_person", points: 20, contact: true },
+  { key: "open_house_stop_by", label: "Open house stop-by", bucket: "in_person", points: 10, contact: true },
+  { key: "thank_you_card", label: "Thank-you card", bucket: "conversation", points: 4, contact: true },
+  { key: "social_post", label: "Social post", bucket: "social", points: 4, contact: false },
+  { key: "social_dm", label: "Social DM", bucket: "social", points: 2, contact: true },
+  { key: "workout", label: "Workout", bucket: "fitness", points: null, contact: false }
+];
+var LOG_KIND = new Map(LOG_KINDS.map((k) => [k.key, k]));
+var WORKOUT_POINTS = { 30: 4, 45: 6, 60: 8 };
+var CALL_OUTCOME = {
+  "no answer": "no_answer",
+  "left message": "no_answer",
+  busy: "no_answer",
+  interested: "conversation",
+  "not interested": "conversation",
+  talked: "conversation",
+  "meeting set": "meeting_scheduled",
+  "bad number": "bad_number"
+};
+var CALL_POINTS = { no_answer: 1, conversation: 8, meeting_scheduled: 10, bad_number: 0 };
+var TZ2 = "America/Chicago";
+var DAY_FMT = new Intl.DateTimeFormat("en-CA", { timeZone: TZ2, year: "numeric", month: "2-digit", day: "2-digit" });
+var centralDay = (at) => DAY_FMT.format(at instanceof Date ? at : new Date(at));
+function scoreActivity(a) {
+  if (!a || a.business_id !== "bay") return null;
+  if (a.type === "text") return { bucket: "conversation", kind: "text", outcome: null, points: 2 };
+  if (a.type !== "call") return null;
+  const raw = String(a.outcome ?? "").trim().toLowerCase();
+  const met = /^meeting set\b/i.test(String(a.notes ?? "").trim());
+  const outcome = met ? "meeting_scheduled" : CALL_OUTCOME[raw] || (!raw && a.direction === "inbound" ? "conversation" : "no_answer");
+  return { bucket: "conversation", kind: "phone", outcome, points: CALL_POINTS[outcome] };
+}
+function scoreLog(l) {
+  if (!l || (l.business_id ?? "bay") !== "bay") return null;
+  const k = LOG_KIND.get(l.kind);
+  if (!k) return null;
+  const points = l.kind === "workout" ? WORKOUT_POINTS[l.duration_band] ?? 0 : k.points;
+  return { bucket: k.bucket, kind: l.kind, outcome: null, points };
+}
+var emptyDay = () => ({ total: 0, buckets: { conversation: 0, in_person: 0, social: 0, fitness: 0 } });
+function dailyPoints({ activities = [], logs = [] }) {
+  const days = /* @__PURE__ */ new Map();
+  const add = (at, s) => {
+    if (!s || !at) return;
+    const d = centralDay(at);
+    if (!days.has(d)) days.set(d, emptyDay());
+    days.get(d).buckets[s.bucket] += s.points;
+  };
+  for (const a of activities) add(a.occurred_at, scoreActivity(a));
+  for (const l of logs) add(l.occurred_at, scoreLog(l));
+  for (const day of days.values()) {
+    day.buckets.fitness = Math.min(day.buckets.fitness, FITNESS_CAP);
+    day.total = Object.values(day.buckets).reduce((s, n) => s + n, 0);
+  }
+  return days;
+}
+var ymd = (y, m, d) => `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+var weekday = (key) => (/* @__PURE__ */ new Date(`${key}T12:00:00Z`)).getUTCDay();
+var nthWeekday = (y, m, wd, n) => {
+  const first = new Date(Date.UTC(y, m - 1, 1)).getUTCDay();
+  return ymd(y, m, 1 + (wd - first + 7) % 7 + (n - 1) * 7);
+};
+var lastWeekday = (y, m, wd) => {
+  const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const last = new Date(Date.UTC(y, m - 1, lastDay)).getUTCDay();
+  return ymd(y, m, lastDay - (last - wd + 7) % 7);
+};
+var fixed = (y, m, d) => {
+  const key = ymd(y, m, d);
+  return weekday(key) === 0 ? ymd(y, m, d + 1) : key;
+};
+var holidayCache = /* @__PURE__ */ new Map();
+function bankHolidays(y) {
+  if (!holidayCache.has(y)) {
+    holidayCache.set(y, /* @__PURE__ */ new Set([
+      fixed(y, 1, 1),
+      nthWeekday(y, 1, 1, 3),
+      nthWeekday(y, 2, 1, 3),
+      lastWeekday(y, 5, 1),
+      fixed(y, 6, 19),
+      fixed(y, 7, 4),
+      nthWeekday(y, 9, 1, 1),
+      nthWeekday(y, 10, 1, 2),
+      fixed(y, 11, 11),
+      nthWeekday(y, 11, 4, 4),
+      fixed(y, 12, 25)
+    ]));
+  }
+  return holidayCache.get(y);
+}
+function isBusinessDay(key) {
+  const wd = weekday(key);
+  return wd !== 0 && wd !== 6 && !bankHolidays(Number(key.slice(0, 4))).has(key);
+}
+var prevDay = (key) => {
+  const d = /* @__PURE__ */ new Date(`${key}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - 1);
+  return d.toISOString().slice(0, 10);
+};
+function streakFor(days, today, goal = DAILY_GOAL) {
+  const met = (d2) => (days.get(d2)?.total ?? 0) >= goal;
+  let n = met(today) ? 1 : 0;
+  let d = prevDay(today);
+  for (let i = 0; i < 800; i++, d = prevDay(d)) {
+    if (met(d)) n += 1;
+    else if (isBusinessDay(d)) break;
+  }
+  return n;
 }
 
 // src/lib/occasions.js
@@ -1429,13 +1546,15 @@ function buildOwnerBriefing(data, now = Date.now()) {
     now
   });
   const f = forecastByMonth(lines, monthKeyOf(now));
-  const prevDay = previousBusinessDateKey(now);
+  const prevDay2 = previousBusinessDateKey(now);
   const newApplications = (data.pipeline || []).filter(
-    (r) => PRODUCTION_STAGES.has(r.stage) && r.stage_since && chicagoDateKey(new Date(r.stage_since).getTime()) === prevDay
+    (r) => PRODUCTION_STAGES.has(r.stage) && r.stage_since && chicagoDateKey(new Date(r.stage_since).getTime()) === prevDay2
   );
-  const [py, pm, pd] = prevDay.split("-").map(Number);
-  const label = prevDay === chicagoDateKey(now, -1) ? "Yesterday" : new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "long" }).format(new Date(Date.UTC(py, pm - 1, pd)));
+  const [py, pm, pd] = prevDay2.split("-").map(Number);
+  const label = prevDay2 === chicagoDateKey(now, -1) ? "Yesterday" : new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "long" }).format(new Date(Date.UTC(py, pm - 1, pd)));
   const scorecard = { ...yesterdayScorecard({ activities: data.yesterdayActivities || [], newApplications }), label };
+  const days = data.pointRows ? dailyPoints(data.pointRows) : null;
+  const points = days && { label, total: days.get(prevDay2)?.total ?? 0, goal: DAILY_GOAL, streak: streakFor(days, chicagoDateKey(now)) };
   const meetings = (data.events || []).slice().sort((a, b) => String(a.starts_at).localeCompare(String(b.starts_at))).map((e) => ({ time: e.is_all_day ? "All day" : e.starts_at, title: e.title || "(no title)", book: String(e.source_account || "").includes("mpg") ? "mpg" : "bay" }));
   const today = chicagoDateKey(now);
   const weekOut = chicagoDateKey(now, 6);
@@ -1480,7 +1599,8 @@ function buildOwnerBriefing(data, now = Date.now()) {
     numbers: {
       goals,
       forecast: { expected: f.bay.expected, funded: f.bay.funded, weighted: f.bay.weighted, mpgAccounts: f.mpg.accounts, mpgExpected: f.mpg.expected },
-      scorecard
+      scorecard,
+      points
     },
     today: {
       meetings,
@@ -1540,9 +1660,9 @@ function buildAssistantBriefing(data, now = Date.now()) {
     return { name: r.name || "(no name)", docs: r.docs_outstanding || [], days, chase: days !== null && days >= CHASE_DAYS };
   });
   const missingDocs = list2(docRows, (r) => r);
-  const prevDay = previousBusinessDateKey(now);
+  const prevDay2 = previousBusinessDateKey(now);
   const newApps = list2(
-    pipeline.filter((r) => r.stage === APP_RECEIVED2 && dayOf(r.stage_since) === prevDay),
+    pipeline.filter((r) => r.stage === APP_RECEIVED2 && dayOf(r.stage_since) === prevDay2),
     (r) => ({ name: r.name || "(no name)" })
   );
   const stuck = pipeline.filter((r) => r.stage === APP_SENT && r.stage_since && daysSince(r.stage_since, now) >= WAIT_DAYS).sort((a, b) => String(a.stage_since).localeCompare(String(b.stage_since))).map((r) => ({ name: r.name || "(no name)", detail: `${APP_SENT} ${daysSince(r.stage_since, now)} days ago, no movement` }));
@@ -1604,6 +1724,10 @@ function pill(status) {
 var heading = (title, href) => `<h2 style="font:600 15px Arial,sans-serif;margin:22px 0 8px;color:${C.text}">${href ? `<a href="${esc(href)}" style="color:${C.link};text-decoration:none">${esc(title)}</a>` : esc(title)}</h2>`;
 var link = (href, label) => `<a href="${esc(href)}" style="color:${C.link}">${esc(label)}</a>`;
 var blockRows = (b, toCells, alertOf = () => false) => b.top.map((p) => ({ cells: toCells(p), alert: alertOf(p) })).concat(b.count > b.top.length ? [{ note: esc(`+${b.count - b.top.length} more`) }] : []);
+function pointsLine(p) {
+  const streak = p.streak ? `Streak: ${p.streak} ${p.streak === 1 ? "workday" : "workdays"} at ${p.goal}.` : `No streak going: reach ${p.goal} today to start one.`;
+  return `${p.label}: ${p.total} of ${p.goal} Bayway points. ${streak}`;
+}
 function goalLine(g) {
   const fmt = goalFmt(g);
   const need = g.needPerDay ? ` \xB7 need ${g.needPerDay} per business day` : "";
@@ -1623,7 +1747,8 @@ function renderOwnerBriefing(m, { appUrl }) {
   const numbers = [
     ...m.numbers.goals.map(goalLine),
     `Forecast this month ${money(f.expected)} (funded ${money(f.funded)} \xB7 weighted ${money(f.weighted)})` + (f.mpgExpected != null ? ` \xB7 MPG ${money(f.mpgExpected)}` : ` \xB7 MPG ${f.mpgAccounts} accounts expected`),
-    `${s.label || "Yesterday"}: ${s.calls} calls \xB7 ${s.connects} connects \xB7 ${s.applications} new applications \xB7 ${s.texts} texts`
+    `${s.label || "Yesterday"}: ${s.calls} calls \xB7 ${s.connects} connects \xB7 ${s.applications} new applications \xB7 ${s.texts} texts`,
+    ...m.numbers.points ? [pointsLine(m.numbers.points)] : []
   ];
   const today = [
     ...m.today.meetings.length ? m.today.meetings.map((e) => `${timeLabel(e.time)} \xB7 ${e.title} (${BOOK[e.book]})`) : ["No meetings today"],
@@ -1738,6 +1863,7 @@ Open the dashboard: ${url("/")}
     goalsTable,
     forecastTable,
     dayTable,
+    ...m.numbers.points ? [`<p style="font:14px Arial,sans-serif;margin:0">${link(url("/reports?tab=effort"), "Effort")}: ${esc(pointsLine(m.numbers.points))}</p>`] : [],
     heading("Today"),
     todayTable,
     ...mk ? [heading("Market (Lock Watch)"), `<p style="font:14px Arial,sans-serif;margin:0">${mk.lines.map(esc).join(" ")}${mk.source ? ` ${link(mk.source.url, "Source")}` : ""}</p>`] : [],
@@ -1827,14 +1953,26 @@ function plainSeparators(s) {
 function asciiHtml(s) {
   return Array.from(s, (c) => c.codePointAt(0) > 126 ? `&#${c.codePointAt(0)};` : c).join("");
 }
+
+// src/lib/pointRows.js
+var POINT_DAYS_BACK = 400;
+async function loadPointRows(db, fetchAll, since) {
+  const [activities, logs] = await Promise.all([
+    fetchAll(() => db.from("activities").select("id, business_id, type, direction, occurred_at, notes, outcome:raw->>outcome").eq("business_id", "bay").in("type", ["call", "text"]).gte("occurred_at", since).order("id")),
+    fetchAll(() => db.from("activity_logs").select("id, business_id, kind, duration_band, occurred_at").gte("occurred_at", since).order("id"))
+  ]);
+  return { activities, logs };
+}
 export {
   CORE_SOURCES,
+  POINT_DAYS_BACK,
   buildAssistantBriefing,
   buildOwnerBriefing,
   chicagoDateKey,
   chicagoDayRangeUtc,
   chicagoParts,
   loadOccasionSources,
+  loadPointRows,
   previousBusinessDayRangeUtc,
   renderAssistantBriefing,
   renderOwnerBriefing,

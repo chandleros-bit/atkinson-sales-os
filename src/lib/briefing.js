@@ -12,6 +12,7 @@ import { syncHealth } from './syncHealth'
 import { yesterdayScorecard, needPerDay } from './briefingScorecard'
 import { withRatings } from './leadRatings'
 import { locksExpiring, lockDetail } from './locks'
+import { DAILY_GOAL, dailyPoints, streakFor } from './points'
 import { briefingOccasions, occasionDetail, whenLabel } from './occasions'
 
 const PARTNER_DUE_LABEL = { follow_up: 'Follow up', invite: 'Invite', book_1on1: 'Book a one-to-one' }
@@ -64,6 +65,7 @@ function ratingsMap(rows) {
 // data fields beyond the plan's contract:
 //   yesterdayActivities  the previous business day's (Chicago) activities; Monday looks at Friday
 //   pipeline             all Bayway board rows (new applications are picked by PRODUCTION_STAGES)
+//   pointRows            optional, { activities, logs } for points and the streak (pointRows.js)
 //   mpgMetricRows        optional, newest-first rev_monthly_residual / rev_active_merchants rows
 //                        for latestMpgMetrics; falls back to `metrics` sorted newest first
 export function buildOwnerBriefing(data, now = Date.now()) {
@@ -105,6 +107,10 @@ export function buildOwnerBriefing(data, now = Date.now()) {
   const [py, pm, pd] = prevDay.split('-').map(Number)
   const label = prevDay === chicagoDateKey(now, -1) ? 'Yesterday' : new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long' }).format(new Date(Date.UTC(py, pm - 1, pd)))
   const scorecard = { ...yesterdayScorecard({ activities: data.yesterdayActivities || [], newApplications }), label }
+
+  // Bayway points for that same day, and the streak going into today (points.js).
+  const days = data.pointRows ? dailyPoints(data.pointRows) : null
+  const points = days && { label, total: days.get(prevDay)?.total ?? 0, goal: DAILY_GOAL, streak: streakFor(days, chicagoDateKey(now)) }
 
   // ---- Today --------------------------------------------------------------
   const meetings = (data.events || [])
@@ -162,6 +168,7 @@ export function buildOwnerBriefing(data, now = Date.now()) {
       goals,
       forecast: { expected: f.bay.expected, funded: f.bay.funded, weighted: f.bay.weighted, mpgAccounts: f.mpg.accounts, mpgExpected: f.mpg.expected },
       scorecard,
+      points,
     },
     today: {
       meetings,

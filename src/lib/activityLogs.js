@@ -3,8 +3,8 @@
 // Turned off by settings.updog_m2_points = false.
 import { useEffect, useMemo, useState } from 'react'
 import { supabase, isDemoMode } from './supabase'
-import { fetchAllSettled } from './fetchAll'
-import { isMissingTable } from './loansData'
+import { fetchAll } from './fetchAll'
+import { POINT_DAYS_BACK, loadPointRows } from './pointRows'
 import { LOG_KINDS, PLATFORMS, WORKOUT_POINTS, dailyPoints } from './points'
 
 const KIND = new Map(LOG_KINDS.map((k) => [k.key, k]))
@@ -57,22 +57,10 @@ async function pointsFlagOn() {
 export async function loadPointSources(since) {
   if (isDemoMode) return { on: true, activities: [], logs: [] }
   if (!(await pointsFlagOn())) return { on: false, activities: [], logs: [] }
-  const [acts, logs] = await Promise.all([
-    fetchAllSettled(() => supabase.from('activities')
-      .select('id, business_id, type, direction, occurred_at, notes, outcome:raw->>outcome')
-      .eq('business_id', 'bay').in('type', ['call', 'text']).gte('occurred_at', since).order('id')),
-    fetchAllSettled(() => supabase.from('activity_logs')
-      .select('id, business_id, kind, duration_band, occurred_at')
-      .gte('occurred_at', since).order('id')),
-  ])
-  if (acts.error) throw acts.error
-  if (logs.error && !isMissingTable(logs.error)) throw logs.error
-  return { on: true, activities: acts.data || [], logs: logs.data || [] }
+  return { on: true, ...(await loadPointRows(supabase, fetchAll, since)) }
 }
 
-const DAYS_BACK = 400
-
-// -> { on, days (Map), loading, error }. Reloads after a log or a logged call.
+// -> { on, days (Map), activities, logs, loading, error }. Reloads after a log or a logged call.
 export function usePoints() {
   const [state, setState] = useState({ on: false, activities: [], logs: [], loading: !isDemoMode, error: null })
   const [bump, setBump] = useState(0)
@@ -87,7 +75,7 @@ export function usePoints() {
   }, [])
   useEffect(() => {
     let alive = true
-    const since = new Date(Date.now() - DAYS_BACK * 86_400_000).toISOString()
+    const since = new Date(Date.now() - POINT_DAYS_BACK * 86_400_000).toISOString()
     loadPointSources(since)
       .then((r) => alive && setState({ ...r, loading: false, error: null }))
       .catch((e) => alive && setState((s) => ({ ...s, loading: false, error: e })))
@@ -96,7 +84,7 @@ export function usePoints() {
     }
   }, [bump])
   const days = useMemo(() => dailyPoints(state), [state])
-  return { on: state.on, days, loading: state.loading, error: state.error }
+  return { on: state.on, days, activities: state.activities, logs: state.logs, loading: state.loading, error: state.error }
 }
 
 // Is Log activity offered? (the flag, read once per session)

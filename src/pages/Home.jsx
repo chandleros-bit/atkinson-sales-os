@@ -1,9 +1,8 @@
 // Home, the first page (Updog specs Release 1 #7, 04-screens/00-home.md).
 // The shell: the greeting, Open Today with what's left in the queue, and the
 // daily digest's Up next and Open tasks. Today stays as it is at /today.
-// The points ring, streak, goals, effort chart and the other digest sections
-// arrive with their own milestones (M1-M4); none of them show until then.
 // Release 1 #8 adds the Daily progress ring and the Streak (Bayway points).
+// M2 adds Goals: the first three as rings, the rest on Reports > Effort.
 // M3 adds Birthdays and Anniversaries (Bayway), today through 7 days.
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -23,7 +22,9 @@ import { usePoints } from '../lib/activityLogs'
 import { useOccasions } from '../lib/occasionsData'
 import { occasionDetail, whenLabel } from '../lib/occasions'
 import { centralDay } from '../lib/points'
+import { useGoals } from '../lib/goalsData'
 import { DailyProgress, Streak } from '../components/PointsCards'
+import GoalsCard from '../components/GoalsCard'
 import PageHeader from '../components/PageHeader'
 import PersonLink from '../components/PersonLink'
 import { openPerson } from '../components/PersonSheet'
@@ -111,6 +112,7 @@ export default function Home() {
   const events = useTodayEvents()
   const tasks = useDueTasks()
   const points = usePoints()
+  const goals = useGoals(points, { enabled: biz !== 'mpg' })
   const occasions = useOccasions({ enabled: biz !== 'mpg' })
   const now = Date.now()
 
@@ -133,6 +135,7 @@ export default function Home() {
         <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))' }}>
           <DailyProgress days={points.days} today={centralDay(now)} mpgOnly={biz === 'mpg'} />
           <Streak days={points.days} today={centralDay(now)} />
+          {(goals.ready || biz === 'mpg') && <GoalsCard goals={goals.goals} loading={goals.loading} error={goals.error} mpgOnly={biz === 'mpg'} limit={3} />}
         </div>
       )}
 

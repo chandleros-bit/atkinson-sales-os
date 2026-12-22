@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase, isDemoMode } from '../lib/supabase'
 import { fetchAllSettled } from '../lib/fetchAll'
 import { useBusiness } from '../context/BusinessContext'
@@ -14,6 +14,7 @@ import { fetchLoanBundle } from '../lib/loansData'
 import { loanStats, DEFAULT_RATES } from '../lib/loans'
 import { prevMonthWindow } from '../lib/overviewDash'
 import PageHeader from '../components/PageHeader'
+import EffortTab from '../components/EffortTab'
 import DailyTracker from '../components/DailyTracker'
 import { friendlyError } from '../lib/friendlyError'
 import PartnerFunnelCard from '../components/PartnerFunnelCard'
@@ -26,8 +27,14 @@ const TABS = [
   { key: 'monthly', label: 'Monthly' },
   { key: 'revenue', label: 'Revenue' },
   { key: 'sprint', label: 'Sprint' },
+  { key: 'effort', label: 'Effort' },
   { key: 'tracker', label: 'Daily tracker', biz: 'mpg' },
 ]
+
+// These tabs bring their own data; the scoreboard cards and targets aren't theirs.
+const OWN_TABS = { effort: EffortTab, tracker: DailyTracker }
+// Home's goals link straight to a tab: /reports?tab=effort.
+const linkedTab = () => new URLSearchParams(window.location.search).get('tab') || 'daily'
 
 // Status lives in the bar and a word, not the number: a big orange figure
 // read as an alarm, and green is Bayway's brand color, not "good".
@@ -244,7 +251,7 @@ export function EditTargets({ tab, biz, savedTargets, onClose, onSave, saving })
 
 export default function Reports() {
   const { biz } = useBusiness()
-  const [tab, setTab] = useState('daily')
+  const [tab, setTab] = useState(linkedTab)
   const [data, setData] = useState(() => (isDemoMode ? demoReportsData() : null))
   const [loading, setLoading] = useState(!isDemoMode)
   const [error, setError] = useState(null)
@@ -354,10 +361,18 @@ export default function Reports() {
   }
 
   const cards = useMemo(() => {
-    if (!data || activeTab === 'tracker') return []
+    if (!data || OWN_TABS[activeTab]) return []
     const values = computeValues(activeTab, biz, data)
     return buildTabModel(metricsForTab(activeTab, biz), values, targetsFor(data.savedTargets, biz), ariveNotes({ loans: data.loans, lastImport: data.lastLoanImport, biz }))
   }, [activeTab, biz, data])
+
+  const OwnTab = OWN_TABS[activeTab]
+  // On a phone the tabs are wider than the screen: keep the open one in view.
+  const strip = useRef(null)
+  useEffect(() => {
+    const open = strip.current?.querySelector('[aria-selected="true"]')
+    if (open) strip.current.scrollLeft = open.offsetLeft - strip.current.offsetLeft - (strip.current.clientWidth - open.offsetWidth) / 2
+  }, [activeTab])
 
   return (
     <div>
@@ -367,7 +382,7 @@ export default function Reports() {
       />
 
       <div className="mt-5 flex items-end justify-between border-b border-line">
-        <div role="tablist" className="flex gap-1">
+        <div ref={strip} role="tablist" className="-mb-px flex min-w-0 gap-1 overflow-x-auto overflow-y-hidden pb-px" style={{ scrollbarWidth: 'none' }}>
           {tabs.map((t) => (
             <button
               key={t.key}
@@ -382,7 +397,7 @@ export default function Reports() {
             </button>
           ))}
         </div>
-        {!isDemoMode && activeTab !== 'tracker' && (
+        {!isDemoMode && !OwnTab && (
           <button
             onClick={() => setEditing(true)}
             className="mb-1.5 rounded-md border border-line2 px-2.5 py-1 text-caption text-muted hover:text-[color:var(--text)]"
@@ -392,8 +407,8 @@ export default function Reports() {
         )}
       </div>
 
-      {activeTab === 'tracker' ? (
-        <DailyTracker />
+      {OwnTab ? (
+        <OwnTab />
       ) : (
       <>
       {error && (

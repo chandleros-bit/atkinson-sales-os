@@ -270,3 +270,16 @@ describe('occasions', () => {
     expect(buildOwnerBriefing({ ...base(), occasions: null }, NOW).today.occasions.count).toBe(0)
   })
 })
+
+describe('points and the streak', () => {
+  // NOW is Wednesday Nov 4, 7:30 AM Central; yesterday is Tuesday the 3rd.
+  const call = (at, n, outcome = 'Interested') => Array.from({ length: n }, (_, i) => ({ id: `${at}${i}`, business_id: 'bay', type: 'call', direction: 'outbound', occurred_at: at, outcome }))
+  it("carries yesterday's points and the streak going into today", () => {
+    const pointRows = { activities: [...call('2026-11-03T16:00:00Z', 13), ...call('2026-11-02T16:00:00Z', 14), ...call('2026-10-30T16:00:00Z', 2)], logs: [] }
+    expect(buildOwnerBriefing({ ...base(), pointRows }, NOW).numbers.points).toEqual({ label: 'Yesterday', total: 104, goal: 100, streak: 2 })
+  })
+  it('is left out when points are off or failed to load', () => {
+    expect(buildOwnerBriefing({ ...base(), pointRows: null }, NOW).numbers.points).toBeNull()
+    expect(buildOwnerBriefing(base(), NOW).numbers.points).toBeNull()
+  })
+})

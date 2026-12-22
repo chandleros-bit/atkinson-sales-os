@@ -83,7 +83,7 @@ The LO picked these to ship first (#2 added the same day): the smallest pieces w
   - Home **Daily progress** ring, **Streak** card and effort bars (`00-home.md`). Today does not get the ring.
   - **Meeting set** outcome (opens the contact-events sheet).
   - Goals as rings on Reports › Month.
-  - Reports › **Effort** tab.
+  - Reports › **Effort** tab. (Built 2026-12-21 with goals and the briefing's points line; migration 0105 holds only `goals`, and points are still scored live, with no ledger or `streak_state`.)
   - Briefing lines (yesterday's points and streak).
 - **Done when:**
   - A logged call scores once even after a re-sync.

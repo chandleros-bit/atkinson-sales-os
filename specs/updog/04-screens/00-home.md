@@ -77,7 +77,7 @@ Home shows both businesses, colored per row as on Today. Points, the streak and 
 
 ## Empty state, before any milestone ships
 
-Home must work with no new data. The header and **Open Today** show. **Goals** uses today's per-business targets until M2. The digest shows **Up next** and **Open tasks** from existing data. Every other card stays hidden until its milestone flag is on:
+Home must work with no new data. The header and **Open Today** show. **Goals** shows the LO's own goals (built in M2, `12-goals-points.md`), or a prompt to set one. The digest shows **Up next** and **Open tasks** from existing data. Every other card stays hidden until its milestone flag is on:
 
 | Card | Turns on with |
 |---|---|

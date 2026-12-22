@@ -24,6 +24,12 @@
 | **Funnel** (new, Bayway) | Five steps as horizontal bars with counts, the % conversion between steps, and the median days per step. Click a step to list the loans waiting there. Window: 30 / 90 / YTD. Source: `loan_milestones`. |
 | **Activity** (People tab, exists) | ADD logged activities (`activity_logs`) and a points column. Filter by kind. |
 
+**Built 2026-12-21 (M2):** goals and the Effort tab.
+- Goals show as rings on Home (first three) and at the top of **Effort** (all), not on Month: they can be daily or weekly, and Month keeps its per-business goals unchanged.
+- Cadences are daily, weekly (Monday to Sunday) and monthly. Pace counts finished workdays only.
+- Metrics: points, calls made, conversations, meetings set, in-person, applications, credit pulls, pre-approvals, rate locks, funded loans, funded volume. Nothing stores a count. Loan goals say they are waiting while no such dates are imported.
+- Later: yearly and yes/no goals with check-ins, streak freezes, Funnel, and the Activity additions.
+
 ## Empty states
 - Effort with no data: "Log calls and activities to see your effort here."
 - Funnel before milestone dates exist: "Add milestone date columns to your ARIVE report to see the funnel" (`03-workflows.md` §4).
