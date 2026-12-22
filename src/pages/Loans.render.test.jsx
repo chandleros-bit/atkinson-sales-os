@@ -183,7 +183,7 @@ describe('Loans page', () => {
     const host = await render()
     const panel = host.querySelector('[data-panel="pipeline-status"]')
     expect(panel.querySelector('[role="group"]')).toBeNull()
-    expect(panel.textContent).toContain('add Application Date for YTD')
+    expect(panel.textContent).toContain('add TRID Completion Date for YTD')
   })
 
   it('Pipeline Status filters by application date once one exists', async () => {
