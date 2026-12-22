@@ -254,3 +254,20 @@ describe('occasions in the owner briefing', () => {
     expect(renderOwnerBriefing(base, { appUrl: 'https://x.app' }).text).not.toContain('Birthday')
   })
 })
+
+describe('points in the owner briefing', () => {
+  const base = model()
+  const render = (points) => renderOwnerBriefing({ ...base, numbers: { ...base.numbers, points } }, { appUrl: 'https://x.app' })
+  it('says the points and the streak in both parts', () => {
+    const { text, html } = render({ label: 'Yesterday', total: 64, goal: 100, streak: 3 })
+    expect(text).toContain('- Yesterday: 64 of 100 Bayway points. Streak: 3 workdays at 100.')
+    expect(html).toContain('Yesterday: 64 of 100 Bayway points. Streak: 3 workdays at 100.')
+    expect(html).toContain('https://x.app/reports?tab=effort')
+    expect(render({ label: 'Friday', total: 0, goal: 100, streak: 0 }).text).toContain('Friday: 0 of 100 Bayway points. No streak going: reach 100 today to start one.')
+    expect(render({ label: 'Friday', total: 100, goal: 100, streak: 1 }).text).toContain('Streak: 1 workday at 100.')
+  })
+  it('leaves the line out without points', () => {
+    expect(render(null).text).not.toContain('Bayway points')
+    expect(render(null).html).not.toContain('Bayway points')
+  })
+})

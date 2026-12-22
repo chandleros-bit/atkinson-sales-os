@@ -53,6 +53,12 @@ const link = (href, label) => `<a href="${esc(href)}" style="color:${C.link}">${
 const blockRows = (b, toCells, alertOf = () => false) =>
   b.top.map((p) => ({ cells: toCells(p), alert: alertOf(p) })).concat(b.count > b.top.length ? [{ note: esc(`+${b.count - b.top.length} more`) }] : [])
 
+// "Yesterday: 64 of 100 Bayway points. Streak: 3 workdays."
+export function pointsLine(p) {
+  const streak = p.streak ? `Streak: ${p.streak} ${p.streak === 1 ? 'workday' : 'workdays'} at ${p.goal}.` : `No streak going: reach ${p.goal} today to start one.`
+  return `${p.label}: ${p.total} of ${p.goal} Bayway points. ${streak}`
+}
+
 function goalLine(g) {
   const fmt = goalFmt(g)
   const need = g.needPerDay ? ` · need ${g.needPerDay} per business day` : ''
@@ -80,6 +86,7 @@ export function renderOwnerBriefing(m, { appUrl }) {
     `Forecast this month ${money(f.expected)} (funded ${money(f.funded)} · weighted ${money(f.weighted)})` +
       (f.mpgExpected != null ? ` · MPG ${money(f.mpgExpected)}` : ` · MPG ${f.mpgAccounts} accounts expected`),
     `${s.label || 'Yesterday'}: ${s.calls} calls · ${s.connects} connects · ${s.applications} new applications · ${s.texts} texts`,
+    ...(m.numbers.points ? [pointsLine(m.numbers.points)] : []),
   ]
   const today = [
     ...(m.today.meetings.length ? m.today.meetings.map((e) => `${timeLabel(e.time)} · ${e.title} (${BOOK[e.book]})`) : ['No meetings today']),
@@ -199,6 +206,7 @@ export function renderOwnerBriefing(m, { appUrl }) {
     ...(focusText ? [`<p style="font:14px Arial,sans-serif;margin:12px 0 0"><b>${esc(focusText)}</b></p>`] : []),
     ...(wrapText ? [`<p style="font:14px Arial,sans-serif;margin:8px 0 0">${link(url('/workbench'), "Yesterday's wrap")}: ${wrapText.map(esc).join(' ')}</p>`] : []),
     heading('Numbers, month to date'), goalsTable, forecastTable, dayTable,
+    ...(m.numbers.points ? [`<p style="font:14px Arial,sans-serif;margin:0">${link(url('/reports?tab=effort'), 'Effort')}: ${esc(pointsLine(m.numbers.points))}</p>`] : []),
     heading('Today'), todayTable,
     ...(mk ? [heading('Market (Lock Watch)'), `<p style="font:14px Arial,sans-serif;margin:0">${mk.lines.map(esc).join(' ')}${mk.source ? ` ${link(mk.source.url, 'Source')}` : ''}</p>`] : []),
     heading(`Call first (${m.callFirstCount})`, url('/workbench')), callTable,

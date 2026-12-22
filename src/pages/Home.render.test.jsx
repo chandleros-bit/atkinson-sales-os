@@ -28,6 +28,7 @@ let biz = 'all'
 let queue = []
 const NO_OCCASIONS = { loading: false, error: null, birthdays: [], anniversaries: [], birthdaysOnFile: 0 }
 let occasions = NO_OCCASIONS
+let goals = { ready: true, goals: [], loading: false, error: null }
 let points = { on: false, days: new Map(), loading: false, error: null }
 
 function query(table) {
@@ -46,6 +47,7 @@ vi.mock('../lib/usePriorityQueue', () => ({ usePriorityQueue: () => ({ queue }) 
 vi.mock('../lib/useTodayEvents', async (orig) => ({ ...(await orig()), useTodayEvents: () => ({ rows: EVENTS, loading: false, error: null }) }))
 vi.mock('../lib/calendar', async (orig) => ({ ...(await orig()), sourceToBiz: (s) => (s === 'mpg' ? 'mpg' : 'bay') }))
 vi.mock('../lib/activityLogs', () => ({ usePoints: () => points }))
+vi.mock('../lib/goalsData', () => ({ useGoals: () => goals }))
 vi.mock('../lib/occasionsData', () => ({ useOccasions: () => occasions }))
 vi.mock('../components/PersonSheet', () => ({ openPerson: () => {} }))
 vi.mock('../components/PageHeader', () => ({
@@ -136,6 +138,25 @@ describe('Home', () => {
     biz = 'mpg'
     await render()
     expect(host.querySelector('[data-digest="birthdays"]').textContent).toContain('Tracked for Bayway only.')
+  })
+
+  it('shows the first three goals and links to the rest', async () => {
+    const goal = (id, o = {}) => ({ id, metric: 'calls', cadence: 'weekly', target: 60, done: 18, pct: 30, status: 'behind', perDay: 14, unit: 'count', label: `Goal ${id}`, ...o })
+    points = { on: true, loading: false, error: null, days: new Map() }
+    goals = { ready: true, loading: false, error: null, goals: [goal(1), goal(2, { status: 'hit', perDay: null }), goal(3), goal(4)] }
+    await render()
+    const card = () => host.querySelector('[data-goals]')
+    expect(card().querySelectorAll('[data-goal]')).toHaveLength(3)
+    expect(card().textContent).toContain('18 of 60 this week')
+    expect(card().textContent).toContain('Behind pace · 14 a workday to get there')
+    expect(card().querySelector('a').getAttribute('href')).toBe('/reports?tab=effort')
+
+    goals = { ...goals, ready: false }
+    await render()
+    expect(card()).toBeNull()
+    biz = 'mpg'
+    await render()
+    expect(card().textContent).toContain('Goals track Bayway work only.')
   })
 
   it('hides the cards when points are off', async () => {
