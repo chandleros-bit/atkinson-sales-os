@@ -115,12 +115,13 @@ function SnoozeMenu({ name, onPick, night, now }) {
   )
 }
 
-function PrimaryAction({ item, night }) {
+function PrimaryAction({ item, night, onText }) {
   const cls = night ? 'inline-flex min-h-[40px] items-center rounded-full bg-white px-4 text-body font-semibold text-night' : `${buttonClass({ size: 'sm' })} min-h-[34px]`
   if (item.kind === 'reply' && item.email) {
     const href = `mailto:${item.email}${item.subject ? `?subject=${encodeURIComponent(`Re: ${item.subject}`)}` : ''}`
     return <a href={href} className={cls}>Reply</a>
   }
+  if (item.kind === 'text') return <button type="button" onClick={() => onText(item)} className={cls}>{item.src?.opened_at ? 'Finish' : 'Send'}</button>
   // The Drafts page lists every waiting draft; it has no per-draft link.
   if (item.kind === 'handoff') return <Link to="/bayway/drafts" className={cls}>Review</Link>
   if (item.kind === 'file' || !item.phone) return null
@@ -203,12 +204,14 @@ function SwipeStrip({ dx, left = 'Tomorrow' }) {
 }
 
 // onDone(item), onSnooze(item, choice, picked), onOpen(item) for files.
-// A hand-off has no Done: it is finished by reviewing the draft.
+// A hand-off has no Done: it is finished by reviewing the draft, or by sending
+// or skipping the text (onText(item) opens it).
 // onSkip(item), for a call block: Skip takes Snooze's place (and the left
 // swipe's), and the row shows no age.
-export default function QueueRow({ item, next = false, context = null, now, onDone, onSnooze, onOpen, onSkip = null, phone = false }) {
+export default function QueueRow({ item, next = false, context = null, now, onDone, onSnooze, onOpen, onText, onSkip = null, phone = false }) {
   const a = onSkip ? { text: '', tone: 'dim' } : age(item, now)
-  const canDone = item.kind !== 'handoff'
+  const handed = item.kind === 'handoff' || item.kind === 'text'
+  const canDone = !handed
   const { dx, handlers } = useSwipe(phone, (act) => (act === 'done' ? onDone(item) : onSkip ? onSkip(item) : onSnooze(item, 'tomorrow')), canDone)
   const strip = <SwipeStrip dx={dx} left={onSkip ? 'Skip' : undefined} />
   const slide = dx ? { transform: `translateX(${dx}px)` } : undefined
@@ -225,7 +228,7 @@ export default function QueueRow({ item, next = false, context = null, now, onDo
   const sub = item.sub && <span data-reply-sub className="flex-none whitespace-nowrap text-dim">{item.sub}</span>
   const botChip = item.kind === 'handoff' && <span data-bot-chip className="flex-none rounded-full bg-[color:var(--chrome-soft)] px-2 text-micro font-semibold text-chrome">Bot</span>
 
-  if (next && item.kind !== 'handoff') {
+  if (next && !handed) {
     return (
       <div data-row={item.key} data-next-up={item.key} className={`relative m-3 rounded-lg ${dx ? 'overflow-hidden' : ''} ${swipeCls}`} {...handlers}>
         {strip}
@@ -287,7 +290,7 @@ export default function QueueRow({ item, next = false, context = null, now, onDo
         </div>
         <span className={`num flex-none text-caption ${toneCls[a.tone]}`}>{a.text}</span>
         <div className="flex flex-none items-center gap-1.5">
-          <PrimaryAction item={item} />
+          <PrimaryAction item={item} onText={onText} />
           {item.kind === 'file' && (
             <button type="button" onClick={() => onOpen(item)} className={`${buttonClass({ variant: 'secondary', size: 'sm' })} min-h-[34px]`}>
               Open

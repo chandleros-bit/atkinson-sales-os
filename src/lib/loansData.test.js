@@ -29,6 +29,9 @@ vi.mock('./supabase', () => ({
 // Status update drafts have their own tests (statusUpdates.test.js).
 let statusDrafted = 0
 vi.mock('./statusUpdatesData', () => ({ draftStatusUpdates: async () => ({ drafted: statusDrafted }) }))
+// So do the texts (textOutboxData.test.js).
+let queueTexts = async () => ({ queued: 0 })
+vi.mock('./textOutboxData', () => ({ queueStatusTexts: () => queueTexts() }))
 
 const { isMissingTable, fetchLoanBundle, fetchLoans, saveImport } = await import('./loansData')
 const { DEFAULT_RATES } = await import('./loans')
@@ -112,7 +115,7 @@ describe('saveImport', () => {
   const preview = { loans: [{ arive_loan_id: '1', raw: {} }], counts: { new: 1, updated: 0, unchanged: 0, scenario: 0, unmatched: 0, missing: 0 } }
 
   it('saves and logs cleanly', async () => {
-    expect(await saveImport(preview)).toEqual({ error: null, warning: null, statusDrafts: 0 })
+    expect(await saveImport(preview)).toEqual({ error: null, warning: null, statusDrafts: 0, statusTexts: 0 })
     expect(writes.map((w) => w.table)).toEqual(['loans', 'sync_log'])
   })
 
@@ -130,7 +133,16 @@ describe('saveImport', () => {
       error: null,
       warning: 'Loans saved, but the import log failed: new row violates row-level security policy',
       statusDrafts: 0,
+      statusTexts: 0,
     })
+  })
+
+  it('counts the texts lined up, and a failure there never fails the import', async () => {
+    queueTexts = async () => ({ queued: 2 })
+    expect(await saveImport(preview)).toMatchObject({ error: null, warning: null, statusTexts: 2 })
+    queueTexts = async () => { throw new Error('boom') }
+    expect(await saveImport(preview)).toMatchObject({ error: null, warning: 'Loans saved, but lining up texts failed: boom', statusTexts: 0 })
+    queueTexts = async () => ({ queued: 0 })
   })
 
   it('writes status, milestones and parties after the loans', async () => {
@@ -140,7 +152,7 @@ describe('saveImport', () => {
       arive_loan_id: '1', stage: 'Submitted to UW', stage_group: 'processing', is_new: false, prev_stage: 'Disclosed',
       buyer_agent_name: 'Alex Agent', buyer_agent_email: 'agent@example.test', raw: { 'Lock Date': '11/05/2026' },
     }
-    expect(await saveImport({ ...preview, loans: [loan] })).toEqual({ error: null, warning: null, statusDrafts: 0 })
+    expect(await saveImport({ ...preview, loans: [loan] })).toEqual({ error: null, warning: null, statusDrafts: 0, statusTexts: 0 })
     expect(writes.map((w) => `${w.table}.${w.op}`)).toEqual([
       'loans.upsert', 'loans.update', 'loan_milestones.upsert', 'loan_milestones.upsert', 'loan_parties.upsert', 'sync_log.insert',
     ])

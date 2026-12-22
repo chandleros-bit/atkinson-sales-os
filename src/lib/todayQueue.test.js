@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { GROUPS, SAVED_LISTS, queueItems, visibleQueue, groupOf, doneKey, isFileDoneKey } from './todayQueue'
+import { GROUPS, SAVED_LISTS, queueItems, visibleQueue, inList, groupOf, doneKey, isFileDoneKey } from './todayQueue'
 import { itemKey } from './workNext'
 
 // Thu 2026-12-10 10:00 local.
@@ -321,5 +321,18 @@ describe('status updates', () => {
     const rows = queueItems({ drafts: [pd('p1'), pd('p2'), pd('p3')], now: NOW }).filter((i) => i.kind === 'handoff')
     expect(rows).toHaveLength(1)
     expect(rows[0]).toMatchObject({ key: 'partners:2026-12-24', group: 'handed', list: 'drafts', name: 'Referral partners', why: 'Weekly partner updates: 3 ready' })
+  })
+})
+
+describe('texts waiting to send', () => {
+  const texts = [{ id: 't1', business_id: 'bay', contact_id: 'tx', to_phone_e164: '+17135550142', label: 'Clear to close', opened_at: null, created_at: iso('2026-12-10', '08:00:00'), contacts: { name: 'Tess Text' } }]
+  it('sit in Handed to you and in the Drafts list', () => {
+    const row = all({ texts }).find((i) => i.kind === 'text')
+    expect(row).toMatchObject({ key: 'text:t1', group: 'handed', name: 'Tess Text', why: 'Text ready · Clear to close' })
+    expect(inList(row, 'drafts')).toBe(true)
+  })
+  it('ask whether an opened one sent', () => {
+    const row = all({ texts: [{ ...texts[0], opened_at: iso('2026-12-10', '09:00:00') }] }).find((i) => i.kind === 'text')
+    expect(row.why).toBe('Text opened, did it send? · Clear to close')
   })
 })

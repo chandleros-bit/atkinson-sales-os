@@ -41,7 +41,7 @@ import { followUpEventRow, insertContactEvent, notifyContactEventsChanged } from
 import { useAuth } from '../context/AuthContext'
 import { firstWord } from '../lib/names'
 import { noteDate, agentUpdateText, outcomeForKey } from '../lib/afterCall'
-import { smsHref } from '../lib/dialTexts'
+import { useSmsHref } from '../lib/textStops'
 import { speechSupported, useSpeech } from '../lib/useSpeech'
 import { quickActionsFor } from '../lib/roles'
 
@@ -310,6 +310,7 @@ export async function saveRatingWithToast(args) {
 // Keys (Workbench v2 spec §12): 1-6 pick the outcome; Enter saves (Ctrl/Cmd+Enter in the note).
 export function LogCallForm({ businessId, contactId, contactName, stage, onCadence, t, onSuccess, noteSuffix = '', agent = null, children }) {
   const me = firstWord(useAuth()?.userName)
+  const smsHref = useSmsHref()
   const [outcome, setOutcome] = useState(null)
   const [note, setNote] = useState('')
   const [duration, setDuration] = useState('')
@@ -504,9 +505,11 @@ export function LogCallForm({ businessId, contactId, contactName, stage, onCaden
       {agentText && (
         <div data-agent-text className="mt-2 rounded-lg bg-panel2 px-3 py-2 text-body">
           <div className="text-muted">{agentText}</div>
-          <a href={smsHref(agent.phone, agentText)} className="mt-1.5 inline-block font-semibold text-[color:var(--chrome)]">
-            Text {String(agent.name || 'the agent').split(' ')[0]} the update
-          </a>
+          {smsHref(agent.phone, agentText) && (
+            <a href={smsHref(agent.phone, agentText)} className="mt-1.5 inline-block font-semibold text-[color:var(--chrome)]">
+              Text {String(agent.name || 'the agent').split(' ')[0]} the update
+            </a>
+          )}
         </div>
       )}
 

@@ -44,7 +44,7 @@ export function countVisitPlaces(touches) {
 // dial: useDialList() { rows, skips, badNumbers }. ratings: useLeadRatings().
 // work: useWorkLane() { pipeline, tasks, workItems }. pq: usePriorityQueue(biz)
 // { queue, signals, rules }. touched: { bay, mpg } touchedToday per business.
-// extra: { drafts (waiting), picks (today's pending), visits (MPG walk-ins
+// extra: { texts (waiting to send), drafts (waiting), picks (today's pending), visits (MPG walk-ins
 // today) }. loans: useForecast().loans. replies: useReplies() rows.
 export function assembleToday({ biz = 'all', now = Date.now(), dial = {}, ratings, work = {}, pq = {}, touched = {}, extra = {}, loans = [], replies = [] } = {}) {
   const inBook = (book) => biz === 'all' || book === biz
@@ -71,7 +71,8 @@ export function assembleToday({ biz = 'all', now = Date.now(), dial = {}, rating
   const picks = inBook('bay') ? extra.picks || [] : []
   // Credit repair check-ons and Waiting (Release 1 #10): Bayway only.
   const parked = inBook('bay') ? extra.parked || [] : []
-  const items = queueItems({ lists, queue, drafts, replies: (replies || []).filter((r) => inBook(r.business_id)), picks, quiet, parked, badNumbers: dial.badNumbers || new Set(), now })
+  const texts = inBook('bay') ? extra.texts || [] : []
+  const items = queueItems({ lists, queue, drafts, replies: (replies || []).filter((r) => inBook(r.business_id)), picks, quiet, parked, texts, badNumbers: dial.badNumbers || new Set(), now })
 
   const targets = dailyTargets(rules)
   return {

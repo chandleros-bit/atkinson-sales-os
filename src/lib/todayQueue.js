@@ -2,7 +2,7 @@
 // lists Workbench builds (workLists.js), plus waiting bot drafts, replies,
 // today's past-client picks and quiet deals, as one list of rows in fixed
 // groups: Handed to you, Replied to you, Overdue, Due today.
-// Item: { key, kind: 'call'|'file'|'reply'|'handoff', list, group, book,
+// Item: { key, kind: 'call'|'file'|'reply'|'handoff'|'text', list, group, book,
 //         contactId, name, why, at, dueAt, phone, email, urgent, theme,
 //         cadence, attempt, stage, dial, src, onlyIn }
 // stage: the contact's pipeline stage (null for picks). dial: the dial /
@@ -157,12 +157,12 @@ const PROMOTED = new Set(['reached_out', 'overdue'])
 // opportunity_picks; quiet: quietDeals() rows with name and phone merged in;
 // parked: leadDetails.parkedItems() rows (credit repair check-ons and
 // Waiting), pushed last; a due check-on for someone already on the queue as a
-// call is left out there (one row per person).
+// call is left out there (one row per person). texts: waiting text_outbox rows.
 // badNumbers: contact ids whose number is flagged bad. Their calls are left
 // out, except a row for someone who just called in (their line works).
 // One row per key: the first pushed (highest group) wins. Inputs are not
 // changed. Any input may be null.
-export function queueItems({ lists, queue, drafts, replies, picks, quiet, parked, badNumbers, now = Date.now() } = {}) {
+export function queueItems({ lists, queue, drafts, replies, picks, quiet, parked, texts, badNumbers, now = Date.now() } = {}) {
   const today0 = startOfDay(now)
   const bad = badNumbers || new Set()
   // Waiting (Release 1 #10): no calls to them until their date, unless they
@@ -242,6 +242,22 @@ export function queueItems({ lists, queue, drafts, replies, picks, quiet, parked
       dueAt: null,
       urgent: true,
       src: d,
+    })
+  }
+  for (const t of texts || []) {
+    push({
+      key: `text:${t.id}`,
+      kind: 'text',
+      list: 'drafts',
+      group: 'handed',
+      book: t.business_id,
+      contactId: t.contact_id,
+      name: t.contacts?.name || '(no name)',
+      why: `${t.opened_at ? 'Text opened, did it send?' : 'Text ready'}${t.label ? ` · ${t.label}` : ''}`,
+      at: ms(t.created_at),
+      dueAt: null,
+      urgent: true,
+      src: t,
     })
   }
   for (const r of replies || []) {
@@ -350,7 +366,7 @@ export function inList(item, list) {
   if (list === 'partners') return item.list === 'partners'
   if (list === 'theme') return !!item.theme
   if (list === 'past_clients') return item.list === 'past_clients'
-  if (list === 'drafts') return item.kind === 'handoff'
+  if (list === 'drafts') return item.kind === 'handoff' || item.kind === 'text'
   return true
 }
 

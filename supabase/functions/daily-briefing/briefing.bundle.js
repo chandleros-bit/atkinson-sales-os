@@ -1956,12 +1956,18 @@ function asciiHtml(s) {
 
 // src/lib/pointRows.js
 var POINT_DAYS_BACK = 400;
+var noTable = (e) => /relation .* does not exist|could not find the table/i.test(String(e?.message || ""));
+var sentTexts = (db, fetchAll, since) => fetchAll(() => db.from("text_outbox").select("id, business_id, sent_at").eq("status", "sent").gte("sent_at", since).order("id")).then((rows) => rows.map((t) => ({ id: t.id, business_id: t.business_id, type: "text", direction: "outbound", occurred_at: t.sent_at })), (e) => {
+  if (noTable(e)) return [];
+  throw e;
+});
 async function loadPointRows(db, fetchAll, since) {
-  const [activities, logs] = await Promise.all([
+  const [activities, logs, texts] = await Promise.all([
     fetchAll(() => db.from("activities").select("id, business_id, type, direction, occurred_at, notes, outcome:raw->>outcome").eq("business_id", "bay").in("type", ["call", "text"]).gte("occurred_at", since).order("id")),
-    fetchAll(() => db.from("activity_logs").select("id, business_id, kind, duration_band, occurred_at").gte("occurred_at", since).order("id"))
+    fetchAll(() => db.from("activity_logs").select("id, business_id, kind, duration_band, occurred_at").gte("occurred_at", since).order("id")),
+    sentTexts(db, fetchAll, since)
   ]);
-  return { activities, logs };
+  return { activities: [...activities, ...texts], logs };
 }
 export {
   CORE_SOURCES,

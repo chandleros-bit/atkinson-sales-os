@@ -402,6 +402,13 @@ Sales OS already estimates rate, balance, equity and LTV per past client and sco
 - **v2:** a relay on the LO's Mac or iPhone that sends from `text_outbox` and reads replies back. This is Phase 5's main hard part.
 - **Diff vs Replies §4 ("Texts later"):** CHANGE "when a business texting line exists" to "**when a device relay exists**". The reply rule is unchanged. Inbound texts read by the relay write `activities` with `type='text'`, `direction='inbound'`.
 - **STOP handling:** any inbound text matching STOP / UNSUBSCRIBE / QUIT / END / CANCEL (case-insensitive, the whole message) sets `contact_extras.no_text = true` and adds a CA note. This needs the v2 relay to see replies. In v1 the LO marks it by hand on the record page.
+- **As built (2026-12-21; `src/lib/textOutbox.js`, migration 0106):** these replace the lines above where they differ.
+  - Only loan status texts to the borrower are lined up, after an ARIVE import: Disclosed, Approved with conditions, Clear to close and Funded unless Settings says otherwise. Marketing, journey, bulk and typed-in texts are not built.
+  - A loan gets one text per milestone, ever. A newer milestone replaces one still waiting.
+  - STOP is its own table, `text_stops`, keyed by phone number, instead of `contact_extras.no_text`, so it outlives a contact that is deleted or merged. It also turns off every Text button in the app for that number.
+  - Hours are 8 AM to 9 PM in every time zone the number's area code could be in. They can be narrowed, not widened.
+  - Marking a text sent comes first and the CA note second, so a failed note can't cause a second text.
+  - If the STOP list can't be read, nothing is lined up or shown.
 
 ---
 

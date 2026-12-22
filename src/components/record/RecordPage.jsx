@@ -28,14 +28,14 @@ import { buildActionRequest, followUpDate, summarizeResult } from '../../lib/crm
 import { invokeCrmAction } from '../../lib/writeback'
 import { telHref } from '../../lib/phone'
 import { callAttrs } from '../../lib/pendingCall'
-import { smsHref } from '../../lib/dialTexts'
+import { useSmsHref } from '../../lib/textStops'
 import { speechSupported } from '../../lib/useSpeech'
 import Button, { buttonClass } from '../ui/Button'
 import { Loading, SkeletonLines } from '../ui/Skeleton'
 import OutcomeSheet from '../OutcomeSheet'
 import LogVisitDialog from '../LogVisitDialog'
 import { UpcomingEvents } from '../ScheduleEvent'
-import { RecordHeader, NextStepCard, StageTrack, FactsBlock, KeyDatesBlock, LeadFormBlock, PeopleBlock, DocsBlock, WhereItStands } from './RecordBlocks'
+import { RecordHeader, NextStepCard, StageTrack, FactsBlock, KeyDatesBlock, LeadFormBlock, PeopleBlock, DocsBlock, TextStop, WhereItStands } from './RecordBlocks'
 import { Timeline, CommandBox } from './RecordTimeline'
 
 const BOOK = { bay: 'Bayway', mpg: 'MPG' }
@@ -92,6 +92,7 @@ export default function RecordPage({ id, layout = 'panel', onClose, onExpand, he
   const agents = useLoanAgents(biz === 'bay' ? [id] : [])
   const showDates = biz === 'bay' && !limited
   const dates = useContactDates(id, showDates)
+  const smsHref = useSmsHref()
   const [outcome, setOutcome] = useState(null)
   const [visitOpen, setVisitOpen] = useState(false)
   const [msg, setMsg] = useState(null)
@@ -193,6 +194,7 @@ export default function RecordPage({ id, layout = 'panel', onClose, onExpand, he
 
   const links = (
     <>
+      <TextStop key={id} person={person} canEdit={biz === 'bay' && !limited} onResult={(m) => current.current === id && setMsg(m)} />
       {biz === 'mpg' && !limited && (
         <button type="button" onClick={() => setVisitOpen(true)} className="font-semibold text-link">
           Log visit
@@ -331,7 +333,7 @@ export default function RecordPage({ id, layout = 'panel', onClose, onExpand, he
           <a href={telHref(person.phone) || undefined} aria-disabled={!person.phone} {...callAttrs({ id, book: biz, name: person.name })} className={`${buttonClass()} ${thumb}`}>
             Call
           </a>
-          <a href={smsHref(person.phone, '') || undefined} aria-disabled={!person.phone} className={`${buttonClass({ variant: 'secondary' })} ${thumb}`}>
+          <a href={smsHref(person.phone, '', id) || undefined} aria-disabled={!smsHref(person.phone, '', id)} className={`${buttonClass({ variant: 'secondary' })} ${thumb} ${smsHref(person.phone, '', id) ? '' : 'opacity-50'}`}>
             Text
           </a>
           <button type="button" onClick={() => box.current?.focus()} className={`${buttonClass({ variant: 'secondary' })} ${thumb}`}>
