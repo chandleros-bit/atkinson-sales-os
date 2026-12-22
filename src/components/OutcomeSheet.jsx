@@ -27,7 +27,7 @@ import { CALL_OUTCOMES, TALKED_FOLLOW_UPS, outcomeRequest, assistantOutcomeReque
 import { invokeCrmAction } from '../lib/writeback'
 import { summarizeResult, localDateKey, callStageAdvance } from '../lib/crmActions'
 import { agentUpdateText } from '../lib/afterCall'
-import { smsHref } from '../lib/dialTexts'
+import { useSmsHref } from '../lib/textStops'
 import { refreshSummary } from '../lib/summaries'
 import { flagBadNumber, shouldFlagBadNumber } from '../lib/badNumbers'
 import { firstWord } from '../lib/names'
@@ -51,6 +51,7 @@ const pill = (on) =>
 export function OutcomeForm({ person, completeTaskId, onCadence = false, attempt = null, noteSuffix = '', preset = null, agent = null, onLogged, onClose, onBusy, children }) {
   const { role, userName } = useAuth() || {}
   const assistant = role === 'assistant'
+  const smsHref = useSmsHref()
   const [outcome, setOutcome] = useState(preset)
   const [choice, setChoice] = useState('tomorrow')
   const [picked, setPicked] = useState('')

@@ -16,6 +16,7 @@ import { useEffect, useState } from 'react'
 import { supabase, isDemoMode } from '../lib/supabase'
 import { useBorrowerDocs } from '../lib/useBorrowerDocs'
 import { docRows } from '../lib/docChecklist'
+import { useTextStops } from '../lib/textStops'
 import { TAG, REVIEW_STEPS, reviewDone, reminderLinks, fileChips, doneChoices } from '../lib/fileSheet'
 import { invokeCrmAction, useWritebackFlags } from '../lib/writeback'
 import { buildActionRequest, followUpDate, summarizeResult, LOST_REASONS, LOST_WARNING } from '../lib/crmActions'
@@ -88,6 +89,7 @@ function FileSheet({ item, info, canReview, assistant, onFinish, onClose, onSave
   const docs = useBorrowerDocs(bay ? item.contactId : null)
   const needed = docRows(docs.docs || []).filter((d) => d.status === 'needed')
   const person = usePersonContact(item.contactId)
+  const { stopped } = useTextStops()
   const links = reminderLinks({ name: item.name, phone: person?.phone, email: person?.email, docs: needed.map((d) => d.name), from: firstWord(userName) })
   const [checks, setChecks] = useState({})
   useEffect(() => {
@@ -230,7 +232,7 @@ function FileSheet({ item, info, canReview, assistant, onFinish, onClose, onSave
               <span className="flex-1 text-caption" style={{ color: 'var(--warn-ink)' }}>
                 {needed[0].days != null ? `oldest asked for ${needed[0].days} days ago` : ''}
               </span>
-              {links.sms && (
+              {links.sms && !stopped(person?.phone, item.contactId) && (
                 <a href={links.sms} className="rounded-lg px-2.5 py-1.5 text-caption font-semibold text-white" style={{ background: 'var(--warn-ink)' }}>
                   Text a reminder for all {needed.length}
                 </a>

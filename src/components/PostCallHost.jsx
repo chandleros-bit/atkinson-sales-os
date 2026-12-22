@@ -26,7 +26,8 @@ import { buildActionRequest, summarizeResult } from '../lib/crmActions'
 import { loadCallTask } from '../lib/callTask'
 import { announceCallLogged } from '../lib/callLogged'
 import { formatPhone } from '../lib/phone'
-import { textFor, smsHref } from '../lib/dialTexts'
+import { textFor } from '../lib/dialTexts'
+import { useSmsHref } from '../lib/textStops'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import { firstWord } from '../lib/names'
@@ -156,14 +157,17 @@ function PostCallSheet({ call, onClose }) {
 }
 
 function TextTemplates({ call, texted, onText }) {
+  const smsHref = useSmsHref()
   const me = firstWord(useAuth()?.userName)
+  // No number, or they asked not to be texted.
+  if (!smsHref(call.phone, '', call.id)) return null
   return (
     <>
       <div className="text-caption font-semibold text-dim">Send a text</div>
       <div className="mt-1.5 flex flex-col gap-2">
         {TEMPLATES.map(({ key, label }) => {
           const text = textFor(call.book, key, call.name, { me })
-          const href = text && smsHref(call.phone, text)
+          const href = text && smsHref(call.phone, text, call.id)
           if (!href) return null
           return (
             <div key={key} data-post-call-text={key} className="rounded-lg bg-panel2 px-3 py-2">

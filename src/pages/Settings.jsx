@@ -8,6 +8,7 @@ import { refreshForecastInputs } from '../lib/useForecastInputs'
 import Button from '../components/ui/Button'
 import QuietLimits from '../components/QuietLimits'
 import AutomatedSenders from '../components/AutomatedSenders'
+import Texting from '../components/Texting'
 
 const FIELDS = [
   ['temp_odds', 'hot', 'Hot odds', '%'],
@@ -70,7 +71,7 @@ export default function Settings() {
 
   return (
     <div>
-      <PageHeader title="Settings" subtitle="Forecast odds and lead temperature." />
+      <PageHeader title="Settings" subtitle="Forecast odds, texting and lead temperature." />
       <section className="mt-6 max-w-xl rounded-card border border-line bg-panel p-5">
         <h3 className="text-ui font-semibold">Forecast</h3>
         <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -109,6 +110,7 @@ export default function Settings() {
       </section>
       <QuietLimits />
       <AutomatedSenders />
+      <Texting />
       <section className="mt-4 max-w-xl rounded-card border border-line bg-panel p-5 text-body">
         <h3 className="text-ui font-semibold">Lead temperature</h3>
         <p className="mt-1 text-muted">Rate the leads you've already called, one at a time.</p>

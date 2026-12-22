@@ -10,7 +10,7 @@ import { ScheduleButton } from '../ScheduleEvent'
 import PersonLink from '../PersonLink'
 import { formatPhone, telHref } from '../../lib/phone'
 import { callAttrs } from '../../lib/pendingCall'
-import { smsHref } from '../../lib/dialTexts'
+import { setStop, useSmsHref, useTextStops } from '../../lib/textStops'
 import { TEMP_LABEL } from '../../lib/leadRatings'
 import { docsReminderText } from '../../lib/recordState'
 import { zohoValue } from '../../lib/recordFacts'
@@ -48,6 +48,7 @@ export function Card({ title, children, className = '', ...rest }) {
 // Log visit), kept out of the fixed action row.
 export function RecordHeader({ person, biz, subtitle, stageChip, rating, health, bot, botFailed, role, onMove, moveTargets, phone, heading = 'h1', headingId, links, occasions = [] }) {
   const c = BIZ[biz] || BIZ.bay
+  const text = useSmsHref()(person.phone, '', person.id)
   const Name = heading === 'h2' ? 'h2' : 'h1'
   const [moving, setMoving] = useState(false)
   const menuRef = useRef(null)
@@ -135,7 +136,7 @@ export function RecordHeader({ person, biz, subtitle, stageChip, rating, health,
         >
           Call
         </a>
-        <a data-action="text" href={smsHref(person.phone, '') || undefined} aria-disabled={!person.phone} className={secondary}>
+        <a data-action="text" href={text || undefined} aria-disabled={!text} className={`${secondary} ${text ? '' : 'opacity-50'}`}>
           Text
         </a>
         <a data-action="email" href={person.email ? `mailto:${person.email}` : undefined} aria-disabled={!person.email} className={secondary}>
@@ -187,6 +188,36 @@ export function RecordHeader({ person, biz, subtitle, stageChip, rating, health,
         {links}
       </div>
     </header>
+  )
+}
+
+// The STOP list for this person: says when they're on it, and lets the owner
+// (canEdit) add or lift it. onResult({ tone, text }) shows on the page.
+export function TextStop({ person, canEdit, onResult }) {
+  const { stopped, ready } = useTextStops()
+  const [busy, setBusy] = useState(false)
+  if (!ready || !person.phone) return null
+  const on = stopped(person.phone, person.id)
+  const change = async () => {
+    setBusy(true)
+    try {
+      const { warning } = await setStop(!on, { phone: person.phone, contactId: person.id })
+      const text = on ? 'Okay to text again' : 'Added to the STOP list'
+      onResult(warning ? { tone: 'partial', text: `${text}, but ${warning}.` } : { tone: 'ok', text: `${text}.` })
+    } catch (e) {
+      onResult({ tone: 'error', text: `Not saved: ${e?.message || 'something went wrong'}` })
+    }
+    setBusy(false)
+  }
+  return (
+    <>
+      {on && <span data-text-stopped className="font-semibold text-warn-ink">Asked not to be texted</span>}
+      {canEdit && (
+        <button type="button" data-text-stop disabled={busy} onClick={change} className="font-semibold text-link disabled:opacity-50">
+          {on ? 'Allow texts' : 'Stop texting'}
+        </button>
+      )}
+    </>
   )
 }
 
@@ -540,6 +571,7 @@ const statementLabel = (x) => {
 // MPG: Zoho's Statement status (Statement_Status; Zoho has no "reviewed"
 // value). The reminder wording is Bayway-only.
 export function DocsBlock({ biz, person, needed, statementStatus, failed }) {
+  const smsHref = useSmsHref()
   if (failed) {
     return (
       <Card title={biz === 'mpg' ? 'Statements' : 'Docs'} data-docs-failed>
@@ -556,7 +588,7 @@ export function DocsBlock({ biz, person, needed, statementStatus, failed }) {
   }
   if (!needed.length) return null
   const oldest = Math.max(...needed.map((d) => d.days ?? 0))
-  const href = smsHref(person.phone, docsReminderText(person.name, needed.map((d) => d.name)))
+  const href = smsHref(person.phone, docsReminderText(person.name, needed.map((d) => d.name)), person.id)
   return (
     <section data-docs className="rounded-lg border border-[color:var(--warn-line)] bg-[color:var(--warn-bg)] p-4">
       <h2 className={`${LABEL} mb-2`}>Docs outstanding</h2>

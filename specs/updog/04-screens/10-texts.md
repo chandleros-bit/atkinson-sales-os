@@ -3,6 +3,8 @@
 **Sales OS home:** **Today** (*Handed to you* text rows) and **More › Settings › Texting**. The workflow is in `03-workflows.md` §12. The relay design is in `05-integrations-and-hard-parts.md`.
 **Screenshot:** `img/updog-texts-blurred.jpg`
 
+**As built (2026-12-21):** a row's **Send** opens a sheet with the message (editable), **Open in Messages** on a phone or **Copy message** on a computer, then "Did it send?" with **Mark sent**. It is a sheet instead of a toast, so it's still there after leaving the app. The STOP control is **Stop texting** beside the phone number on a Bayway record. Settings also picks which milestones text; the 50 limit isn't editable.
+
 ## What Updog shows (OBSERVED [ui:/texts 2026-12-19])
 - **Set up texting:** "texts from the number they already know", and a tutorial link.
 - **Start with the iPhone** (recommended), with a QR code and four steps:

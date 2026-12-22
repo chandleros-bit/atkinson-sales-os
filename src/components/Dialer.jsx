@@ -16,7 +16,8 @@ import { invokeCrmAction } from '../lib/writeback'
 import { buildActionRequest, summarizeResult, CRM_LABEL } from '../lib/crmActions'
 import { outcomeRequest, fiveTryLine, stopsAfter } from '../lib/outcomes'
 import { formatPhone, telHref } from '../lib/phone'
-import { textFor, smsHref } from '../lib/dialTexts'
+import { textFor } from '../lib/dialTexts'
+import { useSmsHref } from '../lib/textStops'
 import { useAuth } from '../context/AuthContext'
 import { firstWord } from '../lib/names'
 import { flagBadNumber, shouldFlagBadNumber } from '../lib/badNumbers'
@@ -30,6 +31,7 @@ const quiet = 'min-h-[40px] rounded-lg border border-line2 px-3 text-body font-s
 export default function Dialer({ items, start = 0, onClose, skipToday, agents = null, agentsChecked = false }) {
   const { userName, role } = useAuth() || {}
   const me = firstWord(userName)
+  const smsHref = useSmsHref()
   const [queue, setQueue] = useState(() => items.slice(start).concat(items.slice(0, start)))
   const [pos, setPos] = useState(0)
   const [phase, setPhase] = useState('call') // call | after | bad | log
@@ -167,11 +169,11 @@ export default function Dialer({ items, start = 0, onClose, skipToday, agents = 
         <div className="mt-4 flex flex-col gap-2">
           {line && <div role="status" className="rounded-lg bg-panel2 px-3 py-2 text-body">{line}</div>}
           {parkPrompt && !line && <button type="button" disabled={busy} onClick={() => move('nurture')} className="min-h-[42px] rounded-lg text-body font-bold text-white" style={{ background: t.accent }}>Move to Nurture</button>}
-          {text && smsHref(r.phone, text) && (
+          {text && smsHref(r.phone, text, it.id) && (
             <>
               <div className="rounded-lg bg-panel2 px-3 py-2 text-body">{text}</div>
               <div className="grid grid-cols-2 gap-2">
-                <a href={smsHref(r.phone, text)} className={`${quiet} grid place-items-center`}>Text</a>
+                <a href={smsHref(r.phone, text, it.id)} className={`${quiet} grid place-items-center`}>Text</a>
                 <button type="button" disabled={busy} className={quiet} onClick={() => send(buildActionRequest({ action: 'add_note', contactId: it.id, body: `Texted: ${text}` }), () => setStats((s) => ({ ...s, texts: s.texts + 1 })))}>Log text</button>
               </div>
             </>

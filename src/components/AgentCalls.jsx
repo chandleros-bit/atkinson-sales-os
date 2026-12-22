@@ -10,7 +10,8 @@ import { useState } from 'react'
 import PersonLink from './PersonLink'
 import { AGENT_LABEL } from '../lib/loanAgents'
 import { formatPhone, telHref } from '../lib/phone'
-import { textFor, smsHref } from '../lib/dialTexts'
+import { textFor } from '../lib/dialTexts'
+import { useSmsHref } from '../lib/textStops'
 import { useAuth } from '../context/AuthContext'
 import { firstWord } from '../lib/names'
 import { invokeCrmAction } from '../lib/writeback'
@@ -51,6 +52,7 @@ export function AgentLines({ agents, checked }) {
 
 export default function AgentCalls({ agents, checked, borrowerId, borrowerName }) {
   const me = firstWord(useAuth()?.userName)
+  const smsHref = useSmsHref()
   const [logged, setLogged] = useState({})
   const [busy, setBusy] = useState(null)
   const [error, setError] = useState(null)
@@ -84,7 +86,7 @@ export default function AgentCalls({ agents, checked, borrowerId, borrowerName }
             <div className="mt-1 flex items-center gap-2">
               <span className="num text-ui font-semibold">{formatPhone(phone) || 'No phone'}</span>
               {telHref(phone) && <a href={telHref(phone)} className={`${quiet} ml-auto grid place-items-center`}>Call</a>}
-              {smsHref(phone, text) && <a href={smsHref(phone, text)} className={`${quiet} grid place-items-center ${telHref(phone) ? '' : 'ml-auto'}`}>Text</a>}
+              {smsHref(phone, text, a.matched_contact_id) && <a href={smsHref(phone, text, a.matched_contact_id)} className={`${quiet} grid place-items-center ${telHref(phone) ? '' : 'ml-auto'}`}>Text</a>}
             </div>
             {logged[a.id] ? (
               <div className="mt-1.5 text-body text-muted">Logged: {logged[a.id]}</div>

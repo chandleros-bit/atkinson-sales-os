@@ -14,6 +14,7 @@ import { targetsFor } from '../lib/reports'
 import { canDial } from '../lib/dialerCompliance'
 import { offersFollowUp, followUpLinks, followUpHint, callbackWorkItem } from '../lib/dialerFollowUp'
 import { useNow } from '../lib/useNow'
+import { useTextStops } from '../lib/textStops'
 import Modal from '../components/ui/Modal'
 
 const quiet = 'min-h-[48px] rounded-lg border border-line2 bg-panel px-4 text-body font-semibold text-ink2 disabled:opacity-40'
@@ -65,6 +66,7 @@ function firstOpening(held, guard, now) {
 export default function DialScreen() {
   const { listId } = useParams()
   const [data, setData] = useState(null)
+  const { stopped } = useTextStops()
   const [loadError, setLoadError] = useState(null)
   const [error, setError] = useState(null)
   const [leads, setLeads] = useState([])
@@ -297,7 +299,7 @@ export default function DialScreen() {
             <div className="text-ui font-semibold">Saved. Send a quick follow-up?</div>
             {hint && <p data-hint className="text-body text-muted">{hint}</p>}
             <div className="flex gap-2">
-              {links.sms && <a href={links.sms} className={`${quiet} flex flex-1 items-center justify-center`}>Text</a>}
+              {links.sms && !stopped(followUp.lead.phone_e164) && <a href={links.sms} className={`${quiet} flex flex-1 items-center justify-center`}>Text</a>}
               {links.email ? (
                 <a href={links.email} className={`${quiet} flex flex-1 items-center justify-center`}>Email</a>
               ) : (

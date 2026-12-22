@@ -39,6 +39,7 @@ import { OutcomeForm } from '../components/OutcomeSheet'
 import WorkLane from '../components/WorkLane'
 import Dialer from '../components/Dialer'
 import QueueRow from '../components/today/QueueRow'
+import TextSheet from '../components/today/TextSheet'
 import RightColumn from '../components/today/RightColumn'
 import CallBlockSheet from '../components/CallBlockSheet'
 import { blockCounts, blockRows, blockState, blockTimes, endedLine, runningBlock } from '../lib/callBlocks'
@@ -128,6 +129,7 @@ export default function Today() {
   const [dialRun, setDialRun] = useState(null)
   const [wrapping, setWrapping] = useState(false)
   const [newBlock, setNewBlock] = useState(false)
+  const [texting, setTexting] = useState(null)
 
   const q = useTodayBatch({ ready: data.ready, items: data.items, snoozes: data.snoozes, view, day, now: data.now })
 
@@ -141,12 +143,14 @@ export default function Today() {
   const blockWrite = (p) => p.catch((e) => showToast({ tone: 'error', text: `Couldn't update the call block: ${e.message}` }))
   const onSkip = (item) => blockWrite(skipItem(item.itemId))
 
+  const lines = [...ended, data.textsExpired, ...q.lines].filter(Boolean)
+
   const openOutcome = (item) => {
     setOutcome({ item, task: undefined })
     loadCallTask(item.contactId).then((task) => setOutcome((o) => (o?.item.key === item.key ? { ...o, task: task || null } : o)))
   }
   const onDone = async (item) => {
-    if (item.kind === 'handoff') return undefined
+    if (item.kind === 'handoff' || item.kind === 'text') return undefined
     if (item.kind === 'call') return openOutcome(item)
     if (item.kind === 'file') {
       if (!LOCAL_DONE.has(item.src?.kind)) return setOpenKey(item.src?.key || null)
@@ -188,8 +192,8 @@ export default function Today() {
   const morning = useWorkbenchDay({ lists: data.lists, ready: data.ready, create: true, morning: null })
   const { left } = q
   const batch = running ? blockItems : q.batch
-  // Hand-offs are plain rows, never the night next-up card.
-  const top = batch.find((i) => i.kind !== 'handoff') || null
+  // Hand-offs and texts are plain rows, never the night next-up card.
+  const top = batch.find((i) => i.kind !== 'handoff' && i.kind !== 'text') || null
   const hint = useSwipeHint(phone, day)
   const chips = top && (top.kind === 'call' || top.kind === 'file') ? nextUpModel(top.src)?.chips || [] : []
   const context = chips.length ? chips.slice(0, 3).join(' · ') : null
@@ -345,6 +349,7 @@ export default function Today() {
                         onDone={onDone}
                         onSnooze={onSnooze}
                         onSkip={running ? onSkip : null}
+                        onText={setTexting}
                         onOpen={(it) => setOpenKey(it.src?.key || null)}
                       />
                     ))}
@@ -353,9 +358,9 @@ export default function Today() {
               })}
             </div>
           )}
-          {[...ended, ...q.lines].length > 0 && (
+          {lines.length > 0 && (
             <div className="border-t border-line px-4 py-3 text-body text-muted">
-              {[...ended, ...q.lines].map((l, i) => (
+              {lines.map((l, i) => (
                 <div key={`${i}:${l}`}>{l}</div>
               ))}
             </div>
@@ -397,6 +402,22 @@ export default function Today() {
           onClose={() => {
             setDialRun(null)
             data.reload()
+          }}
+        />
+      )}
+      {texting && (
+        <TextSheet
+          key={texting.key}
+          text={texting.src}
+          hours={data.texting}
+          phone={phone}
+          onClose={() => {
+            setTexting(null)
+            data.reload()
+          }}
+          onDone={() => {
+            q.finishItems([texting])
+            setTexting(null)
           }}
         />
       )}

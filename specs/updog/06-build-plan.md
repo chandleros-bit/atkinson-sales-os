@@ -128,7 +128,7 @@ The LO picked these to ship first (#2 added the same day): the smallest pieces w
 - **Tests:** `refiMath.test.js` (payback, savings, colors, edge cases such as a negative drop or a missing balance).
 
 ### M6. Updates, texts and cards as drafts (size M)
-- **Migration:** `message_templates`, `email_sends`, `text_outbox`, `card_orders`.
+- **Migration:** `message_templates`, `email_sends`, `text_outbox`, `card_orders`. (Built 2026-12-21: `text_outbox` and `text_stops` in migration 0106, for loan status texts only.)
 - **Code:**
   - Status update builder on new milestones, held for review. Default recipient matrix. Drop after 7 days.
   - `weekly-updates` cron: Thursday partner drafts and Friday client drafts. Client drafts use `borrower_docs`.
