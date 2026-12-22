@@ -142,6 +142,7 @@ The LO picked these to ship first (#2 added the same day): the smallest pieces w
 - **Tests:** `statusUpdates.test.js` (matrix, hold, drop), `weeklyUpdates.test.js` (partner rows show first name and last initial only), `textOutbox.test.js` (quiet hours, STOP, 50 waiting, 3-day expiry).
 
 ### M7. Journeys v1 (size L)
+> **Changed 2026-12-21: journeys run in FollowUpBoss, not here.** The LO's CA plans already exist there (OBSERVED, FUB action plans list). Sales OS only supplies the trigger FUB can't see: after an ARIVE import, borrowers funded in the last 14 days get the tag `CA Just Closed` (`src/lib/fundedTagData.js`, `crm-action` `add_tag`, tags limited to `_shared/plan-tags.ts`). A FUB automation on that tag starts the plan. Off switch: `settings.updog_m7_funded_tag = false`. The list below is kept for reference and isn't planned.
 - **Migration:** `journeys`, `journey_steps`, `journey_runs`, `journey_run_steps`.
 - **Code:**
   - `journey-tick` cron every 15 minutes.

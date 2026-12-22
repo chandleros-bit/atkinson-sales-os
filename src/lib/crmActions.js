@@ -4,6 +4,7 @@
 // docs/superpowers/specs/2026-10-18-quick-actions-writeback-design.md.
 
 import { firstWord } from './names'
+import { isPlanTag } from '../../supabase/functions/_shared/plan-tags.ts'
 
 // FUB's six allowed call outcomes. Zoho gets the same label (zoho-write.ts).
 export const OUTCOMES = ['Interested', 'Not Interested', 'Left Message', 'No Answer', 'Busy', 'Bad Number']
@@ -18,7 +19,7 @@ export const FOLLOW_UP_PRESETS = [
   { key: 'pick', label: 'Pick a date' },
 ]
 
-const ACTIONS = new Set(['log_call', 'add_note', 'create_task', 'complete_task', 'push_task', 'set_stage', 'set_temperature', 'set_fields', 'create_contact', 'promote_prospect'])
+const ACTIONS = new Set(['log_call', 'add_note', 'create_task', 'complete_task', 'push_task', 'set_stage', 'set_temperature', 'add_tag', 'set_fields', 'create_contact', 'promote_prospect'])
 
 const pad = (n) => String(n).padStart(2, '0')
 
@@ -239,6 +240,10 @@ export function buildActionRequest(form) {
     if (!['hot', 'warm', 'cold'].includes(form.temperature)) throw new Error('Pick Hot, Warm or Cold')
     return { ...base, contact_id: form.contactId, payload: { temperature: form.temperature } }
   }
+  if (action === 'add_tag') {
+    if (!isPlanTag(form.tag)) throw new Error(`Unknown tag: ${form.tag}`)
+    return { ...base, contact_id: form.contactId, payload: { tag: form.tag } }
+  }
   if (action === 'set_stage') {
     const payload = { target: form.target }
     if (form.reason) payload.reason = form.reason
@@ -272,6 +277,7 @@ const DONE = {
   push_task: 'task moved',
   set_stage: 'stage moved',
   set_temperature: 'temperature saved',
+  add_tag: 'tag added',
   set_fields: 'facts saved',
   create_contact: 'lead created',
 }
@@ -283,6 +289,7 @@ const LABEL = {
   push_task: 'Moving the task',
   set_stage: 'Moving the stage',
   set_temperature: 'Temperature tag',
+  add_tag: 'Adding the tag',
   set_fields: 'Save to Zoho',
   create_contact: 'Creating the lead',
 }

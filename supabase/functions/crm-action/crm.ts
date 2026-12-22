@@ -9,6 +9,7 @@
 import { fubGet, fubSend, mapContact } from '../_shared/fub.ts'
 import { retagForTarget, targetForStage } from '../_shared/bay-stages.ts'
 import { retagTemperature } from '../_shared/temperature-tags.ts'
+import { withPlanTag } from '../_shared/plan-tags.ts'
 import { relationshipsOf } from '../_shared/fub-relationships.ts'
 import { buildFubCall, buildFubNote, buildFubTask, buildFubTaskUpdate, buildFubLeadEvent, FUB_TASK_TYPES } from '../_shared/fub-write.ts'
 import { mapActivity as fubMapActivity } from '../_shared/fub-activity.ts'
@@ -83,6 +84,15 @@ export function fubAdapter(env) {
       setTemperature: async ({ externalId, temperature }) => {
         const person = await fubGet(`/people/${externalId}`)
         const tags = retagTemperature(person.tags || [], temperature)
+        await fubSend('PUT', `/people/${externalId}`, { tags })
+        return { id: externalId, tags }
+      },
+      // One of our plan tags (plan-tags.ts), which starts a FUB plan. Someone
+      // who has it already is left alone.
+      addTag: async ({ externalId, tag }) => {
+        const person = await fubGet(`/people/${externalId}`)
+        const tags = withPlanTag(person.tags, tag)
+        if (!tags) return { id: externalId, existing: true }
         await fubSend('PUT', `/people/${externalId}`, { tags })
         return { id: externalId, tags }
       },

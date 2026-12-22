@@ -7,6 +7,7 @@ import { IMPORT_FIELDS } from './ariveImport'
 import { statusKey, stageChanged, milestonesFor, partiesFor, matchPartner } from './ariveMilestones'
 import { draftStatusUpdates } from './statusUpdatesData'
 import { queueStatusTexts } from './textOutboxData'
+import { tagFundedBorrowers, fundedTagWarning } from './fundedTagData'
 
 // Every loans column (supabase/migrations/0052_loans.sql) except `raw`, the
 // whole CSV row, which no page reads and which would bloat every load.
@@ -65,7 +66,7 @@ export function fetchBayContacts() {
 }
 
 // Upserts the preview's loans (import-owned columns only) and logs the import.
-// -> { error, warning }. The loans are saved even when only the log insert
+// -> { error, warning, statusDrafts, statusTexts, fundedTags }. The loans are saved even when only the log insert
 // fails, so that comes back as a warning, not an error.
 export async function saveImport(preview) {
   const now = new Date().toISOString()
@@ -82,6 +83,7 @@ export async function saveImport(preview) {
   let extrasWarning = null
   let statusDrafts = 0
   let statusTexts = 0
+  let fundedTags = null
   if (!error) {
     try {
       extrasWarning = await saveLoanExtras(preview.loans, now)
@@ -103,6 +105,13 @@ export async function saveImport(preview) {
       } catch (e) {
         extrasWarning = [extrasWarning, `Loans saved, but lining up texts failed: ${e?.message || e}`].filter(Boolean).join(' ')
       }
+      // Funded lately -> the FollowUpBoss tag that starts the Just Closed plan.
+      try {
+        fundedTags = await tagFundedBorrowers(new Date(now))
+        extrasWarning = [extrasWarning, fundedTagWarning(fundedTags)].filter(Boolean).join(' ') || null
+      } catch (e) {
+        extrasWarning = [extrasWarning, `Loans saved, but tagging funded borrowers in FollowUpBoss failed: ${e?.message || e}`].filter(Boolean).join(' ')
+      }
     }
   }
   const c = preview.counts
@@ -113,8 +122,8 @@ export async function saveImport(preview) {
     source: 'arive', ran_at: now, records_upserted: error ? 0 : payload.length, status: error ? 'error' : 'ok', message,
   })
   if (error) return { error, warning: null }
-  if (logError) return { error: null, warning: `Loans saved, but the import log failed: ${logError.message}`, statusDrafts, statusTexts }
-  return { error: null, warning: extrasWarning, statusDrafts, statusTexts }
+  if (logError) return { error: null, warning: `Loans saved, but the import log failed: ${logError.message}`, statusDrafts, statusTexts, fundedTags }
+  return { error: null, warning: extrasWarning, statusDrafts, statusTexts, fundedTags }
 }
 
 const EXTRAS_OFF = 'Loans saved. Milestones and loan parties start once database update 0095 is applied.'
