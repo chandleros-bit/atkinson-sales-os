@@ -17,13 +17,16 @@ const ROWS = [
 const LOANS = [
   { id: 'L1', business_id: 'bay', borrower_name: 'Pat Example', contact_id: null, stage: 'Disclosed', stage_group: 'processing', application_on: '2026-12-01', amount: 250000, scenario_auto: false, scenario_override: null, buyer_agent_name: 'Sam Lee', buyer_agent_email: null, buyer_agent_phone: null, seller_agent_name: null, seller_agent_email: null, seller_agent_phone: null },
 ]
-const DATA = { v_partners: ROWS, loans: LOANS, loan_parties: [] }
+const DATA = { v_partners: ROWS, loans: LOANS, loan_parties: [], loan_milestones: [], tasks: [] }
+const updateError = { value: null }
 
 function query(table) {
   const q = {}
+  let updating = false
   for (const m of ['select', 'eq', 'order', 'limit', 'gte', 'in', 'not', 'range']) q[m] = () => q
   q.maybeSingle = async () => ({ data: null, error: null })
   q.update = (patch) => {
+    updating = true
     calls.update.push({ table, patch })
     return q
   }
@@ -31,7 +34,7 @@ function query(table) {
     calls.upsert.push({ table, row, opts })
     return q
   }
-  q.then = (resolve) => resolve({ data: DATA[table] ?? null, error: null })
+  q.then = (resolve) => resolve(updating && updateError.value ? { data: null, error: updateError.value } : { data: DATA[table] ?? null, error: null })
   return q
 }
 
@@ -39,6 +42,8 @@ vi.mock('../lib/supabase', () => ({
   isDemoMode: false,
   supabase: { from: (t) => query(t), rpc: async (name) => { calls.rpc.push(name); return { data: 0, error: null } } },
 }))
+const toasts = []
+vi.mock('../components/Toaster', () => ({ showToast: (t) => toasts.push(t) }))
 vi.mock('../components/PersonSheet', () => ({ openPerson: () => {} }))
 
 const { default: Partners } = await import('./Partners')
@@ -112,5 +117,46 @@ describe('Partners', () => {
     expect(calls.upsert[0]).toMatchObject({ table: 'loan_parties', row: { loan_id: 'L1', role: 'referral_partner', partner_id: 'a', name: 'Laura Hughes' }, opts: { onConflict: 'loan_id,role' } })
     expect(tab('who').textContent).toContain('(0)')
     expect(host.textContent).toContain('Every loan has a source.')
+  })
+
+  it('shows starred, needs-attention and rising partners, and saves a star', async () => {
+    calls.update.length = 0
+    const day = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10)
+    DATA.loans = [{ ...LOANS[0], application_on: day(5) }]
+    DATA.tasks = [{ id: 't1', contact_id: 'c1', due_at: `${day(4)}T00:00:00Z`, is_completed: false }]
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    await act(async () => createRoot(host).render(React.createElement(MemoryRouter, null, React.createElement(Partners))))
+    await act(async () => {})
+    await act(async () => {})
+
+    const chip = (k) => host.querySelector(`[data-partner-view="${k}"]`)
+    const ids = () => [...host.querySelectorAll('tr[data-partner]')].map((r) => r.dataset.partner)
+    expect(['starred', 'attention', 'rising'].map((k) => chip(k).textContent)).toEqual(['Starred 0', 'Needs attention 1', 'Rising 1'])
+
+    await act(async () => chip('attention').click())
+    expect(ids()).toEqual(['a'])
+    expect(host.querySelector('[data-attention]').textContent).toBe('Task overdue')
+    await act(async () => chip('rising').click())
+    expect(ids()).toEqual(['b'])
+    expect(host.querySelector('tr[data-partner="b"] [data-leads]').textContent).toBe('1')
+    await act(async () => chip('starred').click())
+    expect(host.textContent).toContain('No starred partners yet.')
+    await act(async () => chip('starred').click())
+    expect(ids()).toEqual(['a', 'b'])
+
+    const star = () => host.querySelector('tr[data-partner="b"] [data-star]')
+    updateError.value = { code: 'PGRST204', message: "Could not find the 'is_starred' column" }
+    await act(async () => star().click())
+    await act(async () => {})
+    expect(toasts.at(-1).text).toContain('0102')
+    expect(star().getAttribute('aria-pressed')).toBe('false')
+
+    updateError.value = null
+    await act(async () => star().click())
+    await act(async () => {})
+    expect(calls.update.at(-1)).toMatchObject({ table: 'partner_profiles', patch: { is_starred: true } })
+    expect(star().getAttribute('aria-pressed')).toBe('true')
+    expect(chip('starred').textContent).toBe('Starred 1')
   })
 })

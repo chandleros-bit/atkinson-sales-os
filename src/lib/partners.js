@@ -67,11 +67,13 @@ const norm = (s) => String(s || '').toLowerCase()
 // filter: { stage: 'all' | key, type: 'all' | key, q, due: bool }
 export function filterPartners(rows, { stage = 'all', type = 'all', q = '', due = false } = {}, now = new Date()) {
   const needle = norm(q).trim()
+  const digits = needle.replace(/\D/g, '')
   return (rows || []).filter((r) => {
     if (stage !== 'all' && r.partner_stage !== stage) return false
     if (type !== 'all' && r.partner_type !== type) return false
     if (due && touchStatus(r, now) === 'ok') return false
-    if (needle && !`${norm(r.name)} ${norm(r.brokerage)} ${norm(r.email)}`.includes(needle)) return false
+    if (needle && !`${norm(r.name)} ${norm(r.brokerage)} ${norm(r.email)}`.includes(needle)
+      && !(digits.length >= 4 && String(r.phone || '').replace(/\D/g, '').includes(digits))) return false
     return true
   })
 }
@@ -125,6 +127,15 @@ export async function updatePartner(id, field, value) {
   return patch
 }
 
+export const STAR_NOT_MIGRATED = 'Starring partners needs database update 0102.'
+
+export async function starPartner(id, on) {
+  const patch = { is_starred: on, updated_at: new Date().toISOString() }
+  const { error } = await supabase.from('partner_profiles').update(patch).eq('id', id)
+  if (error) throw error.code === 'PGRST204' || error.code === '42703' ? new Error(STAR_NOT_MIGRATED) : error
+  return patch
+}
+
 export function newPartnerRow({ name, brokerage, email, phone, partner_type = 'realtor' }) {
   const n = String(name || '').trim()
   if (!n) throw new Error('Name is required')
@@ -156,25 +167,31 @@ export function sortByScore(rows) {
 
 // ---- Queues (Updog specs Release 1 #6) ----------------------------------------
 
-// -> { on, loans, referralLoanIds, parties }. on is false when the
+// -> { on, loans, referralLoanIds, parties, activity }. on is false when the
 // updog_m4_queues setting is false. Before migration 0095 there are no
-// loan_parties, so no loan has a referral source yet.
+// loan_parties, so no loan has a referral source yet. activity feeds the
+// partner views (partnerViews.partnerStats) and loads either way.
 export async function loadQueues() {
   if (isDemoMode) return { on: false, loans: [], referralLoanIds: [], parties: [] }
   const flag = await supabase.from('settings').select('value').eq('key', 'updog_m4_queues').maybeSingle()
-  if (flag.data?.value === false) return { on: false, loans: [], referralLoanIds: [], parties: [] }
-  const [loans, parties] = await Promise.all([
+  const [loans, parties, milestones, tasks] = await Promise.all([
     fetchLoans(),
     fetchAllSettled(() => supabase.from('loan_parties').select('id, loan_id, role, name, email, phone, partner_id').order('id')),
+    fetchAllSettled(() => supabase.from('loan_milestones').select('id, loan_id, milestone_key, reached_at').order('id')),
+    fetchAllSettled(() => supabase.from('tasks').select('id, contact_id, due_at, is_completed').eq('business_id', 'bay').eq('is_completed', false).not('contact_id', 'is', null).order('id')),
   ])
   if (loans.error) throw loans.error
-  if (parties.error && !isMissingTable(parties.error)) throw parties.error
+  for (const r of [parties, milestones]) if (r.error && !isMissingTable(r.error)) throw r.error
+  if (tasks.error) throw tasks.error
   const rows = parties.data || []
+  const activity = { loans: loans.data || [], parties: rows, milestones: milestones.data || [], tasks: tasks.data || [] }
+  if (flag.data?.value === false) return { on: false, loans: [], referralLoanIds: [], parties: [], activity }
   return {
     on: true,
     loans: loans.data || [],
     referralLoanIds: rows.filter((p) => p.role === 'referral_partner').map((p) => p.loan_id),
     parties: rows.filter((p) => p.role !== 'referral_partner'),
+    activity,
   }
 }
 
