@@ -81,7 +81,7 @@ export default function LoanImport({ existing, rates, onClose, onImported }) {
   return (
     <Modal variant="dialog" label="Import Arive loans" onClose={dismiss} dismissible={!busy}>
         <div className="text-ui font-semibold">Import Arive loans</div>
-        <p className="mt-1 text-body text-muted">Export the saved “OS – Loan Export” Pipeline Report from Arive as CSV and pick it here.</p>
+        <p className="mt-1 text-body text-muted">Export the saved “Pipeline” report (Reports › Pipeline Reports) from Arive as CSV and pick it here.</p>
         <input type="file" accept=".csv,text/csv" aria-label="Arive CSV export" autoFocus onChange={pick} disabled={busy || !!warning} className="mt-3 block w-full text-body" />
         {busy && <div className="mt-3 text-body text-muted">Working…</div>}
         {error && <div className="mt-3 rounded-lg border border-neg-line bg-neg-bg px-3 py-2 text-caption text-neg-ink">{error}</div>}

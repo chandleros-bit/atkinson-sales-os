@@ -85,6 +85,24 @@ export function safeRaw(row) {
   return Object.fromEntries(Object.entries(row ?? {}).filter(([h]) => !isSensitiveHeader(h)))
 }
 
+// Arive's Pipeline Report names some columns differently from the names first
+// expected here (checked against its attribute list, 2026-12-22). The first
+// filled one wins. 'App/TRID Completed Date' is marked "To be discontinued"
+// there; 'TRID Completion Date' holds the same dates.
+const APPLICATION_HEADERS = ['Application Date', 'TRID Completion Date', 'App/TRID Completed Date']
+const RATE_HEADERS = ['Note Rate', 'Interest Rate']
+const TYPE_HEADERS = ['Loan Type', 'Mortgage Type']
+const TERM_HEADERS = ['Loan Term', 'Amortization Term'] // months
+
+// The first header whose cell reads as a value, read with parse; else null.
+const firstOf = (row, headers, parse) => {
+  for (const h of headers) {
+    const v = parse(row[h])
+    if (v != null) return v
+  }
+  return null
+}
+
 export function rowToLoan(row, { loName }) {
   const get = (h) => row[h]
   const first = text(get('Primary Borrower First Name'))
@@ -94,7 +112,7 @@ export function rowToLoan(row, { loName }) {
   const phone = phone10(get('Primary Borrower Cell Phone'))
   const officer = text(get('Primary Loan Officer Name'))
   const stage = text(get('Stage Name'))
-  const term = num(get('Loan Term'))
+  const term = firstOf(row, TERM_HEADERS, num)
   return {
     arive_loan_id: text(get('ARIVE Loan Id')),
     loan_officer: officer,
@@ -119,9 +137,9 @@ export function rowToLoan(row, { loName }) {
     firm_closing_on: parseUsDate(get('Firm Closing Date')),
     lock_date: parseUsDate(get('Lock Date')),
     lock_expires_on: parseUsDate(get('Lock Expiration')),
-    application_on: parseUsDate(get('Application Date')),
-    rate: num(get('Note Rate')),
-    loan_type: text(get('Loan Type')),
+    application_on: firstOf(row, APPLICATION_HEADERS, parseUsDate),
+    rate: firstOf(row, RATE_HEADERS, num),
+    loan_type: firstOf(row, TYPE_HEADERS, text),
     term_months: term == null ? null : Math.round(term),
     buyer_agent_name: text(get('Buyer Agent')),
     buyer_agent_company: text(get('Buyer Agent Company Name')),

@@ -34,6 +34,12 @@ describe('milestonesFor', () => {
     })
   })
 
+  it('reads the TRID Completion Date that replaces App/TRID Completed Date', () => {
+    expect(milestonesFor({ ...base, raw: { 'TRID Completion Date': '12/09/2026' } }, NOW)).toEqual([
+      { milestone_key: 'application_complete', reached_at: '2026-12-09T12:00:00.000Z', approximate: false },
+    ])
+  })
+
   it('skips blank, bad and future dates', () => {
     const raw = { 'Lock Date': '', Disclosed: 'soon', 'Clear To Close': '01/15/2027' }
     expect(milestonesFor({ ...base, raw }, NOW)).toEqual([])

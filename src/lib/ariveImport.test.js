@@ -113,6 +113,18 @@ describe('rowToLoan', () => {
     expect(rowToLoan({ 'Note Rate': '6.125%' }, { loName: LO }).rate).toBe(6.125)
     expect(rowToLoan({ 'Note Rate': '6.125' }, { loName: LO }).rate).toBe(6.125)
   })
+  it("reads Arive's own names for the application date, rate, type and term", () => {
+    const row = { 'TRID Completion Date': '12/09/2026', 'Interest Rate': '7.125%', 'Mortgage Type': 'Non-QM', 'Amortization Term': '360' }
+    expect(rowToLoan(row, { loName: LO })).toMatchObject({ application_on: '2026-12-09', rate: 7.125, loan_type: 'Non-QM', term_months: 360 })
+  })
+  it('falls back to the older application date column when the newer one is blank', () => {
+    const row = { 'TRID Completion Date': '', 'App/TRID Completed Date': '2026-10-12' }
+    expect(rowToLoan(row, { loName: LO }).application_on).toBe('2026-10-12')
+  })
+  it('prefers the first-listed name when two are filled', () => {
+    const row = { 'Application Date': '12/01/2026', 'TRID Completion Date': '12/09/2026', 'Note Rate': '6.5', 'Interest Rate': '7' }
+    expect(rowToLoan(row, { loName: LO })).toMatchObject({ application_on: '2026-12-01', rate: 6.5 })
+  })
   it('flags scenario rows', () => {
     expect(rowToLoan(rows[2], { loName: LO }).scenario_auto).toBe(true)
   })

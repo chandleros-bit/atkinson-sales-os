@@ -24,10 +24,11 @@ const STAGE_MILESTONE = {
   'broker check received': 'broker_check_received', adverse: 'adverse', suspended: 'suspended',
 }
 
-// Dated report columns -> milestone. The first ten are in the saved report
+// Dated report columns -> milestone. The saved report has some of these
 // today; the rest are read if the report ever adds them. For a milestone with
 // two names, the first filled one wins.
 export const MILESTONE_COLUMNS = [
+  ['TRID Completion Date', 'application_complete'],
   ['App/TRID Completed Date', 'application_complete'],
   ['Application Date', 'application_complete'],
   ['Credit Pulled Date', 'credit_pulled'],

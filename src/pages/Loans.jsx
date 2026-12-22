@@ -107,7 +107,7 @@ function PipelineStatus({ loans, hasDates }) {
       note={hasDates ? (active === 'now' ? 'Now' : `Applications · ${periodLabel(active)}`) : null}
       right={hasDates
         ? <PeriodPills label="Pipeline Status period" options={PIPELINE_PERIODS} value={active} onChange={setPeriod} />
-        : <span className="text-caption text-muted">Now · add Application Date for YTD</span>}
+        : <span className="text-caption text-muted">Now · add TRID Completion Date for YTD</span>}
     >
       {groups.map((g) => (
         <div key={g.key} className="mb-3">
