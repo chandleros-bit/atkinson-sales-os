@@ -12,6 +12,11 @@ can't be written to.
   by hand is left alone.
 - Only the owner's events are pushed, not the assistant's.
 - Window: yesterday through the next 60 days.
+- Titles use a first name and last initial ("Call: Jane D."). Business names
+  stay whole.
+- Call blocks (`call_blocks`, migration 0104) are pushed too when "Add to Google
+  Calendar" is on: one event per block with a head count and no names ("Call
+  block · Past clients · 15").
 
 ## 1. Google Cloud service account
 

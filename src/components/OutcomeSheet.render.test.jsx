@@ -495,7 +495,7 @@ describe('call:logged', () => {
     await click('Voicemail')
     await click('Log call')
     window.removeEventListener('call:logged', on)
-    expect(heard).toEqual([{ contactId: 'c1', line: null }])
+    expect(heard).toEqual([{ contactId: 'c1', line: null, outcome: 'voicemail' }])
   })
   it('and a partly saved one', async () => {
     reply = { status: 'ok', results: [{ step: 'log_call', ok: true }, { step: 'complete_task', ok: false, error: 'FUB is down' }] }
@@ -503,7 +503,7 @@ describe('call:logged', () => {
     await click('Voicemail')
     await click('Log call')
     window.removeEventListener('call:logged', on)
-    expect(heard).toEqual([{ contactId: 'c1', line: null }])
+    expect(heard).toEqual([{ contactId: 'c1', line: null, outcome: 'voicemail' }])
   })
   it('not a refused one, and the bare form never announces', async () => {
     reply = { status: 'refused', error: 'Write-back is off for Bayway' }

@@ -34,3 +34,10 @@ export function isSyncStale(latestRanAtMs, now = Date.now()) {
   if (!latestRanAtMs) return true
   return now - latestRanAtMs > 2 * SYNC_INTERVAL_MS
 }
+
+// Today's window: [midnight, tomorrow midnight) in local time, sent as ISO.
+export function todayWindow(now = new Date()) {
+  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  const end = new Date(start.getTime() + 86_400_000)
+  return { from: start.toISOString(), to: end.toISOString() }
+}

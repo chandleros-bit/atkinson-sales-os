@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { googleEventId, toGoogleEvent, planSync, hashString, MASS_DELETE_GUARD, dialerCallbackEventRow } from './gcal-map.ts'
+import { googleEventId, toGoogleEvent, planSync, hashString, MASS_DELETE_GUARD, dialerCallbackEventRow, callBlockEventRow, shortName } from './gcal-map.ts'
 
 const uuid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
 const row = (n, extra = {}) => ({
@@ -32,7 +32,7 @@ describe('googleEventId', () => {
 describe('toGoogleEvent', () => {
   it('builds a titled, colored, timed event with its reminder', () => {
     const ev = toGoogleEvent(row(1, { note: 'Rate quote' }))
-    expect(ev.summary).toBe('Call: Jane Doe (Bayway)')
+    expect(ev.summary).toBe('Call: Jane D. (Bayway)')
     expect(ev.colorId).toBe('10')
     expect(ev.start).toEqual({ dateTime: '2026-11-17T20:30:00.000Z', timeZone: 'America/Chicago' })
     expect(ev.end.dateTime).toBe('2026-11-17T21:00:00.000Z')
@@ -43,7 +43,7 @@ describe('toGoogleEvent', () => {
   })
   it('uses MPG blue and no reminder when remind_min is null', () => {
     const ev = toGoogleEvent(row(2, { business_id: 'mpg', kind: 'follow_up', remind_min: null, duration_min: 15 }))
-    expect(ev.summary).toBe('Follow-up: Jane Doe (MPG)')
+    expect(ev.summary).toBe('Follow-up: Jane D. (MPG)')
     expect(ev.colorId).toBe('9')
     expect(ev.reminders.overrides).toEqual([])
     expect(ev.end.dateTime).toBe('2026-11-17T20:45:00.000Z')
@@ -106,7 +106,7 @@ describe('dialerCallbackEventRow', () => {
   it('becomes a 15-minute call event with a reminder, through planSync', () => {
     const ev = toGoogleEvent(dialerCallbackEventRow(cb))
     expect(ev.id).toBe(googleEventId(uuid(77)))
-    expect(ev.summary).toBe('Call: Jane Smith (MPG)')
+    expect(ev.summary).toBe('Call: Jane S. (MPG)')
     expect(ev.start.dateTime).toBe('2026-11-21T16:30:00.000Z')
     expect(ev.end.dateTime).toBe('2026-11-21T16:45:00.000Z')
     expect(ev.description).toContain('Power Dialer callback (Acme Cafe): Wants a rate review')
@@ -119,5 +119,30 @@ describe('dialerCallbackEventRow', () => {
     const ev = toGoogleEvent(dialerCallbackEventRow({ ...cb, notes: null, dialer_leads: { company: 'Acme Cafe' } }))
     expect(ev.summary).toBe('Call: Acme Cafe (MPG)')
     expect(ev.description.split(String.fromCharCode(10))[0]).toBe('Power Dialer callback')
+  })
+})
+
+describe('shortName', () => {
+  it('gives first name and last initial, and leaves a business whole', () => {
+    expect(shortName('Jordan Rivera')).toBe('Jordan R.')
+    expect(shortName('Mary Ann Example Jr.')).toBe('Mary E.')
+    expect(shortName('Cher')).toBe('Cher')
+    expect(shortName("Sample's Pizza House", "sample's pizza house")).toBe("Sample's Pizza House")
+    expect(shortName(null)).toBe('Contact')
+  })
+})
+
+describe('callBlockEventRow', () => {
+  const block = (o = {}) => ({ id: uuid(9), business_id: 'bay', starts_at: '2026-12-22T16:00:00.000Z', duration_min: 60, focus_areas: ['past_clients'], status: 'planned', call_block_items: [{ status: 'queued' }, { status: 'queued' }, { status: 'removed' }], ...o })
+  it('is one event with a head count and no names', () => {
+    const ev = toGoogleEvent(callBlockEventRow(block()))
+    expect(ev.summary).toBe('Call block · Past clients · 2 (Bayway)')
+    expect(ev.end.dateTime).toBe('2026-12-22T17:00:00.000Z')
+    expect(ev.description).toBe('Bayway · added from Sales OS')
+  })
+  it('does not change as calls are made, and gets a check mark when ended', () => {
+    const hash = (o) => toGoogleEvent(callBlockEventRow(block(o))).extendedProperties.private.hash
+    expect(hash({ call_block_items: [{ status: 'done' }, { status: 'skipped' }] })).toBe(hash())
+    expect(toGoogleEvent(callBlockEventRow(block({ status: 'done' }))).summary.startsWith('✓ ')).toBe(true)
   })
 })

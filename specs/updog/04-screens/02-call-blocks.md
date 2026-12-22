@@ -3,6 +3,8 @@
 **Sales OS home:** **Calendar**, where a block is created and appears as an event. **Today** is where the block is worked. The workflow is in `03-workflows.md` §3.
 **Screenshot:** `img/updog-my-day-blurred.jpg` (Event Queue on the right)
 
+**As built (2026-12-21):** left for later are the VIPs chip, Repeat, dragging on a day view (Calendar has only a month view), "Turn into call block", and the bulk actions. Rows move with up and down buttons instead of dragging. **+ Call block** is also on Today. **Start now** moves the block to the current time and keeps its length.
+
 ## What Updog shows
 - An **Event Queue** card with a count and a **New Call Block** item. The item is dropped onto the day calendar to schedule it. OBSERVED [ui:/my-day].
 - A block has focus areas, and per-area suggestion counts that leave out people already queued. Suggestions can be dismissed or snoozed. The queue can be reordered, and each item has a status. OBSERVED [mcp:call_suggestion_counts, call_queue_*]. The block editor itself wasn't opened, because opening it creates an event.

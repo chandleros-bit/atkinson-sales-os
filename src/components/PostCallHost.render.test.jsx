@@ -223,7 +223,7 @@ describe('PostCallHost', () => {
     await act(async () => buttonNamed('No answer').click())
     await act(async () => buttonNamed('Log call').click())
     window.removeEventListener('call:logged', on)
-    expect(heard).toEqual([{ contactId: 'c1', line: 'Sam moved to nurture after 5 tries.' }])
+    expect(heard).toEqual([{ contactId: 'c1', line: 'Sam moved to nurture after 5 tries.', outcome: 'no_answer' }])
   })
 
   it('does not announce call:logged when the save fails', async () => {
