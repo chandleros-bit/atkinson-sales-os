@@ -23,6 +23,10 @@ vi.mock('../components/OutcomeSheet', () => ({
   ),
 }))
 vi.mock('../components/QuickActions', () => ({ Sheet: ({ children }) => <div data-sheet>{children}</div>, quickActionTone: () => ({}) }))
+let BLOCKS = []
+let BLOCK_NOW = 0
+vi.mock('../lib/callBlocksData', () => ({ useTodayBlocks: () => ({ blocks: BLOCKS, now: BLOCK_NOW }), skipItem: vi.fn(async () => {}), endBlock: vi.fn(async () => {}), markCalled: vi.fn(async () => {}) }))
+vi.mock('../components/CallBlockSheet', () => ({ default: () => <div data-block-sheet /> }))
 let TASK = null
 vi.mock('../lib/callTask', () => ({ loadCallTask: vi.fn(async () => TASK) }))
 let lane = null
@@ -40,6 +44,7 @@ const { snoozeItem } = await import('../lib/snooze')
 const { showToast } = await import('../components/Toaster')
 const { saveWorkItem } = await import('../lib/workItems')
 const { loadCallTask } = await import('../lib/callTask')
+const { skipItem, endBlock, markCalled } = await import('../lib/callBlocksData')
 const { default: Today } = await import('./Today')
 
 const NOW = new Date('2026-12-10T10:00:00').getTime()
@@ -89,6 +94,7 @@ beforeEach(() => {
   window.localStorage.clear()
   vi.clearAllMocks()
   TASK = null
+  BLOCKS = []
   lane = null
   DATA = make()
 })
@@ -597,5 +603,51 @@ describe('Today', () => {
     expect(host.querySelector('[data-done-today]').textContent).toBe('2 done today')
     await act(async () => button('Wrap up the day').click())
     expect(wrap.model.counts.find((c) => c.key === 'files').done).toBe(1)
+  })
+})
+
+describe('Today with a call block', () => {
+  const item = (id, position, status = 'queued') => ({ id: `i-${id}`, contact_id: id, position, status, focus_area: 'past_clients', reason: `Reason ${id}`, contact: { name: `Name ${id}`, phone: '7135550100' } })
+  const block = (o = {}) => ({ id: 'b1', business_id: 'bay', status: 'planned', starts_at: new Date(NOW - 60_000).toISOString(), duration_min: 60, focus_areas: ['past_clients'], items: [item('y', 2), item('x', 1), item('w', 3, 'done')], ...o })
+  beforeEach(() => {
+    BLOCK_NOW = NOW
+    BLOCKS = [block()]
+  })
+
+  it('shows only the block while it runs, and power dials it in order', async () => {
+    await render()
+    expect(rowKeys()).toEqual(['contact:x', 'contact:y'])
+    expect(host.querySelector('[data-left]').textContent).toMatch(/^Call block · .* · 1 of 3$/)
+    await act(async () => click1(button('Power dial the calls')))
+    expect(host.querySelector('[data-dialer]').getAttribute('data-dialer')).toBe('x,y')
+  })
+
+  it('skips without snoozing, logs a call to the block, and ends early', async () => {
+    await render()
+    const by = (l) => host.querySelector(`[aria-label="${l}"]`)
+    await act(async () => click1(by('Skip: Name x')))
+    expect(skipItem).toHaveBeenCalledWith('i-x')
+    expect(snoozeItem).not.toHaveBeenCalled()
+    await act(async () => click1(by('Done: Name y')))
+    await act(async () => click1(button('Log it')))
+    expect(markCalled).toHaveBeenCalledWith('y', undefined)
+    await act(async () => click1(button('End block')))
+    expect(endBlock).toHaveBeenCalledWith('b1')
+  })
+
+  it('goes back to the queue when it ends, with a line saying how it went', async () => {
+    BLOCKS = [block({ status: 'done' })]
+    await render()
+    expect(host.querySelector('[data-left]').textContent).toBe('4 left')
+    expect(host.textContent).toContain('Call block ended: 1 call, 0 talked. 2 not reached went back to your queue.')
+  })
+
+  it('leaves saved lists and the MPG view alone', async () => {
+    await render('/?list=calls')
+    expect(rowKeys()).not.toContain('contact:x')
+    DATA = make({ biz: 'mpg' })
+    await render()
+    expect(rowKeys()).not.toContain('contact:x')
+    expect(button('+ Call block')).toBeUndefined()
   })
 })

@@ -138,10 +138,10 @@ function PostCallSheet({ call, onClose }) {
             onCadence={cadence}
             attempt={attempt}
             noteSuffix={texted ? `Texted: ${texted}` : ''}
-            onLogged={({ summary, line }) => {
+            onLogged={({ summary, line, outcome }) => {
               showToast(line ? { tone: 'ok', text: line } : summary)
               // Today clears this contact's call rows.
-              announceCallLogged(call.id, line)
+              announceCallLogged(call.id, line, outcome)
             }}
             onClose={onClose}
             onBusy={setSaving}

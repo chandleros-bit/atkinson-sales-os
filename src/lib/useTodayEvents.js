@@ -1,19 +1,17 @@
 // Today's calendar: both Outlook calendars (calendar_events) plus calls and
-// meetings scheduled in the app (contact events), unfiltered. Shared by the
+// meetings scheduled in the app (contact events) and call blocks, unfiltered. Shared by the
 // Today agenda card and Home's Up next. Reloads in place after an in-app save.
 import { useEffect, useState } from 'react'
 import { supabase, isDemoMode } from './supabase'
 import { liveEvents } from './calendar'
 import { fetchContactEvents, toCalendarEvent, onContactEventsChanged } from './contactEvents'
+import { fetchCallBlocks, onCallBlocksChanged } from './callBlocksData'
+import { blockEvent } from './callBlocks'
+import { todayWindow } from './calendarRail'
 import { demoCalendarEvents } from './demoData'
 import { friendlyError } from './friendlyError'
 
-// Today's window: [midnight, tomorrow midnight) in local time, sent as ISO.
-export function todayWindow(now = new Date()) {
-  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate())
-  const end = new Date(start.getTime() + 86_400_000)
-  return { from: start.toISOString(), to: end.toISOString() }
-}
+export { todayWindow }
 
 // -> { rows, loading, error }
 export function useTodayEvents() {
@@ -22,6 +20,7 @@ export function useTodayEvents() {
   const [error, setError] = useState(null)
   const [osBump, setOsBump] = useState(0)
   useEffect(() => onContactEventsChanged(() => setOsBump((n) => n + 1)), [])
+  useEffect(() => onCallBlocksChanged(() => setOsBump((n) => n + 1)), [])
 
   useEffect(() => {
     if (isDemoMode) {
@@ -35,7 +34,7 @@ export function useTodayEvents() {
       setError(null)
       try {
         const { from, to } = todayWindow()
-        const [{ data, error: err }, osRes] = await Promise.all([
+        const [{ data, error: err }, osRes, blockRes] = await Promise.all([
           supabase
             .from('calendar_events')
             .select('id, source_account, title, starts_at, ends_at, is_all_day, location')
@@ -43,11 +42,12 @@ export function useTodayEvents() {
             .lt('starts_at', to)
             .order('starts_at', { ascending: true }),
           fetchContactEvents({ from, to }),
+          fetchCallBlocks({ from, to }),
         ])
         if (!alive) return
         if (err) setError(err.message)
         // Our own events never block the Outlook ones: a failed read shows none.
-        else setRows([...liveEvents(data), ...(osRes.data || []).map(toCalendarEvent)])
+        else setRows([...liveEvents(data), ...(osRes.data || []).map(toCalendarEvent), ...(blockRes.data || []).map((b) => blockEvent(b))])
       } catch (e) {
         if (alive) setError(friendlyError(e))
       } finally {

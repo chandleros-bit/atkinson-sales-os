@@ -4,6 +4,7 @@ import Sidebar from './Sidebar'
 import Toaster from './Toaster'
 import ReminderHost from './ReminderHost'
 import PostCallHost from './PostCallHost'
+import CallBlockHost from './CallBlockHost'
 import SearchPalette, { openSearch } from './SearchPalette'
 import { RecordHost } from './RecordHost'
 import LogVisitHost from './LogVisitHost'
@@ -236,6 +237,7 @@ export default function Layout() {
       <ScheduleHost />
       <ReminderHost />
       <PostCallHost />
+      <CallBlockHost />
     </div>
   )
 }

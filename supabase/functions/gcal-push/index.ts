@@ -9,7 +9,7 @@
 import { serviceClient, logSync, fetchAll } from '../_shared/db.ts'
 import { denyUnlessCron } from '../_shared/cron-auth.ts'
 import { getAccessToken, CALENDAR_EVENTS_SCOPE } from '../_shared/google-auth.ts'
-import { planSync, SOURCE_TAG, dialerCallbackEventRow } from '../_shared/gcal-map.ts'
+import { planSync, SOURCE_TAG, dialerCallbackEventRow, callBlockEventRow } from '../_shared/gcal-map.ts'
 import { serveMonitored } from '../_shared/monitor.ts'
 
 const SOURCE = 'gcal-push'
@@ -90,7 +90,7 @@ serveMonitored('gcal-push', async (req) => {
     const rows = await fetchAll(() =>
       db
         .from('contact_events')
-        .select('id, business_id, kind, starts_at, duration_min, note, remind_min, status, contacts(name, phone, email)')
+        .select('id, business_id, kind, starts_at, duration_min, note, remind_min, status, contacts(name, company, phone, email)')
         .eq('user_id', owner.user_id)
         .gte('starts_at', timeMin)
         .lt('starts_at', timeMax)
@@ -108,8 +108,25 @@ serveMonitored('gcal-push', async (req) => {
         .order('callback_at')
         .order('id'),
     )
+    // Call blocks (migration 0104). Only a missing table reads as none (the
+    // function can deploy before the migration); any other failed read stops
+    // the run, or the blocks already on Google would be deleted.
+    const blocks = await fetchAll(() =>
+      db
+        .from('call_blocks')
+        .select('id, business_id, starts_at, duration_min, focus_areas, status, call_block_items(status)')
+        .eq('user_id', owner.user_id)
+        .eq('push_google', true)
+        .gte('starts_at', timeMin)
+        .lt('starts_at', timeMax)
+        .order('starts_at')
+        .order('id'),
+    ).catch((e) => {
+      if (/call_blocks.*(does not exist|schema cache)/.test(String(e?.message))) return []
+      throw e
+    })
     const existing = await listOurEvents(token, calId, timeMin, timeMax)
-    const plan = planSync([...rows, ...callbacks.map(dialerCallbackEventRow)], existing, windowStart, windowEnd)
+    const plan = planSync([...rows, ...callbacks.map(dialerCallbackEventRow), ...blocks.map(callBlockEventRow)], existing, windowStart, windowEnd)
     const base = `${API}/calendars/${encodeURIComponent(calId)}/events`
 
     for (const ev of plan.creates) {

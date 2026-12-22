@@ -28,7 +28,9 @@ export interface ContactEventRow {
   note?: string | null
   remind_min?: number | null
   status: string
-  contacts?: { name?: string | null; phone?: string | null; email?: string | null } | null
+  // Set for a call block, which has no contact: the whole title before the book.
+  title?: string
+  contacts?: { name?: string | null; company?: string | null; phone?: string | null; email?: string | null } | null
 }
 
 export interface GoogleEventLite {
@@ -59,8 +61,19 @@ export function hashString(s: string): string {
 // the call still happened at that time.
 export const wantsEvent = (row: ContactEventRow) => row.status === 'scheduled' || row.status === 'done'
 
+// Titles show on shared and subscribed calendars, so a person is first name
+// and last initial there ("Jane D."; LO's decision, 2026-12-20). A business
+// name stays whole.
+export function shortName(name?: string | null, company?: string | null): string {
+  const full = (name || '').trim()
+  if (!full) return 'Contact'
+  if (company && company.trim().toLowerCase() === full.toLowerCase()) return full
+  const parts = full.replace(/,?\s+(jr|sr|ii|iii|iv)\.?$/i, '').split(/\s+/)
+  return parts.length < 2 ? full : `${parts[0]} ${parts[parts.length - 1][0].toUpperCase()}.`
+}
+
 export function toGoogleEvent(row: ContactEventRow) {
-  const name = row.contacts?.name?.trim() || 'Contact'
+  const name = shortName(row.contacts?.name, row.contacts?.company)
   const kind = KIND_LABEL[row.kind] || 'Event'
   const book = BOOK_LABEL[row.business_id] || row.business_id
   const start = new Date(row.starts_at)
@@ -74,7 +87,7 @@ export function toGoogleEvent(row: ContactEventRow) {
   lines.push(`${book} · added from Sales OS`)
 
   const content = {
-    summary: `${row.status === 'done' ? '✓ ' : ''}${kind}: ${name} (${book})`,
+    summary: `${row.status === 'done' ? '✓ ' : ''}${row.title || `${kind}: ${name}`} (${book})`,
     description: lines.join('\n'),
     start: { dateTime: start.toISOString(), timeZone: TIME_ZONE },
     end: { dateTime: end.toISOString(), timeZone: TIME_ZONE },
@@ -167,6 +180,40 @@ export function dialerCallbackEventRow(r: DialerCallbackRow): ContactEventRow {
     note: [`Power Dialer callback${person && l.company ? ` (${l.company})` : ''}`, r.notes].filter(Boolean).join(': '),
     remind_min: 10,
     status: 'scheduled',
-    contacts: { name: person || l.company || null, phone: l.phone_e164 || null, email: l.email || null },
+    contacts: { name: person || l.company || null, company: l.company || null, phone: l.phone_e164 || null, email: l.email || null },
+  }
+}
+
+// Call blocks (migration 0104): one event per block, with how many people are
+// on it and never their names.
+export interface CallBlockRow {
+  id: string
+  business_id: string
+  starts_at: string
+  duration_min: number
+  focus_areas?: string[] | null
+  status: string
+  call_block_items?: { status: string }[] | null
+}
+
+const AREA_LABEL: Record<string, string> = {
+  leads: 'Leads',
+  pre_approved: 'Pre-approved',
+  loan_status_updates: 'Loan status updates',
+  past_clients: 'Past clients',
+  referral_partners: 'Referral partners',
+}
+
+export function callBlockEventRow(b: CallBlockRow): ContactEventRow {
+  const n = (b.call_block_items || []).filter((i) => i.status !== 'removed').length
+  return {
+    id: b.id,
+    business_id: b.business_id,
+    kind: 'call',
+    title: ['Call block', ...(b.focus_areas || []).map((a) => AREA_LABEL[a] || a), String(n)].join(' · '),
+    starts_at: b.starts_at,
+    duration_min: b.duration_min,
+    remind_min: 10,
+    status: b.status === 'done' ? 'done' : 'scheduled',
   }
 }

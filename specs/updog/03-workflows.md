@@ -89,6 +89,12 @@ Today is a single queue in a fixed group order (Handed to you → Replied to you
 - **End state:** the block is `done` when all items are done, skipped or removed, or when its end time passes; unfinished items go back to the normal queue. A summary line goes into the queue's done area: "Call block: 12 calls, 4 talked."
 - **Diff vs cadence:** KEEP the weekday themes. A recurring "Tuesday 10:00 Loan status updates" block is simply the Tuesday theme on the calendar. ADD the theme name as the block's default focus area on its weekday.
 - **Diff vs Contact events:** none. Contact events stay one-person reminders. Call blocks are a separate table.
+- **As built (LO decisions, 2026-12-21; `src/lib/callBlocks.js`):** these replace the fill rule above where they differ.
+  - Past clients: today's picks, then closing anniversaries in the next 14 days, then no contact in 90 days, longest first.
+  - Referral partners: starred, Top Partner, Referring, Dream 20, other stages, then prospects. Within each, longest without contact first. Anyone touched in the last 14 days is left out.
+  - VIPs is left out for now, and so are repeating blocks.
+  - Areas take turns, so they share the space evenly. Space one area can't use goes to the others.
+  - Items store the call's `outcome`, not an `activity_ref`.
 
 ---
 

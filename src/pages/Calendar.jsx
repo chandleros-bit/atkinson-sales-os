@@ -1,14 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { supabase, isDemoMode } from '../lib/supabase'
 import { useBusiness } from '../context/BusinessContext'
+import { useAuth } from '../context/AuthContext'
 import { liveEvents, sourceToBiz, timeLabel, eventDayKey, dayLabel } from '../lib/calendar'
 import { isSyncStale, eventsForDay } from '../lib/calendarRail'
 import { monthCells, monthLabel, eventDots, todayKey, WEEKDAYS } from '../lib/overviewCards'
 import PageHeader from '../components/PageHeader'
+import Icon from '../components/Icon'
+import Button from '../components/ui/Button'
+import CallBlockSheet from '../components/CallBlockSheet'
+import { showToast } from '../components/Toaster'
 import { openPerson } from '../components/PersonSheet'
 import { OsTag } from '../components/ScheduleEvent'
 import { fetchContactEvents, toCalendarEvent, onContactEventsChanged } from '../lib/contactEvents'
 
+import { blockEvent, blockState, blockTimes } from '../lib/callBlocks'
+import { fetchCallBlocks, onCallBlocksChanged, startBlock, deleteBlock } from '../lib/callBlocksData'
 import { demoCalendarEvents } from '../lib/demoData'
 import { friendlyError } from '../lib/friendlyError'
 
@@ -44,8 +52,43 @@ function NavButton({ label, onClick, children }) {
   )
 }
 
+// What a call block offers when it's opened on the day list. Delete asks once
+// more in place: the block and its list go for good.
+function BlockActions({ block, onEdit, onStart }) {
+  const [sure, setSure] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const state = blockState(block)
+  const run = async (fn) => {
+    setBusy(true)
+    try {
+      await fn()
+    } catch (e) {
+      showToast({ tone: 'error', text: `Couldn't update the call block: ${friendlyError(e)}` })
+    }
+    setBusy(false)
+  }
+  return (
+    <div data-block-actions className="flex flex-wrap items-center gap-2 pt-3">
+      {state === 'planned' && (
+        <>
+          <Button size="sm" disabled={busy} onClick={() => run(async () => { await startBlock(block.id); onStart() })}>Start now</Button>
+          <Button size="sm" variant="secondary" disabled={busy} onClick={onEdit}>Edit</Button>
+        </>
+      )}
+      {state === 'running' && <Button size="sm" onClick={onStart}>Go to Today</Button>}
+      <Button size="sm" variant="secondary" disabled={busy} onClick={() => (sure ? run(() => deleteBlock(block.id)) : setSure(true))}>
+        {sure ? 'Delete for good?' : 'Delete'}
+      </Button>
+    </div>
+  )
+}
+
 export default function Calendar() {
   const { biz, matches } = useBusiness()
+  const { role } = useAuth() || {}
+  const navigate = useNavigate()
+  const [openBlock, setOpenBlock] = useState(null) // the block id open on the day list
+  const [sheet, setSheet] = useState(null) // { block } to edit, {} for a new one
   const now = new Date()
   const [view, setView] = useState({ year: now.getFullYear(), month: now.getMonth() })
   const [selected, setSelected] = useState(todayKey())
@@ -56,14 +99,14 @@ export default function Calendar() {
   // Calls and meetings scheduled in the app reload in place after a save.
   const [osBump, setOsBump] = useState(0)
   const quietReload = useRef(false)
-  useEffect(
-    () =>
-      onContactEventsChanged(() => {
-        quietReload.current = true
-        setOsBump((n) => n + 1)
-      }),
-    [],
-  )
+  useEffect(() => {
+    const again = () => {
+      quietReload.current = true
+      setOsBump((n) => n + 1)
+    }
+    const offs = [onContactEventsChanged(again), onCallBlocksChanged(again)]
+    return () => offs.forEach((off) => off())
+  }, [])
 
   useEffect(() => {
     if (isDemoMode) {
@@ -77,7 +120,7 @@ export default function Calendar() {
       setError(null)
       try {
         const { from, to } = rangeFor(view.year, view.month)
-        const [evRes, syncRes, osRes] = await Promise.all([
+        const [evRes, syncRes, osRes, blockRes] = await Promise.all([
           supabase
             .from('calendar_events')
             .select('id, source_account, title, starts_at, ends_at, location, is_all_day')
@@ -93,6 +136,7 @@ export default function Calendar() {
             .limit(1)
             .maybeSingle(),
           fetchContactEvents({ from, to }),
+          fetchCallBlocks({ from, to }),
         ])
         if (!alive) return
         // A failed sync never deletes rows, so on error we still show whatever
@@ -102,7 +146,7 @@ export default function Calendar() {
           return
         }
         // Our own events never block the Outlook ones: a failed read shows none.
-        setRows([...liveEvents(evRes.data), ...(osRes.data || []).map(toCalendarEvent)])
+        setRows([...liveEvents(evRes.data), ...(osRes.data || []).map(toCalendarEvent), ...(blockRes.data || []).map((b) => blockEvent(b))])
         setLastSync(syncRes.data?.ran_at ? new Date(syncRes.data.ran_at).getTime() : null)
       } catch (e) {
         if (alive) setError(friendlyError(e))
@@ -181,6 +225,7 @@ export default function Calendar() {
               ? 'Bayway calendar — closings and appointments.'
               : 'Monthly view across both Outlook calendars, colored by source.'
         }
+        actions={role === 'owner' && !isDemoMode && biz !== 'mpg' && <Button onClick={() => setSheet({})}>+ Call block</Button>}
       />
 
       {error && (
@@ -297,29 +342,45 @@ export default function Calendar() {
                   // the rest; only the timed form splits into a value and suffix.
                   const [time, ampm] = e.is_all_day ? ['All', 'day'] : timeLabel(e).split(' ')
                   // Calls and meetings scheduled in the app open their contact.
+                  // A call block opens its own actions underneath.
                   const Row = e.os ? 'button' : 'div'
+                  const expanded = !!e.block && openBlock === e.block.id
                   return (
                     <Row
                       key={e.id}
                       {...(e.os ? { type: 'button', onClick: () => openPerson(e.contact_id), 'data-os-event': e.kind } : {})}
-                      className={`flex items-start gap-3 rounded-card bg-panel2 p-3.5 text-left ${e.os ? 'hover:bg-hoverbg' : ''} ${e.status === 'done' ? 'opacity-60' : ''}`}
+                      {...(e.block ? { 'data-call-block': e.block.id } : {})}
+                      className={`flex items-start gap-3 rounded-card bg-panel2 p-3.5 text-left ${e.os ? 'hover:bg-hoverbg' : ''} ${e.status === 'done' && !e.block ? 'opacity-60' : ''}`}
                       style={{ borderLeft: `3px solid ${color}` }}
                     >
                       <div className="min-w-[44px] flex-none text-center">
                         <div className="num text-ui font-extrabold leading-none">{time}</div>
                         {ampm && <div className="mt-0.5 text-micro font-bold text-dim">{ampm}</div>}
                       </div>
-                      <div className="min-w-0">
-                        <div className="text-body font-bold">
-                          {e.title || '(no title)'}
-                          {e.os && <OsTag done={e.status === 'done'} />}
+                      {e.block ? (
+                        <div className="min-w-0 flex-1">
+                          <button type="button" aria-expanded={expanded} onClick={() => setOpenBlock(expanded ? null : e.block.id)} className="block w-full text-left">
+                            <span className="flex items-start gap-1.5 text-body font-bold">
+                              <span className="mt-0.5 flex-none text-dim"><Icon name="phone" size={14} /></span>
+                              <span className="min-w-0">{e.title}</span>
+                            </span>
+                            <span className="mt-0.5 block text-caption leading-snug text-dim">{blockTimes(e.block)} · {e.location}</span>
+                          </button>
+                          {expanded && <BlockActions block={e.block} onEdit={() => setSheet({ block: e.block })} onStart={() => navigate('/today')} />}
                         </div>
-                        {e.location && (
-                          <div className="mt-0.5 truncate text-caption leading-snug text-dim">
-                            {e.location}
+                      ) : (
+                        <div className="min-w-0">
+                          <div className="text-body font-bold">
+                            {e.title || '(no title)'}
+                            {e.os && <OsTag done={e.status === 'done'} />}
                           </div>
-                        )}
-                      </div>
+                          {e.location && (
+                            <div className="mt-0.5 truncate text-caption leading-snug text-dim">
+                              {e.location}
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </Row>
                   )
                 })}
@@ -328,6 +389,7 @@ export default function Calendar() {
           </section>
         </div>
       )}
+      {sheet && <CallBlockSheet block={sheet.block} dayKey={selected} onClose={() => setSheet(null)} />}
     </div>
   )
 }

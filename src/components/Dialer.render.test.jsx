@@ -231,14 +231,14 @@ describe('Dialer', () => {
     window.addEventListener('call:logged', on)
     await open([item({ step: 5, calls: 4, label: 'Attempt 5', textKey: 'a5', row: { ...item().row, stage: 'Attempted' } }), item({ id: 'b', row: { ...item().row, id: 'b', name: 'Dawn Gast' } })])
     await click(button('Left voicemail'))
-    expect(heard).toEqual([{ contactId: 'a', line: 'Sam moved to nurture after 5 tries.' }])
+    expect(heard).toEqual([{ contactId: 'a', line: 'Sam moved to nurture after 5 tries.', outcome: 'voicemail' }])
     await click(button('Next'))
     invoke.mockResolvedValue(ok(['log_call', 'push_task']))
     await click(button('Talked'))
     await click(button('3 days'))
     await click(button('Log call'))
     window.removeEventListener('call:logged', on)
-    expect(heard).toEqual([{ contactId: 'a', line: 'Sam moved to nurture after 5 tries.' }, { contactId: 'b', line: null }])
+    expect(heard).toEqual([{ contactId: 'a', line: 'Sam moved to nurture after 5 tries.', outcome: 'voicemail' }, { contactId: 'b', line: null, outcome: 'talked' }])
   })
 
   it('does not announce call:logged on a CRM error', async () => {

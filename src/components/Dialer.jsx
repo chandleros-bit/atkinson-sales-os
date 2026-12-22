@@ -83,7 +83,7 @@ export default function Dialer({ items, start = 0, onClose, skipToday, agents = 
       setStats((s) => ({ ...s, calls: s.calls + 1 }))
       if (stopped) setLine(fiveTryLine(r.name))
       // Today clears this contact's call rows (callLogged.js).
-      announceCallLogged(it.id, stopped ? fiveTryLine(r.name) : null)
+      announceCallLogged(it.id, stopped ? fiveTryLine(r.name) : null, key)
       // A stopped lead is already in Nurture: no Nurture/Lost offer.
       setPhase(key === 'bad_number' && !stopped ? 'bad' : 'after')
     })
@@ -153,9 +153,9 @@ export default function Dialer({ items, start = 0, onClose, skipToday, agents = 
             attempt={cadenceOf(it).attempt}
             preset="talked"
             agent={buyerAgent}
-            onLogged={({ line } = {}) => {
+            onLogged={({ line, outcome } = {}) => {
               setStats((s) => ({ ...s, calls: s.calls + 1, connected: s.connected + 1 }))
-              announceCallLogged(it.id, line)
+              announceCallLogged(it.id, line, outcome)
             }}
             onClose={next}
             onBusy={setFormBusy}

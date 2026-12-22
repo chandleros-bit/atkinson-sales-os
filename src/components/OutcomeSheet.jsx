@@ -40,7 +40,7 @@ import { openSchedule } from './ScheduleHost'
 const pill = (on) =>
   `min-h-[48px] rounded-full border px-4 text-body font-semibold ${on ? 'border-[color:var(--chrome)] bg-[color:var(--chrome)] text-white' : 'border-line2 bg-panel text-ink2 hover:bg-hoverbg'}`
 
-// onLogged({ summary, stopped, line }): saved (summary.tone 'ok' or 'partial').
+// onLogged({ summary, stopped, line, outcome }): saved (summary.tone 'ok' or 'partial').
 // stopped: this call ended the 5-try cadence; line: what to show for it.
 // onClose: after a clean save (only if still mounted: a caller that moved on
 // mid-save must not be closed twice), and from a partial result's Close button.
@@ -135,7 +135,7 @@ export function OutcomeForm({ person, completeTaskId, onCadence = false, attempt
     refreshSummary(person.id, role)
     const stopped = stops(outcome)
     try {
-      onLogged?.({ summary: sum, stopped, line: stopped ? fiveTryLine(person.name) : null })
+      onLogged?.({ summary: sum, stopped, line: stopped ? fiveTryLine(person.name) : null, outcome })
     } catch {
       // the page's own handler failed; the call is still logged
     }
@@ -288,7 +288,7 @@ export default function OutcomeSheet({ person, completeTaskId, onCadence, attemp
           // The record page's calls reach Today. Only this sheet announces:
           // PostCallHost, the Dialer and Today use OutcomeForm and announce
           // (or finish) themselves.
-          announceCallLogged(person.id, res?.line)
+          announceCallLogged(person.id, res?.line, res?.outcome)
         }}
         onClose={onClose}
         onBusy={onBusy}

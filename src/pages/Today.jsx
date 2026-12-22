@@ -7,6 +7,8 @@
 // A call logged anywhere (PostCallHost, the Dialer: call:logged) clears that
 // contact's call rows. Files that finish in a CRM (estimates, Zoho tasks) go
 // through the Open file sheet; only local kinds are marked done here.
+// While a call block runs (callBlocks.js), the main queue shows its people
+// instead. The saved lists still open, and the queue's batch is kept.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useTodayData } from '../lib/useTodayData'
@@ -38,6 +40,9 @@ import WorkLane from '../components/WorkLane'
 import Dialer from '../components/Dialer'
 import QueueRow from '../components/today/QueueRow'
 import RightColumn from '../components/today/RightColumn'
+import CallBlockSheet from '../components/CallBlockSheet'
+import { blockCounts, blockRows, blockState, blockTimes, endedLine, runningBlock } from '../lib/callBlocks'
+import { endBlock, markCalled, skipItem, useTodayBlocks } from '../lib/callBlocksData'
 import { NewLeadBanner, HardDates, WrapSheet } from './Workbench'
 
 const PHONE_QUERY = '(max-width: 767px)'
@@ -122,8 +127,19 @@ export default function Today() {
   const [openKey, setOpenKey] = useState(null)
   const [dialRun, setDialRun] = useState(null)
   const [wrapping, setWrapping] = useState(false)
+  const [newBlock, setNewBlock] = useState(false)
 
   const q = useTodayBatch({ ready: data.ready, items: data.items, snoozes: data.snoozes, view, day, now: data.now })
+
+  // ---- Call block. Bayway's, so never on the MPG view.
+  const { blocks, now: blockNow } = useTodayBlocks()
+  const showBlocks = data.biz !== 'mpg'
+  const running = showBlocks && !list ? runningBlock(blocks, blockNow) : null
+  const blockItems = running ? blockRows(running, data.dial, blockNow) : []
+  const counts = running ? blockCounts(running) : null
+  const ended = showBlocks ? blocks.filter((b) => blockState(b, blockNow) === 'done').map(endedLine) : []
+  const blockWrite = (p) => p.catch((e) => showToast({ tone: 'error', text: `Couldn't update the call block: ${e.message}` }))
+  const onSkip = (item) => blockWrite(skipItem(item.itemId))
 
   const openOutcome = (item) => {
     setOutcome({ item, task: undefined })
@@ -170,7 +186,8 @@ export default function Today() {
   }
 
   const morning = useWorkbenchDay({ lists: data.lists, ready: data.ready, create: true, morning: null })
-  const { batch, left } = q
+  const { left } = q
+  const batch = running ? blockItems : q.batch
   // Hand-offs are plain rows, never the night next-up card.
   const top = batch.find((i) => i.kind !== 'handoff') || null
   const hint = useSwipeHint(phone, day)
@@ -178,7 +195,9 @@ export default function Today() {
   const context = chips.length ? chips.slice(0, 3).join(' · ') : null
   const dialable = batch.filter((i) => i.kind === 'call' && i.dial).map((i) => i.dial)
   const d = new Date(data.now)
-  const pct = batch.length + q.doneCount ? Math.round((q.doneCount / (batch.length + q.doneCount)) * 100) : 0
+  const handled = counts ? counts.calls + counts.skipped : q.doneCount
+  const toGo = counts ? counts.left : batch.length
+  const pct = toGo + handled ? Math.round((handled / (toGo + handled)) * 100) : 0
 
   // ---- End-of-day wrap, as Workbench builds it.
   const index = useMemo(() => valueIndex(data.forecast || {}), [data.forecast])
@@ -199,7 +218,8 @@ export default function Today() {
   // Shift+D done and Shift+S snooze to tomorrow, on the top row; never while
   // typing or with a sheet open (Workbench's guard).
   const keys = useRef({})
-  keys.current = { top, onDone, onSnooze, clearContact: q.clearContact }
+  // In a block, Shift+S skips.
+  keys.current = { top, onDone, onSnooze: running ? onSkip : onSnooze, clearContact: q.clearContact }
   useEffect(() => {
     const onKey = (e) => {
       const { top: t, onDone: done, onSnooze: snooze } = keys.current
@@ -235,6 +255,11 @@ export default function Today() {
           <Button data-wrap-open variant={wrapDue(data.lists, data.now) && !closed ? 'primary' : 'secondary'} onClick={() => setWrapping(true)}>
             {closed ? 'Day closed' : 'Wrap up the day'}
           </Button>
+          {showBlocks && !running && (
+            <Button variant="secondary" onClick={() => setNewBlock(true)}>
+              + Call block
+            </Button>
+          )}
           <NewMenu />
         </div>
       </header>
@@ -262,9 +287,9 @@ export default function Today() {
         <section className="cc-card min-w-0 rounded-card border border-line bg-panel shadow-card" aria-label="Queue">
           <div className="flex flex-wrap items-center gap-3 rounded-t-card bg-panel2 px-4 py-3">
             <span data-left className="text-lead font-semibold">
-              {q.ready ? `${left} left` : 'Loading'}
+              {running ? `Call block · ${blockTimes(running)} · ${handled} of ${counts.total}` : q.ready ? `${left} left` : 'Loading'}
             </span>
-            {q.ready && (
+            {q.ready && !running && (
               <span data-done-today className="text-body text-dim">
                 {q.doneCount} done today
               </span>
@@ -275,6 +300,11 @@ export default function Today() {
             {dialable.length > 0 && (
               <button type="button" onClick={() => setDialRun({ items: dialable, start: 0 })} className="text-body font-semibold text-chrome hover:underline">
                 {list ? 'Power dial these' : 'Power dial the calls'}
+              </button>
+            )}
+            {running && (
+              <button type="button" onClick={() => blockWrite(endBlock(running.id))} className="text-body font-semibold text-muted hover:underline">
+                End block
               </button>
             )}
           </div>
@@ -294,16 +324,16 @@ export default function Today() {
               </Loading>
             )
           ) : batch.length === 0 ? (
-            <div className="px-4 py-10 text-center text-ui text-muted">{EMPTY_LIST[list] || 'Nothing left. Nice work.'}</div>
+            <div className="px-4 py-10 text-center text-ui text-muted">{running ? 'Everyone left on this block is snoozed or has a bad number.' : EMPTY_LIST[list] || 'Nothing left. Nice work.'}</div>
           ) : (
             <div className="pb-1">
-              {q.n > 1 && <div className={`px-4 pt-3 ${label} text-dim`}>Batch {q.n}</div>}
+              {q.n > 1 && !running && <div className={`px-4 pt-3 ${label} text-dim`}>Batch {q.n}</div>}
               {GROUPS.map((g) => {
                 const rows = batch.filter((i) => i.group === g.key)
                 if (!rows.length) return null
                 return (
                   <div key={g.key} data-group={g.key}>
-                    <div className={`px-4 pt-3 ${label} ${g.key === 'overdue' ? 'text-neg-ink' : 'text-dim'}`}>{g.label}</div>
+                    <div className={`px-4 pt-3 ${label} ${g.key === 'overdue' ? 'text-neg-ink' : 'text-dim'}`}>{running ? 'On this block' : g.label}</div>
                     {rows.map((item) => (
                       <QueueRow
                         key={item.key}
@@ -314,6 +344,7 @@ export default function Today() {
                         phone={phone}
                         onDone={onDone}
                         onSnooze={onSnooze}
+                        onSkip={running ? onSkip : null}
                         onOpen={(it) => setOpenKey(it.src?.key || null)}
                       />
                     ))}
@@ -322,14 +353,14 @@ export default function Today() {
               })}
             </div>
           )}
-          {q.lines.length > 0 && (
+          {[...ended, ...q.lines].length > 0 && (
             <div className="border-t border-line px-4 py-3 text-body text-muted">
-              {q.lines.map((l, i) => (
+              {[...ended, ...q.lines].map((l, i) => (
                 <div key={`${i}:${l}`}>{l}</div>
               ))}
             </div>
           )}
-          {hint && q.ready && batch.length > 0 && <div className="px-4 pb-3 text-caption text-dim">Swipe right when done. Swipe left to push to tomorrow.</div>}
+          {hint && q.ready && batch.length > 0 && <div className="px-4 pb-3 text-caption text-dim">{running ? 'Swipe right when done. Swipe left to skip.' : 'Swipe right when done. Swipe left to push to tomorrow.'}</div>}
         </section>
 
         <RightColumn numbers={data.numbers} quiet={data.quiet || []} drafts={data.drafts || []} enrich={data.enrich} now={data.now} />
@@ -340,7 +371,10 @@ export default function Today() {
           item={outcome.item}
           task={outcome.task}
           onClose={() => setOutcome(null)}
-          onLogged={({ line } = {}) => q.clearContact(outcome.item.contactId, line) || q.finishItems([outcome.item], line)}
+          onLogged={({ line, outcome: how } = {}) => {
+            blockWrite(markCalled(outcome.item.contactId, how))
+            return q.clearContact(outcome.item.contactId, line) || q.finishItems([outcome.item], line)
+          }}
         />
       )}
       <WorkLane
@@ -356,13 +390,17 @@ export default function Today() {
         <Dialer
           items={dialRun.items}
           start={dialRun.start}
-          skipToday={data.dial?.skipToday}
+          skipToday={async (id) => {
+            const item = blockItems.find((i) => i.contactId === id)
+            await Promise.all([data.dial?.skipToday?.(id), item && onSkip(item)])
+          }}
           onClose={() => {
             setDialRun(null)
             data.reload()
           }}
         />
       )}
+      {newBlock && <CallBlockSheet onClose={() => setNewBlock(false)} />}
       {wrapping && wrapModel && (
         <WrapSheet
           model={wrapModel}

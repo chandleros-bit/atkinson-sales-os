@@ -192,22 +192,25 @@ function useSwipe(on, onSwipe, right = true) {
 }
 
 // What a swipe reveals behind the row.
-function SwipeStrip({ dx }) {
+function SwipeStrip({ dx, left = 'Tomorrow' }) {
   if (!dx) return null
   const right = dx > 0
   return (
     <div aria-hidden="true" className={`absolute inset-0 flex items-center px-5 text-body font-semibold text-white ${right ? 'justify-start' : 'justify-end'}`} style={{ background: right ? 'var(--pos-ink)' : 'var(--warn-ink)' }}>
-      {right ? 'Done' : 'Tomorrow'}
+      {right ? 'Done' : left}
     </div>
   )
 }
 
 // onDone(item), onSnooze(item, choice, picked), onOpen(item) for files.
 // A hand-off has no Done: it is finished by reviewing the draft.
-export default function QueueRow({ item, next = false, context = null, now, onDone, onSnooze, onOpen, phone = false }) {
-  const a = age(item, now)
+// onSkip(item), for a call block: Skip takes Snooze's place (and the left
+// swipe's), and the row shows no age.
+export default function QueueRow({ item, next = false, context = null, now, onDone, onSnooze, onOpen, onSkip = null, phone = false }) {
+  const a = onSkip ? { text: '', tone: 'dim' } : age(item, now)
   const canDone = item.kind !== 'handoff'
-  const { dx, handlers } = useSwipe(phone, (act) => (act === 'done' ? onDone(item) : onSnooze(item, 'tomorrow')), canDone)
+  const { dx, handlers } = useSwipe(phone, (act) => (act === 'done' ? onDone(item) : onSkip ? onSkip(item) : onSnooze(item, 'tomorrow')), canDone)
+  const strip = <SwipeStrip dx={dx} left={onSkip ? 'Skip' : undefined} />
   const slide = dx ? { transform: `translateX(${dx}px)` } : undefined
   const swipeCls = phone ? 'touch-pan-y select-none' : ''
   const tag = snoozeTag(item.snoozeCount)
@@ -225,7 +228,7 @@ export default function QueueRow({ item, next = false, context = null, now, onDo
   if (next && item.kind !== 'handoff') {
     return (
       <div data-row={item.key} data-next-up={item.key} className={`relative m-3 rounded-lg ${dx ? 'overflow-hidden' : ''} ${swipeCls}`} {...handlers}>
-        <SwipeStrip dx={dx} />
+        {strip}
         <div className="relative flex flex-col gap-2 rounded-lg bg-night px-5 py-4 text-white" style={slide}>
           <div className="flex min-w-0 items-center gap-2">
             <span className="h-2 w-2 flex-none rounded-full" style={{ background: DOT[item.book] || 'var(--dim)' }} />
@@ -249,7 +252,13 @@ export default function QueueRow({ item, next = false, context = null, now, onDo
                 Done
               </button>
             )}
-            <SnoozeMenu night now={now} name={item.name} onPick={(c, p) => onSnooze(item, c, p)} />
+            {onSkip ? (
+              <button type="button" aria-label={`Skip: ${item.name}`} onClick={() => onSkip(item)} className={nightPill}>
+                Skip
+              </button>
+            ) : (
+              <SnoozeMenu night now={now} name={item.name} onPick={(c, p) => onSnooze(item, c, p)} />
+            )}
           </div>
         </div>
       </div>
@@ -258,7 +267,7 @@ export default function QueueRow({ item, next = false, context = null, now, onDo
 
   return (
     <div data-row={item.key} className={`relative border-b border-line last:rounded-b-card last:border-b-0 ${dx ? 'overflow-hidden' : ''} ${swipeCls}`} {...handlers}>
-      <SwipeStrip dx={dx} />
+      {strip}
       {/* Filled only while it slides over the strip, so the last row keeps the card's round corners. */}
       <div className={`relative flex items-center gap-3 px-4 py-3 ${dx ? 'bg-panel' : ''}`} style={slide}>
         <span className="h-2 w-2 flex-none rounded-full" style={{ background: DOT[item.book] || 'var(--dim)' }} />
@@ -289,7 +298,13 @@ export default function QueueRow({ item, next = false, context = null, now, onDo
               <Icon name="check" size={16} />
             </button>
           )}
-          <SnoozeMenu now={now} name={item.name} onPick={(c, p) => onSnooze(item, c, p)} />
+          {onSkip ? (
+            <button type="button" aria-label={`Skip: ${item.name}`} onClick={() => onSkip(item)} className={`${buttonClass({ variant: 'secondary', size: 'sm' })} min-h-[34px]`}>
+              Skip
+            </button>
+          ) : (
+            <SnoozeMenu now={now} name={item.name} onPick={(c, p) => onSnooze(item, c, p)} />
+          )}
         </div>
       </div>
     </div>
