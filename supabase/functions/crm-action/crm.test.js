@@ -84,6 +84,23 @@ describe('fubAdapter setTemperature', () => {
   })
 })
 
+describe('fubAdapter addTag', () => {
+  it('keeps every other tag and adds ours', async () => {
+    globalThis.fetch = vi.fn()
+      .mockResolvedValueOnce(response(200, { id: 3486, tags: ['DSCR', 'Disclosed'] }))
+      .mockResolvedValueOnce(response(200, {}))
+    await fubAdapter(env()).send.addTag({ externalId: '3486', tag: 'CA Just Closed' })
+    const [url, init] = globalThis.fetch.mock.calls[1]
+    expect([String(url), init.method, JSON.parse(init.body)]).toEqual(['https://api.followupboss.com/v1/people/3486', 'PUT', { tags: ['DSCR', 'Disclosed', 'CA Just Closed'] }])
+  })
+
+  it('writes nothing when the person has it, whatever the casing', async () => {
+    globalThis.fetch = vi.fn().mockResolvedValueOnce(response(200, { id: 3486, tags: ['ca just closed'] }))
+    expect(await fubAdapter(env()).send.addTag({ externalId: '3486', tag: 'CA Just Closed' })).toEqual({ id: '3486', existing: true })
+    expect(globalThis.fetch).toHaveBeenCalledTimes(1)
+  })
+})
+
 describe('fubAdapter createContact', () => {
   const now = new Date().toISOString()
   const old = '2024-01-01T00:00:00Z'

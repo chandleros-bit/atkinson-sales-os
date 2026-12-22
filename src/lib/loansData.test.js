@@ -32,6 +32,10 @@ vi.mock('./statusUpdatesData', () => ({ draftStatusUpdates: async () => ({ draft
 // So do the texts (textOutboxData.test.js).
 let queueTexts = async () => ({ queued: 0 })
 vi.mock('./textOutboxData', () => ({ queueStatusTexts: () => queueTexts() }))
+// And the funded tag (fundedTagData.test.js).
+const noTags = { tagged: 0, failed: 0 }
+let tagFunded = async () => noTags
+vi.mock('./fundedTagData', async (orig) => ({ ...(await orig()), tagFundedBorrowers: () => tagFunded() }))
 
 const { isMissingTable, fetchLoanBundle, fetchLoans, saveImport } = await import('./loansData')
 const { DEFAULT_RATES } = await import('./loans')
@@ -115,7 +119,7 @@ describe('saveImport', () => {
   const preview = { loans: [{ arive_loan_id: '1', raw: {} }], counts: { new: 1, updated: 0, unchanged: 0, scenario: 0, unmatched: 0, missing: 0 } }
 
   it('saves and logs cleanly', async () => {
-    expect(await saveImport(preview)).toEqual({ error: null, warning: null, statusDrafts: 0, statusTexts: 0 })
+    expect(await saveImport(preview)).toEqual({ error: null, warning: null, statusDrafts: 0, statusTexts: 0, fundedTags: noTags })
     expect(writes.map((w) => w.table)).toEqual(['loans', 'sync_log'])
   })
 
@@ -134,6 +138,7 @@ describe('saveImport', () => {
       warning: 'Loans saved, but the import log failed: new row violates row-level security policy',
       statusDrafts: 0,
       statusTexts: 0,
+      fundedTags: noTags,
     })
   })
 
@@ -141,8 +146,19 @@ describe('saveImport', () => {
     queueTexts = async () => ({ queued: 2 })
     expect(await saveImport(preview)).toMatchObject({ error: null, warning: null, statusTexts: 2 })
     queueTexts = async () => { throw new Error('boom') }
-    expect(await saveImport(preview)).toMatchObject({ error: null, warning: 'Loans saved, but lining up texts failed: boom', statusTexts: 0 })
+    expect(await saveImport(preview)).toMatchObject({ error: null, warning: 'Loans saved, but lining up texts failed: boom', statusTexts: 0, fundedTags: noTags })
     queueTexts = async () => ({ queued: 0 })
+  })
+
+  it('returns who was tagged, and a tag failure is a warning, never a failed import', async () => {
+    const preview = { loans: [{ arive_loan_id: 'A1', raw: {} }], counts: {} }
+    tagFunded = async () => ({ tagged: 1, failed: 0 })
+    expect(await saveImport(preview)).toMatchObject({ error: null, warning: null, fundedTags: { tagged: 1 } })
+    tagFunded = async () => ({ tagged: 0, failed: 1, error: 'FUB is down.' })
+    expect((await saveImport(preview)).warning).toMatch(/tag failed for 1 borrower: FUB is down/)
+    tagFunded = async () => { throw new Error('boom') }
+    expect(await saveImport(preview)).toMatchObject({ error: null, warning: expect.stringContaining('boom') })
+    tagFunded = async () => noTags
   })
 
   it('writes status, milestones and parties after the loans', async () => {
@@ -152,7 +168,7 @@ describe('saveImport', () => {
       arive_loan_id: '1', stage: 'Submitted to UW', stage_group: 'processing', is_new: false, prev_stage: 'Disclosed',
       buyer_agent_name: 'Alex Agent', buyer_agent_email: 'agent@example.test', raw: { 'Lock Date': '11/05/2026' },
     }
-    expect(await saveImport({ ...preview, loans: [loan] })).toEqual({ error: null, warning: null, statusDrafts: 0, statusTexts: 0 })
+    expect(await saveImport({ ...preview, loans: [loan] })).toEqual({ error: null, warning: null, statusDrafts: 0, statusTexts: 0, fundedTags: noTags })
     expect(writes.map((w) => `${w.table}.${w.op}`)).toEqual([
       'loans.upsert', 'loans.update', 'loan_milestones.upsert', 'loan_milestones.upsert', 'loan_parties.upsert', 'sync_log.insert',
     ])

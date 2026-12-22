@@ -564,6 +564,28 @@ describe('crm-action run: set_temperature (Bayway FUB tag)', () => {
   })
 })
 
+describe('crm-action run: add_tag (starts a FUB plan)', () => {
+  const tagReq = (contactId, tag, n) => ({ client_action_id: uuid(n), action: 'add_tag', contact_id: contactId, payload: { tag } })
+  beforeEach(() => {
+    db.tables.contacts.push({ id: 'c-t', business_id: 'bay', source_crm: 'fub', external_id: '6001', name: 'Tag Lead', phone: '1', person_stage: 'Lead' })
+    bay.send.addTag = vi.fn(async ({ externalId }) => ({ id: externalId }))
+    bay.read.person = async (id) => ({ id, name: 'Tag Lead', stage: 'Lead', tags: ['CA Just Closed'] })
+    bay.map.contact = (p) => ({ business_id: 'bay', source_crm: 'fub', external_id: String(p.id), name: p.name, raw: p })
+  })
+
+  it('adds the tag and mirrors the person back', async () => {
+    expect((await go(tagReq('c-t', 'CA Just Closed', 160))).body.status).toBe('ok')
+    expect(bay.send.addTag).toHaveBeenCalledWith({ externalId: '6001', tag: 'CA Just Closed' })
+    expect(db.tables.contacts.find((c) => c.external_id === '6001').raw.tags).toEqual(['CA Just Closed'])
+  })
+
+  it("refuses any other tag, so other people's automations can't start", async () => {
+    expect((await go(tagReq('c-t', 'long_term', 161))).body).toEqual({ status: 'refused', error: 'Unknown tag: long_term' })
+    expect((await go(tagReq('c-mpg', 'CA Just Closed', 162))).body.status).toBe('refused')
+    expect(bay.send.addTag).not.toHaveBeenCalled()
+  })
+})
+
 describe('crm-action run: create_contact (new lead)', () => {
   const createReq = (business_id, payload, n) => ({ client_action_id: uuid(n), action: 'create_contact', business_id, payload })
   const fubPerson = (id) => ({ id, name: 'Sam Lee', firstName: 'Sam', lastName: 'Lee', stage: 'Lead', tags: [], phones: [{ value: '7135550100' }], emails: [], assignedUserId: 12 })

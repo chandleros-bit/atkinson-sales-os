@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react'
 import { parseCsv } from '../lib/csv'
 import { buildPreview } from '../lib/ariveImport'
 import { fetchBayContacts, saveImport } from '../lib/loansData'
+import { fundedTagNote } from '../lib/fundedTagData'
 import Button from './ui/Button'
 import Modal from './ui/Modal'
 import { showToast } from './Toaster'
@@ -67,11 +68,13 @@ export default function LoanImport({ existing, rates, onClose, onImported }) {
   async function confirm() {
     setError(null)
     setBusy(true)
-    const { error: err, warning: warn, statusDrafts, statusTexts } = await saveImport(preview)
+    const { error: err, warning: warn, statusDrafts, statusTexts, fundedTags } = await saveImport(preview)
     setBusy(false)
     if (err) { setError(err.message); return }
     if (statusDrafts > 0) showToast({ tone: 'ok', text: `${statusDrafts} status update ${statusDrafts === 1 ? 'draft is' : 'drafts are'} waiting in Drafts` })
     if (statusTexts > 0) showToast({ tone: 'ok', text: `${statusTexts} ${statusTexts === 1 ? 'text is' : 'texts are'} waiting in Today` })
+    const tagNote = fundedTags && fundedTagNote(fundedTags)
+    if (tagNote) showToast({ tone: fundedTags.unmatched || fundedTags.stopped ? 'partial' : 'ok', text: tagNote })
     // The loans are in, so the page still reloads, but only once the warning
     // has been read: the parent closes this dialog in onImported.
     if (warn) { setWarning(warn); return }
