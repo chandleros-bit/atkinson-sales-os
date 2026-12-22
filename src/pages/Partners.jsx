@@ -13,9 +13,11 @@ import {
   PARTNER_STAGES, PARTNER_TYPES, STAGE_LABEL, SOURCE_LABEL, QUIET_DAYS,
   stageCounts, filterPartners, sortPartners, lastTouchText, touchStatus,
   syncPartners, loadPartners, updatePartner, addPartner, scoreRanks, sortByScore,
-  loadQueues, linkParties,
+  loadQueues, linkParties, starPartner,
 } from '../lib/partners'
 import { newFromLoans, whoSentThese, partyLinks } from '../lib/partnerQueues'
+import { PARTNER_VIEWS, attentionReason, inView, partnerStats, viewCounts } from '../lib/partnerViews'
+import { fmtMoney } from '../lib/overviewDash'
 import { NewFromLoans, WhoSentThese } from '../components/PartnerQueues'
 import { tierFor } from '../lib/harImport'
 import HarImport from '../components/HarImport'
@@ -40,6 +42,26 @@ function StageStrip({ counts, total, value, onChange }) {
     </div>
   )
 }
+
+const CHIP = 'min-h-[32px] rounded-full border px-3 text-body'
+const chipTone = (on) => (on ? 'border-[color:var(--text)] font-semibold' : 'border-line2 text-muted hover:bg-hoverbg')
+
+// Starred, Needs attention, Rising. Tap again to go back to everyone; works
+// together with the stage, type and search filters.
+function ViewChips({ counts, value, onChange }) {
+  return (
+    <div role="group" aria-label="Partner view" className="flex flex-wrap gap-2">
+      {PARTNER_VIEWS.map((v) => (
+        <button key={v.key} type="button" aria-pressed={value === v.key} data-partner-view={v.key}
+          onClick={() => onChange(value === v.key ? null : v.key)} className={`${CHIP} ${chipTone(value === v.key)}`}>
+          {v.label} <span className="num">{counts ? counts[v.key] : '…'}</span>
+        </button>
+      ))}
+    </div>
+  )
+}
+
+const shortDate = (iso) => (iso ? new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) : '')
 
 function AddBox({ onAdded }) {
   const [open, setOpen] = useState(false)
@@ -78,7 +100,7 @@ function AddBox({ onAdded }) {
   )
 }
 
-function Row({ p, rank, onSaved }) {
+function Row({ p, rank, s, onSaved }) {
   const [busy, setBusy] = useState(false)
   const save = async (field, value) => {
     setBusy(true)
@@ -91,12 +113,30 @@ function Row({ p, rank, onSaved }) {
       setBusy(false)
     }
   }
+  const star = async () => {
+    setBusy(true)
+    try {
+      onSaved(p.id, await starPartner(p.id, !p.is_starred))
+    } catch (e) {
+      showToast({ tone: 'error', text: friendlyError(e) })
+    } finally {
+      setBusy(false)
+    }
+  }
   const status = touchStatus(p)
+  const why = s ? attentionReason(p, s) : null
   return (
     <tr data-partner={p.id} className="border-t border-line align-top">
       <td className="py-1.5 pr-3">
-        <PersonLink id={p.contact_id} url={fubUrl(p.fub_id)}>{p.name}</PersonLink>
-        <div className="text-caption text-dim">{SOURCE_LABEL[p.source] || p.source}</div>
+        <div className="flex items-start gap-1">
+          <button type="button" data-star aria-pressed={!!p.is_starred} aria-label={`Star ${p.name}`} title={p.is_starred ? 'Remove star' : 'Star'} disabled={busy} onClick={star}
+            className={`-my-1 min-h-[32px] min-w-[28px] ${p.is_starred ? '' : 'text-dim hover:text-[color:var(--text)]'}`}>{p.is_starred ? '★' : '☆'}</button>
+          <div>
+            <PersonLink id={p.contact_id} url={fubUrl(p.fub_id)}>{p.name}</PersonLink>
+            <div className="text-caption text-dim">{SOURCE_LABEL[p.source] || p.source}</div>
+            {why && <div data-attention className="text-caption text-warn-ink">{why}</div>}
+          </div>
+        </div>
       </td>
       <td className="pr-3 text-muted">{p.brokerage || ''}</td>
       <td data-score className="num pr-3 text-right">
@@ -120,7 +160,13 @@ function Row({ p, rank, onSaved }) {
           onChange={(e) => save('next_touch_due', e.target.value)}
           className={`${SEL} ${status === 'due' ? 'border-[color:var(--text)] font-semibold' : ''}`} />
       </td>
-      <td className="num text-right">{p.loans_sent ? `${p.loans_sent}${p.loans_funded ? ` · ${p.loans_funded} funded` : ''}` : ''}</td>
+      <td className="num pr-3 text-right" data-tasks>{s?.openTasks || ''}</td>
+      <td className="num pr-3 text-right" data-leads>{s?.leads || ''}</td>
+      <td className="num whitespace-nowrap pr-3" data-last-lead>{shortDate(s?.lastLeadOn)}</td>
+      <td className="num text-right">
+        {p.loans_sent ? `${p.loans_sent}${p.loans_funded ? ` · ${p.loans_funded} funded` : ''}` : ''}
+        {!!s?.fundedVolume && <div className="text-caption text-dim" data-funded-volume>{fmtMoney(s.fundedVolume)}</div>}
+      </td>
     </tr>
   )
 }
@@ -131,6 +177,7 @@ export default function Partners() {
   const [type, setType] = useState('all')
   const [q, setQ] = useState('')
   const [due, setDue] = useState(false)
+  const [pview, setPview] = useState(null)
   const [sortBy, setSortBy] = useState('stage')
   const [importing, setImporting] = useState(false)
   const [view, setView] = useState('list')
@@ -167,10 +214,13 @@ export default function Partners() {
   const visible = useMemo(() => (rows ? rows.filter((r) => !r.hidden) : rows), [rows])
   const counts = useMemo(() => stageCounts(visible), [visible])
   const ranks = useMemo(() => scoreRanks(visible), [visible])
+  // null until the loans and tasks load; the views count nobody before then.
+  const stats = useMemo(() => (visible && queues?.activity ? partnerStats(visible, queues.activity) : null), [visible, queues])
+  const vcounts = useMemo(() => (stats ? viewCounts(visible, stats) : null), [visible, stats])
   const shown = useMemo(() => {
-    const list = filterPartners(visible, { stage, type, q, due })
+    const list = filterPartners(visible, { stage, type, q, due }).filter((p) => !pview || (stats ? inView(pview, p, stats.get(p.id)) : pview === 'starred' && p.is_starred))
     return sortBy === 'score' ? sortByScore(list) : sortPartners(list)
-  }, [visible, stage, type, q, due, sortBy])
+  }, [visible, stage, type, q, due, sortBy, pview, stats])
   const newRows = useMemo(() => (queues?.on && rows ? newFromLoans(rows, queues.loans) : []), [rows, queues])
   const whoRows = useMemo(() => (queues?.on ? whoSentThese(queues.loans, queues.referralLoanIds) : []), [queues])
   const tabs = [['list', 'Partners'], ['classes', 'Classes'],
@@ -200,9 +250,10 @@ export default function Partners() {
       {!isDemoMode && rows && view === 'who' && queues?.on && <WhoSentThese loans={whoRows} partners={visible} onSaved={onReferralSaved} />}
       {!isDemoMode && rows && view === 'list' && (
         <>
+          <ViewChips counts={vcounts} value={pview} onChange={setPview} />
           <StageStrip counts={counts} total={visible.length} value={stage} onChange={setStage} />
           <div className="flex flex-wrap items-center gap-2">
-            <input type="search" placeholder="Search name, brokerage, email" value={q} onChange={(e) => setQ(e.target.value)} className={`${SEL} min-w-[220px]`} />
+            <input type="search" placeholder="Search name, brokerage, email, phone" value={q} onChange={(e) => setQ(e.target.value)} className={`${SEL} min-w-[220px]`} />
             <select aria-label="Partner type" value={type} onChange={(e) => setType(e.target.value)} className={SEL}>
               <option value="all">All types</option>
               {PARTNER_TYPES.map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}
@@ -220,7 +271,7 @@ export default function Partners() {
             <AddBox onAdded={() => reload()} />
           </div>
           {!shown.length ? (
-            <p className="text-body text-muted">{visible.length ? 'No partners match.' : 'No partners yet. Contacts at the Realtors stage in FUB show up here after the next sync.'}</p>
+            <p className="text-body text-muted">{pview && !stats ? 'Loading loans and tasks…' : pview && vcounts?.[pview] === 0 ? PARTNER_VIEWS.find((v) => v.key === pview).empty : visible.length ? 'No partners match.' : 'No partners yet. Contacts at the Realtors stage in FUB show up here after the next sync.'}</p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-body">
@@ -228,10 +279,11 @@ export default function Partners() {
                   <tr className="text-left text-caption text-dim">
                     <th className="py-1 pr-3">Name</th><th className="pr-3">Brokerage</th><th className="pr-3 text-right">Score</th><th className="pr-3 text-right">12-mo closings</th><th className="pr-3">Type</th>
                     <th className="pr-3">Stage</th><th className="pr-3">Last touch</th><th className="pr-3">Next touch</th>
+                    <th className="pr-3 text-right">Tasks</th><th className="pr-3 text-right">Leads 60d</th><th className="pr-3">Last lead</th>
                     <th className="text-right">Loans</th>
                   </tr>
                 </thead>
-                <tbody>{shown.map((p) => <Row key={p.id} p={p} rank={ranks.get(p.id)} onSaved={onSaved} />)}</tbody>
+                <tbody>{shown.map((p) => <Row key={p.id} p={p} rank={ranks.get(p.id)} s={stats?.get(p.id)} onSaved={onSaved} />)}</tbody>
               </table>
             </div>
           )}
@@ -239,7 +291,7 @@ export default function Partners() {
             <HarImport partners={rows} onClose={() => setImporting(false)}
               onImported={(c) => { setImporting(false); setSortBy('score'); showToast({ tone: 'ok', text: `${c.new} added, ${c.updated} updated from HAR` }); reload() }} />
           )}
-          <p className="text-caption text-dim">{shown.length} of {visible.length} shown. {STAGE_LABEL.dream_20} and {STAGE_LABEL.top_partner} start from your FUB tags.</p>
+          <p className="text-caption text-dim">{shown.length} of {visible.length} shown. {STAGE_LABEL.dream_20} and {STAGE_LABEL.top_partner} start from your FUB tags. Rising: more leads or funded loans in the last 60 days than the 60 before.</p>
         </>
       )}
     </div>
