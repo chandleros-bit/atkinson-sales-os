@@ -32,6 +32,15 @@ vi.mock('../../lib/usePriorityQueue', () => ({
 let DOCS = { docs: [], loading: false, error: null, reload: vi.fn() }
 vi.mock('../../lib/useBorrowerDocs', () => ({ useBorrowerDocs: () => DOCS }))
 vi.mock('../../lib/loanAgents', () => ({ AGENT_LABEL: { buyer_agent: "Buyer's agent" }, useLoanAgents: () => ({ byContact: new Map(), checked: true }) }))
+const NO_DATES = { loading: false, error: null, birthday: null, closedOn: null, chips: [], save: vi.fn(async () => null) }
+let DATES = NO_DATES
+const datesArgs = []
+vi.mock('../../lib/occasionsData', () => ({
+  useContactDates: (...a) => {
+    datesArgs.push(a)
+    return DATES
+  },
+}))
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ role: globalThis.__ROLE || 'owner' }) }))
 vi.mock('../TemperaturePicker', () => ({ default: () => <span data-temp /> }))
 vi.mock('../ContactTasks', () => ({ default: () => null }))
@@ -123,6 +132,7 @@ beforeEach(() => {
   globalThis.__ROLE = 'owner'
   REC = base()
   DOCS = { docs: [], loading: false, error: null, reload: vi.fn() }
+  DATES = NO_DATES
   supported = true
   gate = null
   visitProps.length = 0
@@ -698,5 +708,48 @@ describe('RecordPage: MPG people', () => {
     const people = [...host.querySelectorAll('section')].find((x) => x.querySelector('h2')?.textContent === 'People on the deal')
     expect([...people.querySelectorAll('li')].map((li) => li.textContent)).toEqual(['BusinessCraft Pita', 'OwnerMarcus Ramirez'])
     expect(people.textContent).not.toContain('Chandler')
+  })
+})
+
+describe('key dates', () => {
+  const input = () => host.querySelector('[data-birthday]')
+  const type = async (v) => {
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input(), v)
+      input().dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await act(async () => input().dispatchEvent(new FocusEvent('focusout', { bubbles: true })))
+  }
+  it('shows the birthday, the closing and a chip, and saves a new birthday', async () => {
+    const save = vi.fn(async () => null)
+    DATES = {
+      ...NO_DATES, save, birthday: { birthday: '1904-03-14', birthday_has_year: false }, closedOn: '2021-01-02',
+      chips: [{ key: 'anniversary:c1', kind: 'anniversary', inDays: 3, years: 6 }],
+    }
+    await render('full')
+    expect(input().value).toBe('3/14')
+    expect(host.querySelector('[data-closed-on]').textContent).toBe('Jan 2, 2021')
+    expect(host.querySelector('[data-occasion-chip]').textContent).toBe('6 years since closing in 3 days')
+    await type('3/14')
+    expect(save).not.toHaveBeenCalled()
+    await type('3/14/1985')
+    expect(save).toHaveBeenCalledWith('3/14/1985')
+  })
+  it('says why a birthday was not saved and keeps what was typed', async () => {
+    DATES = { ...NO_DATES, save: vi.fn(async () => "Not saved: That date isn't on the calendar") }
+    await render()
+    await type('2/30')
+    expect(host.querySelector('#birthday-error').textContent).toContain('calendar')
+    expect(input().value).toBe('2/30')
+  })
+  it('is Bayway and owner only', async () => {
+    REC = mpg()
+    await render()
+    expect(input()).toBeNull()
+    REC = base()
+    globalThis.__ROLE = 'assistant'
+    await again('full')
+    expect(input()).toBeNull()
+    expect(datesArgs.at(-1)[1]).toBe(false)
   })
 })

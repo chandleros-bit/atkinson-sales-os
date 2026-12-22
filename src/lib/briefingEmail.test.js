@@ -238,3 +238,19 @@ describe('assistant briefing tables', () => {
     expect(rowWith(html, '>Fresh Fran<').startsWith('<tr style="color:#b42318">')).toBe(false)
   })
 })
+
+describe('occasions in the owner briefing', () => {
+  it('lists them under Today, and nothing without any', () => {
+    const base = model()
+    const occasions = { count: 6, top: [
+      { name: 'Pat Example', kind: 'birthday', when: 'today', detail: 'turns 41' },
+      { name: 'Lee <Sample>', kind: 'anniversary', when: 'tomorrow', detail: '1 year since closing' },
+    ] }
+    const { text, html } = renderOwnerBriefing({ ...base, today: { ...base.today, occasions } }, { appUrl: 'https://x.app' })
+    expect(text).toContain('- Birthday: Pat Example (turns 41) today')
+    expect(text).toContain('- Anniversary: Lee <Sample> (1 year since closing) tomorrow')
+    expect(text).toContain('+4 more birthdays and anniversaries')
+    expect(html).toContain('Anniversary: Lee &lt;Sample&gt; (1 year since closing)')
+    expect(renderOwnerBriefing(base, { appUrl: 'https://x.app' }).text).not.toContain('Birthday')
+  })
+})

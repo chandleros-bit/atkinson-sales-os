@@ -14,6 +14,8 @@ const REASON = {
   RECENT_ENGAGEMENT: 'engaged recently', KNOWN_ARM: 'ARM', REFI_GREEN: 'refi: green', REFI_YELLOW: 'refi: yellow',
 }
 const STATUS = { hit: 'hit', pace: 'on pace', behind: 'behind' }
+const OCCASION = { birthday: 'Birthday', anniversary: 'Anniversary' }
+const occasionText = (o) => `${OCCASION[o.kind]}: ${o.name}${o.detail ? ` (${o.detail})` : ''}`
 const goalFmt = (g) => (v) => (g.unit === 'currency' ? money(v) : Math.round(Number(v) || 0))
 
 // ---- HTML tables ------------------------------------------------------------
@@ -83,6 +85,8 @@ export function renderOwnerBriefing(m, { appUrl }) {
     ...(m.today.meetings.length ? m.today.meetings.map((e) => `${timeLabel(e.time)} · ${e.title} (${BOOK[e.book]})`) : ['No meetings today']),
     ...(m.today.closings.count ? [`Closing this week (${m.today.closings.count}): ${m.today.closings.top.map((c) => `${c.name} ${dayLabel(c.date)}`).join(', ')}`] : []),
     ...((m.today.locks?.top || []).map((l) => `Lock: ${l.name} ${l.detail}`)),
+    ...((m.today.occasions?.top || []).map((o) => `${occasionText(o)} ${o.when}`)),
+    ...(m.today.occasions?.count > m.today.occasions?.top.length ? [`+${m.today.occasions.count - m.today.occasions.top.length} more birthdays and anniversaries`] : []),
   ]
   const cf = m.callFirst
   const callFirst = [
@@ -151,8 +155,9 @@ export function renderOwnerBriefing(m, { appUrl }) {
     .map((e) => ({ cells: [esc(timeLabel(e.time)), esc(e.title), esc(BOOK[e.book] || '')] }))
     .concat(blockRows(m.today.closings, (c) => [esc(dayLabel(c.date)), esc(`Closing: ${c.name}`), 'Bayway']))
     .concat(blockRows(m.today.locks || { count: 0, top: [] }, (l) => [esc(l.alert ? 'Act now' : 'This week'), esc(`Lock: ${l.name} ${l.detail}`), 'Bayway'], (l) => l.alert))
+    .concat(blockRows(m.today.occasions || { count: 0, top: [] }, (o) => [esc(o.when[0].toUpperCase() + o.when.slice(1)), esc(occasionText(o)), 'Bayway']))
   const todayTable = table(
-    [{ label: 'When', width: '20%' }, { label: 'Meeting, closing or lock' }, { label: 'Book', width: '16%' }],
+    [{ label: 'When', width: '20%' }, { label: 'Meeting, closing, lock or occasion' }, { label: 'Book', width: '16%' }],
     todayRows.length ? todayRows : [{ note: 'No meetings or closings today' }],
   )
 
